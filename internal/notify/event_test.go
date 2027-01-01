@@ -2,8 +2,10 @@ package notify
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	kit "github.com/junkerderprovinz/parleyport/kit/notify"
@@ -34,6 +36,9 @@ func TestSeverityFollowsTheOutcome(t *testing.T) {
 		{script.Firing{Trigger: script.TriggerPackageDone, Package: &script.PackageView{Failed: 1}}, kit.SeverityFailure},
 		{script.Firing{Trigger: script.TriggerPackageDone, Package: &script.PackageView{}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerExtractDone, Extract: &script.ExtractView{}}, kit.SeverityFailure},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractStarted}}, kit.SeverityInfo},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractFailed}}, kit.SeverityFailure},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractDone, OK: true}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerReconnectDone, Reconnect: &script.ReconnectView{OK: true}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerCaptchaPending}, kit.SeverityWarning},
 		{script.Firing{Trigger: script.TriggerAccountExpired}, kit.SeverityWarning},
@@ -57,5 +62,28 @@ func TestTestSendsToADisabledDraft(t *testing.T) {
 	case <-hit:
 	default:
 		t.Error("nothing was sent")
+	}
+}
+
+func TestAnEventDoesNotCarryTheCredentialsOfALink(t *testing.T) {
+	const link = "https://user:NAMELEAK@host.example/?apikey=KEYLEAK"
+	e := Event(script.Firing{Trigger: script.TriggerTaskFailed, Task: &script.TaskView{
+		Name: link, URL: link, Package: link, Error: `Get "` + link + `": refused`,
+	}}, "box")
+	if e.Fields["task.url"] != link {
+		t.Errorf("task.url = %q, want the whole address for a template that asks for it", e.Fields["task.url"])
+	}
+	delete(e.Fields, "task.url")
+	all := fmt.Sprintf("%+v", e)
+	if strings.Contains(all, "NAMELEAK") || strings.Contains(all, "KEYLEAK") || !strings.Contains(all, "host.example") {
+		t.Errorf("Event() = %s, want the address without its credentials", all)
+	}
+}
+
+func TestAnUnpackingThatStartsIsNotReportedAsAFailure(t *testing.T) {
+	e := Event(script.Firing{Trigger: script.TriggerExtractEvent,
+		Extract: &script.ExtractView{Event: script.ExtractStarted, Name: "set.part1.rar"}}, "")
+	if e.Title != "Unpacking started" || e.Body != "set.part1.rar" {
+		t.Errorf("event = %q / %q", e.Title, e.Body)
 	}
 }

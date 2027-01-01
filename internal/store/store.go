@@ -1,4 +1,5 @@
-// Package store persists tasks in a local SQLite database (pure-Go driver, no cgo).
+// Package store persists tasks in a local SQLite database, sealed as package
+// sealed has it (pure-Go driver, no cgo).
 package store
 
 import (
@@ -7,21 +8,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/junkerderprovinz/parleyport/kit/sealeddb"
+
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/core"
-	_ "modernc.org/sqlite"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // Store is the one handle on the database. path is kept for callers that need
 // to talk about the file itself (see Path), rather than spelling the file name
 // a third time besides internal/app and internal/backup.
 type Store struct {
-	db   *sql.DB
+	db   *sealeddb.DB
 	path string
 	// historyRev counts the writes to the history (see HistoryRevision).
 	historyRev atomic.Uint64
@@ -137,7 +141,7 @@ var migrations = []string{
 	`ALTER TABLE tasks ADD COLUMN trackers TEXT NOT NULL DEFAULT ''`,
 	// Whether a transfer uses an account or goes anonymously. Stored rather
 	// than re-derived because the hoster lists it depends on arrive from the
-	// JDownloader sidecar a few seconds after boot.
+	// debrid services a few seconds after boot.
 	`ALTER TABLE tasks ADD COLUMN mode TEXT NOT NULL DEFAULT ''`,
 	// The category a link is filed under and the folder its extracted content
 	// moves to. Both are decisions about the task and must survive a restart.
@@ -273,6 +277,11 @@ var migrations = []string{
 	   unpack = (SELECT unpack FROM tasks WHERE tasks.id = history.id),
 	   checksum = (SELECT checksum FROM tasks WHERE tasks.id = history.id)
 	 WHERE id IN (SELECT id FROM tasks)`,
+	// Whether a clipboard watch added the link, so that starting it by hand
+	// after a restart still makes it the owner's own.
+	`ALTER TABLE tasks ADD COLUMN from_clipboard INTEGER NOT NULL DEFAULT 0`,
+	// How far inside the network the link may lead (see core.Task.Reach).
+	`ALTER TABLE tasks ADD COLUMN reach INTEGER NOT NULL DEFAULT 0`,
 }
 
 // ErrNewerSchema is the refusal to open a database a newer build has written.
@@ -281,28 +290,66 @@ var ErrNewerSchema = errors.New("store: this database was written by a newer Kni
 // SchemaVersion is the schema version this build brings a database to.
 func SchemaVersion() int { return len(migrations) }
 
+// Open opens the database at path in the form package sealed has in use and
+// brings it to this build's schema.
 func Open(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path)
+	db, err := sealed.Database(context.Background(), path)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	s, err := storeIn(db)
 	if err != nil {
 		return nil, err
 	}
-	// One connection: SQLite locks the whole file to write, a second writer
-	// gets SQLITE_BUSY at once, and callers ignore Save's error, so one of two
-	// concurrent updates would be lost. A single connection queues them.
+	s.path = path
+	s.keepPrivate()
+	return s, nil
+}
+
+// OpenDB is the store in db, which it takes over.
+func OpenDB(db *sql.DB) (*Store, error) { return storeIn(&sealeddb.DB{DB: db}) }
+
+func storeIn(db *sealeddb.DB) (*Store, error) {
+	// One connection: SQLite locks the whole file to write, and a second
+	// writer would wait in its busy handler or fail, while callers ignore
+	// Save's error. A single connection queues them.
 	db.SetMaxOpenConns(1)
-	if err := migrate(db, migrations); err != nil {
+	if err := migrate(db.DB, migrations); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if err := createTables(db, tables); err != nil {
+	if err := createTables(db.DB, tables); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if err := openFeedSeen(db); err != nil {
+	if err := openFeedSeen(db.DB); err != nil {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, path: path}, nil
+	return &Store{db: db}, nil
+}
+
+// Reseal brings the open database into the form package sealed has in use.
+// Calls that come in meanwhile wait. It fails while a backup or a compaction
+// holds the connection for longer than ten seconds, and the database then
+// keeps its form until the next Reseal or Open.
+func (s *Store) Reseal(ctx context.Context) error {
+	if err := s.db.Reseal(ctx, !sealed.On()); err != nil {
+		return err
+	}
+	s.keepPrivate()
+	return nil
+}
+
+// keepPrivate leaves the database files to the server's own account, since
+// the driver creates them for everybody the umask lets in. Some network shares
+// refuse to change permissions, and the database works there all the same.
+func (s *Store) keepPrivate() {
+	// The first read creates the files beside the database.
+	_, _ = s.SchemaVersion()
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		_ = os.Chmod(s.path+suffix, 0o600)
+	}
 }
 
 // tables are created on every open beside the numbered migrations and leave
@@ -397,12 +444,12 @@ func applySteps(db *sql.DB, steps []string, from, to int) error {
 func (s *Store) Close() error { return s.db.Close() }
 
 // BackupTo writes a consistent, standalone copy of the database to path with
-// VACUUM INTO. Through the single shared connection it runs wholly before or
-// after any concurrent write, which a raw file copy could not promise. path
-// must not exist yet; VACUUM INTO refuses to overwrite.
+// VACUUM INTO, in the form package sealed has in use. Through the single
+// shared connection it runs wholly before or after any concurrent write, which
+// a raw file copy could not promise. path must not exist yet; VACUUM INTO
+// refuses to overwrite.
 func (s *Store) BackupTo(path string) error {
-	_, err := s.db.Exec(`VACUUM INTO ?`, path)
-	if err != nil {
+	if err := sealed.CopyDatabase(context.Background(), s.db, path); err != nil {
 		return fmt.Errorf("store: backup: %w", err)
 	}
 	return nil
@@ -416,7 +463,7 @@ const columns = `id,url,name,package,resolver,size,loaded,speed,status,error,cre
 	reason,origin,changed_at,archive_part,torrent_files,info_hash,trackers,mode,
 	category,extract_dir,variant_off,audio_bitrate,confirm_due,created_ns,file,unpack,resolver_pin,
 	service_job,seeding_ended,skip_code,skip_params,reject_code,reject_params,magnet_files,error_code,error_params,
-	uploaded,ratio,seed_seconds,seeding_over,seed_mark_ratio,seed_mark_seconds,work_files,browser_file,unpacked,audio_lang,sponsor_block,series,added_by_admin`
+	uploaded,ratio,seed_seconds,seeding_over,seed_mark_ratio,seed_mark_seconds,work_files,browser_file,unpacked,audio_lang,sponsor_block,series,added_by_admin,from_clipboard,reach`
 
 // placeholders is one ? per column, derived from the list so adding a column
 // cannot miscount.
@@ -537,7 +584,7 @@ func (s *Store) Save(t *core.Task) error {
 		t.CreatedAt.Nanosecond()%int(time.Millisecond), t.File, string(t.Unpack), t.ResolverPin,
 		serviceJob, seedingEnded, t.SkipCode, codeParams(t.SkipParams), t.RejectCode, codeParams(t.RejectParams),
 		magnetFiles, string(t.ErrorCode), codeParams(t.ErrorParams),
-		t.Uploaded, t.Ratio, t.SeedSeconds, t.SeedingOver, t.SeedMark.Ratio, t.SeedMark.SeedSeconds, workFiles, t.BrowserFile, unpacked, t.AudioLang, string(t.SponsorBlock), string(t.Series), t.AddedByAdmin)
+		t.Uploaded, t.Ratio, t.SeedSeconds, t.SeedingOver, t.SeedMark.Ratio, t.SeedMark.SeedSeconds, workFiles, t.BrowserFile, unpacked, t.AudioLang, string(t.SponsorBlock), string(t.Series), t.AddedByAdmin, t.FromClipboard, t.Reach)
 	if err != nil {
 		return err
 	}
@@ -596,7 +643,7 @@ func (s *Store) All() ([]*core.Task, error) {
 			&t.Category, &t.ExtractDir, &t.VariantOff, &t.AudioBitrate, &confirmDue,
 			&createdNs, &t.File, &unpack, &t.ResolverPin, &serviceJob, &seedingEnded,
 			&t.SkipCode, &skipParams, &t.RejectCode, &rejectParams, &magnetFiles, &errorCode, &errorParams,
-			&t.Uploaded, &t.Ratio, &t.SeedSeconds, &t.SeedingOver, &t.SeedMark.Ratio, &t.SeedMark.SeedSeconds, &workFiles, &t.BrowserFile, &unpacked, &t.AudioLang, &sponsorBlock, &series, &t.AddedByAdmin); err != nil {
+			&t.Uploaded, &t.Ratio, &t.SeedSeconds, &t.SeedingOver, &t.SeedMark.Ratio, &t.SeedMark.SeedSeconds, &workFiles, &t.BrowserFile, &unpacked, &t.AudioLang, &sponsorBlock, &series, &t.AddedByAdmin, &t.FromClipboard, &t.Reach); err != nil {
 			return nil, err
 		}
 		s.openPasswords(t)

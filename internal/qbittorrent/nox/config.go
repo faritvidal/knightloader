@@ -90,6 +90,9 @@ func WriteConfig(profile string, c Config) error {
 			{`WebUI\Username`, c.Username},
 			{`WebUI\Password_PBKDF2`, hash},
 			{`WebUI\LocalHostAuth`, "true"},
+			// A ban goes by address, and every program on this machine
+			// shares KnightLoader's.
+			{`WebUI\MaxAuthenticationFailCount`, "0"},
 			{`WebUI\AuthSubnetWhitelistEnabled`, "false"},
 			{`WebUI\HostHeaderValidation`, "true"},
 			{`WebUI\ServerDomains`, "127.0.0.1"},

@@ -229,7 +229,6 @@ export function Archives() {
                   label={t('settings.archives.collision')}
                   variant="well"
                   size="sm"
-                  inline
                   hug
                   active={cfg.extractCollision ?? ''}
                   onSelect={(extractCollision) => patch({ extractCollision })}
@@ -265,7 +264,6 @@ export function Archives() {
                 label={t('settings.archives.disposal')}
                 variant="well"
                 size="sm"
-                inline
                 hug
                 active={disposal}
                 onSelect={(archiveDisposal) => patch({ archiveDisposal })}

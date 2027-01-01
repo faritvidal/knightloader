@@ -1,12 +1,11 @@
 package app
 
-// The hoster logins KnightLoader's own clients sign in with. Such a login
-// belongs to KnightLoader: hosterauth keeps it from JD through its Own hook
-// (ownLoginState), and the client ranks at the login's row of the priority
+// The hoster logins KnightLoader's own clients sign in with. hosterauth reads
+// their state through its Own hook (ownLoginState), and the client ranks at the login's row of the priority
 // card through its resolver's LoginHost (see dynamicPrio). Three kinds share
 // that path: the hosters downloaded on a premium login only (ownHoster), the
-// XFileSharing sites (app_xfs.go), and Pixeldrain, Gofile and ExtMatrix, whose
-// login is an API key (keyLogins).
+// XFileSharing sites (app_xfs.go), and Pixeldrain, Gofile, ExtMatrix and Nexus
+// Mods, whose login is an API key (keyLogins).
 
 import (
 	"context"
@@ -27,6 +26,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/archiveorg"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filecat"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
@@ -38,6 +39,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -48,15 +50,16 @@ type ownBackend interface {
 	SignIn(ctx context.Context, code string) ownlogin.Status
 	RestoreSession(token string)
 	Status() ownlogin.Status
+	Benched() bool
+	Look(ctx context.Context)
 }
 
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
-// premium login, rather than handing the login to JD: Rapidgator, a site of
+// premium login: Rapidgator, a site of
 // the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta,
 // Upstore, Webshare, Alfafile, IcerBox or FileFactory. It downloads its links
-// on the stored login and names every link of its host in the collector. The
-// login is kept from JD (see ownLogin), and its row on the priority card
-// stands for the resolver (see dynamicPrio).
+// on the stored login and names every link of its host in the collector. Its
+// login's row on the priority card stands for the resolver (see dynamicPrio).
 type ownHoster struct {
 	// id is the routing id of its resolver and backend.
 	id string
@@ -65,36 +68,26 @@ type ownHoster struct {
 	normalize func(string) (string, bool)
 	be        ownBackend
 	// res names the links in the collector where it is a
-	// resolver.Inspector. Without that JD's plugin names them.
+	// resolver.Inspector.
 	res resolver.Resolver
 	// free downloads the hoster's links without a login, nil for a hoster
-	// whose free downloads stay with JD.
+	// without free downloads.
 	free *ownFree
 }
 
 // ownFree is the free client of a hoster KnightLoader signs in to itself. It
-// ranks below the debrid services and above JD's free mode, and its row on
-// the priority card is its own.
+// ranks below the debrid services, and its row on the priority card is its
+// own.
 type ownFree struct {
 	id  string
 	be  backend
 	res resolver.Resolver
 }
 
-// handedFree is a free client that claims nothing while its hoster's login
-// is with JD, which downloads the links on it.
-type handedFree struct {
-	resolver.Resolver
-	handed func() bool
-}
-
-func (r handedFree) Match(url string) bool { return !r.handed() && r.Resolver.Match(url) }
-
-// newOwnFree makes the free client whose captchas are asked for site, and
-// which stands aside while handed reports the hoster's login with JD.
-func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Free, be backend, handed func() bool) *ownFree {
+// newOwnFree makes the free client whose captchas are asked for site.
+func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Free, be backend) *ownFree {
 	f.Solve = a.solveFor(site)
-	return &ownFree{id: id, be: be, res: handedFree{res, handed}}
+	return &ownFree{id: id, be: be, res: res}
 }
 
 // ownFreeID reports whether id is the resolver id of an own hoster's free
@@ -102,7 +95,7 @@ func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Fre
 func ownFreeID(id string) bool {
 	switch id {
 	case rapidgator.FreeResolverID, filer.FreeResolverID, gigapeta.FreeResolverID, upstore.FreeResolverID, webshare.FreeResolverID,
-		filefactory.FreeResolverID:
+		filefactory.FreeResolverID, filecat.FreeResolverID:
 		return true
 	}
 	for _, h := range keep2share.Hosts {
@@ -124,13 +117,15 @@ func ownFreeID(id string) bool {
 }
 
 // ownSites maps the resolver of every hoster downloaded on a premium login
-// only to the site its login is stored under.
+// only to the site its login is stored under, and that of archive.org, which
+// needs its login for some files.
 var ownSites = func() map[string]string {
 	m := map[string]string{
 		rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
 		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site,
 		webshare.ResolverID: webshare.Site, alfafile.ResolverID: alfafile.Site,
 		icerbox.ResolverID: icerbox.Site, filefactory.ResolverID: filefactory.Site,
+		filecat.ResolverID: filecat.Site, archiveorg.ResolverID: archiveorg.Site,
 	}
 	for _, h := range keep2share.Hosts {
 		m[h.ID] = h.Site
@@ -158,10 +153,10 @@ func ownSite(host string) bool {
 
 // keyLogins are the hosts whose stored login is an API key or token
 // KnightLoader's own client sends along (see hosterSecret).
-var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true, "extmatrix.com": true}
+var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true, "extmatrix.com": true, "nexusmods.com": true}
 
-// ownLogin reports whether KnightLoader signs in to host with its own client
-// rather than handing the login to JD.
+// ownLogin reports whether KnightLoader signs in to host with a client of its
+// own.
 func ownLogin(host string) bool {
 	if s := xfsSiteFor(host); s != nil {
 		return s.OwnLogin
@@ -169,9 +164,34 @@ func ownLogin(host string) bool {
 	return ownSite(host) || keyLogins[hostalias.Canonical(host)]
 }
 
+// ownLoginHosts lists every host ownLogin answers for, each by its main
+// domain.
+func ownLoginHosts() []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(h string) {
+		if h = hostalias.Canonical(h); h != "" && !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	for _, site := range ownSites {
+		add(site)
+	}
+	for h := range keyLogins {
+		add(h)
+	}
+	for _, s := range xfsSites {
+		if s.OwnLogin {
+			add(s.Host)
+		}
+	}
+	return out
+}
+
 // ownHosters returns the app's hosters KnightLoader signs in to itself, made
 // on first use. They live across rewires, which hand them the logins.
-func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
+func (a *App) ownHosters(eng engineHandoff) []*ownHoster {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.own != nil {
@@ -181,14 +201,14 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	// A login a hoster has just answered for may open or close the way down a
 	// link held for premium only was waiting for.
 	rg := rapidgator.NewBackend(rapidgator.NewClient(rapidgator.DefaultSite, hc), eng, a.onUpdate)
-	rg.Checked, rg.Moved, rg.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(rapidgator.Site)
+	rg.Checked, rg.Saved = a.refreshPremiumHolds, a.keepOwnSession(rapidgator.Site)
 	rgFree := rapidgator.NewFreeBackend(rapidgator.NewClient(rapidgator.DefaultSite, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: rapidgator.ResolverID, site: rapidgator.Site,
 		normalize: rapidgator.Normalize, be: rg, res: rapidgator.Resolver{Backend: rg},
-		free: a.newOwnFree(rapidgator.FreeResolverID, rapidgator.Site, rapidgator.FreeResolver{}, rgFree.Free, rgFree, rg.Handed)})
+		free: a.newOwnFree(rapidgator.FreeResolverID, rapidgator.Site, rapidgator.FreeResolver{}, rgFree.Free, rgFree)})
 	for _, h := range keep2share.Hosts {
 		b := keep2share.NewBackend(h, keep2share.NewClient(h.API, hc), eng, a.onUpdate)
-		b.Checked, b.Moved, b.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(h.Site)
+		b.Checked, b.Saved = a.refreshPremiumHolds, a.keepOwnSession(h.Site)
 		b.Solve = a.solveFor(h.Site)
 		site := h.Site
 		id := h.ID
@@ -197,61 +217,71 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 		b.OnAllowance = func(al keep2share.Allowance) { a.saveAllowance(site, al) }
 		fb := keep2share.NewFreeBackend(h, keep2share.NewClient(h.API, hc), eng, a.onUpdate)
 		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: keep2share.Resolver{Backend: b},
-			free: a.newOwnFree(h.ID+"-free", h.Site, keep2share.FreeResolver{Host: h, Skip: b.QuotaHeld}, fb.Free, fb, b.Handed)})
+			free: a.newOwnFree(h.ID+"-free", h.Site, keep2share.FreeResolver{Host: h, Skip: b.QuotaHeld}, fb.Free, fb)})
 	}
 	nf := nitroflare.NewBackend(nitroflare.NewClient(nitroflare.DefaultSite, hc), eng, a.onUpdate)
-	nf.Checked, nf.Moved, nf.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(nitroflare.Site)
+	nf.Checked, nf.Saved = a.refreshPremiumHolds, a.keepOwnSession(nitroflare.Site)
 	nf.Solve = a.solveFor(nitroflare.Site)
 	a.own = append(a.own, &ownHoster{id: nitroflare.ResolverID, site: nitroflare.Site,
 		normalize: nitroflare.Normalize, be: nf, res: nitroflare.Resolver{Backend: nf}})
 	fn := filer.NewBackend(filer.NewClient(filer.DefaultSite, hc), eng, a.onUpdate)
-	fn.Checked, fn.Moved, fn.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(filer.Site)
+	fn.Checked, fn.Saved = a.refreshPremiumHolds, a.keepOwnSession(filer.Site)
 	fnFree := filer.NewFreeBackend(filer.NewClient(filer.DefaultSite, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: filer.ResolverID, site: filer.Site,
 		normalize: filer.Normalize, be: fn, res: filer.Resolver{Backend: fn},
-		free: a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fnFree.Free, fnFree, fn.Handed)})
+		free: a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fnFree.Free, fnFree)})
 	for _, h := range turbobit.Hosts {
 		b := turbobit.NewBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
-		b.Checked, b.Moved, b.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(h.Site)
+		b.Checked, b.Saved = a.refreshPremiumHolds, a.keepOwnSession(h.Site)
 		b.Solve = a.solveFor(h.Site)
 		fb := turbobit.NewFreeBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
 		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: turbobit.Resolver{Backend: b},
-			free: a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb, b.Handed)})
+			free: a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb)})
 	}
 	gp := gigapeta.NewBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
-	gp.Checked, gp.Moved, gp.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(gigapeta.Site)
+	gp.Checked, gp.Saved = a.refreshPremiumHolds, a.keepOwnSession(gigapeta.Site)
 	gpFree := gigapeta.NewFreeBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: gigapeta.ResolverID, site: gigapeta.Site,
 		normalize: gigapeta.Normalize, be: gp, res: gigapeta.Resolver{Backend: gp},
-		free: a.newOwnFree(gigapeta.FreeResolverID, gigapeta.Site, gigapeta.FreeResolver{}, gpFree.Free, gpFree, gp.Handed)})
+		free: a.newOwnFree(gigapeta.FreeResolverID, gigapeta.Site, gigapeta.FreeResolver{}, gpFree.Free, gpFree)})
 	us := upstore.NewBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
-	us.Checked, us.Moved, us.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(upstore.Site)
+	us.Checked, us.Saved = a.refreshPremiumHolds, a.keepOwnSession(upstore.Site)
 	us.Solve = a.solveFor(upstore.Site)
 	usFree := upstore.NewFreeBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: upstore.ResolverID, site: upstore.Site,
 		normalize: upstore.Normalize, be: us, res: upstore.Resolver{Backend: us},
-		free: a.newOwnFree(upstore.FreeResolverID, upstore.Site, upstore.FreeResolver{}, usFree.Free, usFree, us.Handed)})
+		free: a.newOwnFree(upstore.FreeResolverID, upstore.Site, upstore.FreeResolver{}, usFree.Free, usFree)})
 	ws := webshare.NewBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
-	ws.Checked, ws.Moved, ws.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(webshare.Site)
+	ws.Checked, ws.Saved = a.refreshPremiumHolds, a.keepOwnSession(webshare.Site)
 	wsFree := webshare.NewFreeBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: webshare.ResolverID, site: webshare.Site,
 		normalize: webshare.Normalize, be: ws, res: webshare.Resolver{Backend: ws},
-		free: a.newOwnFree(webshare.FreeResolverID, webshare.Site, webshare.FreeResolver{}, wsFree.Free, wsFree, ws.Handed)})
+		free: a.newOwnFree(webshare.FreeResolverID, webshare.Site, webshare.FreeResolver{}, wsFree.Free, wsFree)})
 	af := alfafile.NewBackend(alfafile.NewClient(alfafile.DefaultSite, hc), eng, a.onUpdate)
-	af.Checked, af.Moved, af.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(alfafile.Site)
+	af.Checked, af.Saved = a.refreshPremiumHolds, a.keepOwnSession(alfafile.Site)
 	a.own = append(a.own, &ownHoster{id: alfafile.ResolverID, site: alfafile.Site,
 		normalize: alfafile.Normalize, be: af, res: alfafile.Resolver{Backend: af}})
 	ib := icerbox.NewBackend(icerbox.NewClient(icerbox.DefaultSite, hc), eng, a.onUpdate)
-	ib.Checked, ib.Moved, ib.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(icerbox.Site)
+	ib.Checked, ib.Saved = a.refreshPremiumHolds, a.keepOwnSession(icerbox.Site)
 	ib.Solve = a.solveFor(icerbox.Site)
 	a.own = append(a.own, &ownHoster{id: icerbox.ResolverID, site: icerbox.Site,
 		normalize: icerbox.Normalize, be: ib, res: icerbox.Resolver{Backend: ib}})
 	ff := filefactory.NewBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
-	ff.Checked, ff.Moved, ff.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(filefactory.Site)
+	ff.Checked, ff.Saved = a.refreshPremiumHolds, a.keepOwnSession(filefactory.Site)
 	ffFree := filefactory.NewFreeBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
 	a.own = append(a.own, &ownHoster{id: filefactory.ResolverID, site: filefactory.Site,
 		normalize: filefactory.Normalize, be: ff, res: filefactory.Resolver{Backend: ff},
-		free: a.newOwnFree(filefactory.FreeResolverID, filefactory.Site, filefactory.FreeResolver{}, ffFree.Free, ffFree, ff.Handed)})
+		free: a.newOwnFree(filefactory.FreeResolverID, filefactory.Site, filefactory.FreeResolver{}, ffFree.Free, ffFree)})
+	fc := filecat.NewBackend(filecat.NewClient(filecat.DefaultSite, filecat.DefaultAPI, hc), eng, a.onUpdate)
+	fc.Checked, fc.Saved = a.refreshPremiumHolds, a.keepOwnSession(filecat.Site)
+	fcFree := filecat.NewFreeBackend(filecat.NewClient(filecat.DefaultSite, filecat.DefaultAPI, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: filecat.ResolverID, site: filecat.Site,
+		normalize: filecat.Normalize, be: fc, res: filecat.Resolver{Backend: fc},
+		free: a.newOwnFree(filecat.FreeResolverID, filecat.Site, filecat.FreeResolver{}, fcFree.Free, fcFree)})
+	ia := archiveorg.NewClient(archiveorg.DefaultSite, hc)
+	ia.Login.Checked = a.refreshPremiumHolds
+	a.own = append(a.own, &ownHoster{id: archiveorg.ResolverID, site: archiveorg.Site,
+		normalize: archiveorg.Normalize, be: archiveorg.NewBackend(ia, eng, a.onUpdate), res: archiveorg.Resolver{Client: ia}})
 	a.addYetiShare(eng, hc)
 	return a.own
 }
@@ -351,30 +381,10 @@ func (a *App) resumeOwnSession(h *ownHoster, cred accounts.Credential) {
 func (a *App) forgetOwnSession(site string) { a.keepOwnSession(site)("", "", "") }
 
 // ownLoginChanged hands the login stored under host to the client that signs
-// in with it, after the login was saved, switched or removed. A login the
-// client gave to JD is checked again, which takes it back once the client
-// can use it.
+// in with it, after the login was saved, switched or removed.
 func (a *App) ownLoginChanged(host string) {
 	a.syncOwnLogins("")
-	a.bmu.RLock()
-	own := a.own
-	a.bmu.RUnlock()
-	for _, h := range own {
-		if h.site == hostalias.Canonical(host) && h.be.Status().Handed {
-			a.spawn(func() { h.be.Check(a.ctx) })
-		}
-	}
 	a.changedXFSLogin(host)
-}
-
-// ownLoginMoved follows a login one of KnightLoader's own clients gave to JD
-// or took back: the reconciler hands it over or takes it off JD at once
-// rather than on its next pass, and the links held for premium look again.
-func (a *App) ownLoginMoved() {
-	a.spawn(func() {
-		a.hosterAuth().Pass(a.ctx)
-		a.refreshPremiumHolds()
-	})
 }
 
 // ownLoginState answers hosterauth for the hosts KnightLoader signs in to
@@ -398,7 +408,7 @@ func (a *App) ownLoginState(host string) (hosterauth.OwnState, bool) {
 			return hosterauth.OwnState{
 				Checked: st.Checked, Refused: st.Refused, Detail: st.Err, Captcha: st.Captcha, Code: string(st.Code),
 				Activate: st.Activate, NewAddress: st.NewAddress, CodeMayHelp: st.CodeMayHelp,
-				Handed: st.Handed, Premium: st.Premium,
+				Premium: st.Premium, NoPlans: h.id == archiveorg.ResolverID,
 				Expiry: st.Expiry, TrafficLeft: st.TrafficLeft, TrafficMax: st.TrafficMax,
 				TrafficKnown: st.TrafficKnown, QuotaReset: st.QuotaReset,
 			}, true
@@ -417,8 +427,8 @@ type ownQuota struct {
 }
 
 // quotaHoldsFile is where the waits for a daily allowance outlive the process
-// that armed them. JDownloader keeps such a download waiting across a restart
-// until the reset, and so does KnightLoader.
+// that armed them, so a download keeps waiting across a restart until the
+// reset.
 const quotaHoldsFile = "quota-holds.json"
 
 // quotaHoldRecord is one hold as it is written to disk.
@@ -445,13 +455,7 @@ func (a *App) saveQuotaHoldsLocked() {
 		log.Printf("could not write the daily allowance holds: %v", err)
 		return
 	}
-	path := filepath.Join(a.DataDir, quotaHoldsFile)
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		log.Printf("could not write the daily allowance holds: %v", err)
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := sealed.Replace(filepath.Join(a.DataDir, quotaHoldsFile), data, 0o600); err != nil {
 		log.Printf("could not write the daily allowance holds: %v", err)
 	}
 }
@@ -461,7 +465,7 @@ func (a *App) readQuotaHolds() []quotaHoldRecord {
 	if a.DataDir == "" {
 		return nil
 	}
-	data, err := os.ReadFile(filepath.Join(a.DataDir, quotaHoldsFile))
+	data, err := sealed.ReadFile(filepath.Join(a.DataDir, quotaHoldsFile))
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Printf("could not read the daily allowance holds: %v", err)
@@ -562,15 +566,22 @@ func (a *App) stopQuotaReleases() {
 }
 
 // quotaBlocksLocked reports whether resolverID must not fetch url because
-// that host's daily allowance is spent. The host's own client, its free
-// client and JDownloader wait. A debrid service is left alone, and every
+// that host's daily allowance is spent. The host's own client and its free
+// client wait. A debrid service is left alone, and every
 // other host keeps downloading. Caller holds a.mu.
 func (a *App) quotaBlocksLocked(resolverID, url string) bool {
 	h, ok := a.quotaHold[siteOf(url)]
 	if !ok || !time.Now().Before(h.until) {
 		return false
 	}
-	return resolverID == h.resolver || resolverID == h.resolver+"-free" || resolverID == "jd"
+	return resolverID == h.resolver || resolverID == h.resolver+"-free"
+}
+
+// loginRestsLocked reports whether t's own hoster login is open to it but
+// benched until its traffic is looked at again. Caller holds a.mu.
+func (a *App) loginRestsLocked(t *core.Task) bool {
+	h := a.ownHosterAt(hostOf(t.URL))
+	return h != nil && h.be.Benched() && (t.ResolverPin == "" || pinMatches(t.ResolverPin, h.id))
 }
 
 // accountWaitLocked is why a link whose backends are all unusable waits:

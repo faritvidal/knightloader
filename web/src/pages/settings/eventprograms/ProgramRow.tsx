@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Field, FieldGroup, IconBadge, NumberInput, TextArea, TextInput, ToggleRow } from '../../../components/ui';
+import { Field, FieldGroup, IconBadge, LabelBadge, NumberInput, TextArea, TextInput, ToggleRow } from '../../../components/ui';
 import type { IdleCommandSpec } from '../../../lib/api';
 import {
   DEFAULT_PARALLEL,
@@ -15,6 +15,7 @@ import {
 import type { Placeholder } from '../../../lib/eventtargets';
 import { IconTrash } from '../../../lib/icons';
 import { useT } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import { useTriggerLabel } from '../../../lib/triggers';
 import { TargetEvents } from '../eventtargets/TargetEvents';
 import { SettingRow, Sheet } from '../controls';
@@ -58,6 +59,7 @@ export function ProgramRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const triggerLabel = useTriggerLabel();
 
   const command = row.command;
@@ -95,14 +97,10 @@ export function ProgramRow({
             </span>
           </span>
           {/* Only the off state is marked. */}
-          {!row.enabled && (
-            <span className="hidden shrink-0 text-meta uppercase tracking-wider text-stone-textMuted sm:block">
-              {t('settings.modules.off')}
-            </span>
-          )}
+          {!row.enabled && <LabelBadge label={t('settings.modules.off')} />}
         </button>
         <IconBadge
-          // A lone glyph takes half its 32px badge.
+          labelled={!compact}
           icon={<IconTrash width={16} height={16} />}
           hue={index}
           title={t('settings.eventPrograms.remove')}

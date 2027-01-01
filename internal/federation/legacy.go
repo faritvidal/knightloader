@@ -139,7 +139,7 @@ func (m *Manager) SyncLegacy(ctx context.Context, now time.Time) {
 			if err != nil || status != http.StatusOK || json.Unmarshal(body, &r) != nil {
 				return
 			}
-			_ = g.Import(r.Roster())
+			_ = m.ImportFrom(id, r.Roster())
 		})
 	}
 	wg.Wait()

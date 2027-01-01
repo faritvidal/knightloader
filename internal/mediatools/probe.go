@@ -16,6 +16,8 @@ import (
 // diagnostics bundle carries about these three programs. Nothing in it is
 // fetched from the network, see Prober.Read.
 type Status struct {
+	// System says the programs come from the system alone; see UseSystem.
+	System  bool `json:"system,omitempty"`
 	Ytdlp   Tool `json:"ytdlp"`
 	FFmpeg  Tool `json:"ffmpeg"`
 	FFprobe Tool `json:"ffprobe"`
@@ -27,6 +29,9 @@ type Status struct {
 	JSRuntimes string `json:"jsRuntimes,omitempty"`
 	// Unrar is RARLAB's UnRAR, which unpacks RAR sets when it is there.
 	Unrar Tool `json:"unrar"`
+	// Chromium is the browser the container image brings along, nil elsewhere:
+	// the desktop app uses a browser that is installed anyway.
+	Chromium *Tool `json:"chromium,omitempty"`
 	// Managed is the record of a fetched copy, present whenever one has been
 	// recorded, including when that copy no longer starts, which is the case
 	// somebody needs to be told about. Ytdlp.Source says whether it is the one
@@ -136,7 +141,7 @@ func (p *Prober) fingerprint() string {
 
 // probe does the actual spawning. Called with mu held.
 func (p *Prober) probe() Status {
-	var st Status
+	st := Status{System: SystemOnly()}
 
 	path, source, detail := ResolveYtdlp(p.dataDir)
 	st.Ytdlp = probeTool(path, "--version", ytdlpVersion)
@@ -166,16 +171,30 @@ func (p *Prober) probe() Status {
 		st.JSRuntimes, _ = JSRuntimes(context.Background(), path, DenoForYtdlp(p.dataDir))
 	}
 	if denoSource == SourceNone {
-		st.Deno.Detail = "no Deno found: neither a fetched copy, nor KL_DENO, nor \"deno\" on PATH, so yt-dlp runs without a JavaScript runtime and YouTube offers it fewer formats"
+		where := "neither a fetched copy, nor KL_DENO, nor \"deno\" on PATH"
+		if st.System {
+			where = "neither KL_DENO nor \"deno\" on PATH"
+		}
+		st.Deno.Detail = "no Deno found: " + where + ", so yt-dlp runs without a JavaScript runtime and YouTube offers it fewer formats"
 	}
 
 	st.Unrar = Tool{Path: extract.UnrarPath(), Version: extract.UnrarVersion(), Source: Source(extract.UnrarSource())}
 	st.Unrar.Found = st.Unrar.Version != ""
 	if !st.Unrar.Found {
-		st.Unrar.Detail = "no UnRAR that starts: neither KL_UNRAR, nor one beside the program, nor \"unrar\" on PATH; RAR sets are unpacked by the built-in reader"
+		where := "neither KL_UNRAR, nor one beside the program, nor \"unrar\" on PATH"
+		if st.System {
+			where = "neither KL_UNRAR nor \"unrar\" on PATH"
+		}
+		st.Unrar.Detail = "no UnRAR that starts: " + where + "; RAR sets are unpacked by the built-in reader"
 	}
 
-	if p.dataDir != "" {
+	if bin := strings.TrimSpace(os.Getenv("KL_CHROMIUM")); bin != "" {
+		chromium := probeTool(bin, "--version", chromiumVersion)
+		chromium.Source = SourceEnv
+		st.Chromium = &chromium
+	}
+
+	if p.dataDir != "" && !st.System {
 		if rec, err := LoadRecord(p.dataDir); err == nil && rec != nil {
 			st.Managed = rec
 			st.ManagedPath = BinaryPath(p.dataDir)
@@ -231,6 +250,14 @@ func firstLine(s string) string {
 
 // ytdlpVersion: `yt-dlp --version` prints the version and nothing else.
 func ytdlpVersion(line string) string { return strings.TrimSpace(line) }
+
+// chromiumVersion takes the number out of "Chromium 159.0.8154.58 Alpine Linux".
+func chromiumVersion(line string) string {
+	if f := strings.Fields(line); len(f) > 1 {
+		return f[1]
+	}
+	return line
+}
 
 // ffmpegVersion pulls the version out of "ffmpeg version 6.1.2-r1 Copyright
 // (c) 2000-2024 the FFmpeg developers", the third whitespace token.

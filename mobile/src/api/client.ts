@@ -1,5 +1,4 @@
 import type {
-  CaptchaAbortScope,
   CaptchaChallenge,
   CaptchaTestResult,
   ExtractJob,
@@ -18,11 +17,11 @@ import type { InstanceAppearance } from '../theme/appearance';
 import type { CardSwitches } from './taskState';
 import type { StartChoice } from './startQuestion';
 import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
-import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
-import { deviceName, loadDeviceName } from './deviceName';
+import { followConnections, knownInstances, listConnections, removeGroupConnections } from '../storage/connections';
+import { androidName, deviceName, loadDeviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
-import { withAppVersion } from './appCalls';
+import { withAppFacts } from './appCalls';
 import Constants from 'expo-constants';
 
 export { ApiError, errorText } from './refusal';
@@ -42,6 +41,24 @@ export async function request<T>(conn: ServerConnection, base: string, path: str
   return JSON.parse(r.body) as T;
 }
 
+/** What an instance says it is on its card, as the web interface's card reads it. */
+export interface InstanceAbout {
+  /** "container", "server" or "desktop". */
+  kind: string;
+  /** The system it runs on, such as "Unraid", '' when it cannot tell. */
+  system: string;
+  version: string;
+}
+
+export async function fetchAbout(conn: ServerConnection): Promise<InstanceAbout> {
+  return request<InstanceAbout>(conn, '/api', '/system/about');
+}
+
+/** requestBytes is a call's answer as the bytes it came in, for an answer that is no JSON. */
+export async function requestBytes(conn: ServerConnection, base: string, path: string, init?: RequestInit): Promise<Uint8Array> {
+  return (await answer(conn, base, path, init)).bytes;
+}
+
 /** answer is a call's answer as it came, refused unless it is a 2xx. */
 async function answer(saved: ServerConnection, base: string, path: string, init?: RequestInit): Promise<RelayProxyResult> {
   const conn = currentConnection(saved);
@@ -50,7 +67,7 @@ async function answer(saved: ServerConnection, base: string, path: string, init?
   if (!conn.relayFrameKey) {
     throw new ApiError('this connection has to be added again with the phrase', 0, 'addAgain');
   }
-  const r = await relayRequest(conn, conn.relayFrameKey, withAppVersion(base + path, Constants.expoConfig?.version ?? ''), init);
+  const r = await relayRequest(conn, conn.relayFrameKey, withAppFacts(base + path, Constants.expoConfig?.version ?? '', androidName()), init);
   if (askDue(conn, Date.now())) void followIfMoved(conn, conn.relayFrameKey);
   if (r.status < 200 || r.status >= 300) throw refusedCall(r.status, r.body || `relay ${r.status}`);
   return r;
@@ -59,10 +76,11 @@ async function answer(saved: ServerConnection, base: string, path: string, init?
 /**
  * followIfMoved asks conn's instance whether its group moved into a fortress,
  * and takes every connection into the group there with the keys it hands
- * over. The answer is signed by the instance this phone saved, so holding the
- * old words is not enough to send the phone elsewhere.
+ * over. The answer is signed by an instance approved in the group, so holding
+ * the old words is not enough to send the phone elsewhere.
  */
 async function followIfMoved(conn: ServerConnection, frameKey: string): Promise<void> {
+  if (!(await approved(conn))) return;
   const r = await relayRequest(conn, frameKey, MOVED_PATH).catch(() => null);
   const keys = r?.status === 200 ? parseMoved(r.body) : null;
   if (!keys || !(await followConnections(conn, keys).catch(() => false))) return;
@@ -70,6 +88,8 @@ async function followIfMoved(conn: ServerConnection, frameKey: string): Promise<
   // No saved connection dials the old keys any more.
   closeRelayClient(conn.relayUrl, conn.relayKey);
 }
+
+const approved = async (conn: ServerConnection) => !!(await knownInstances(conn))?.includes(conn.instanceId);
 
 let removedHandler: (() => void) | null = null;
 
@@ -105,15 +125,20 @@ async function relayRequest(
   // A transport failure or an answer the instance did not sign throws out of
   // proxy() and never reaches here, so anything with a status is the
   // instance's own answer.
-  if (r.status === 410 && r.body === 'removed') {
-    // Every connection into the group goes, and a new relay id makes the
-    // next scan of the phrase a new phone rather than the removed one. The
-    // groups that still hold the phone keep the id they approved.
-    await removeGroupConnections(conn.relayUrl, conn.relayKey);
-    await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
-    removedHandler?.();
-  }
+  if (r.status === 410 && r.body === 'removed' && (await approved(conn))) await leaveGroup(conn);
   return r;
+}
+
+/**
+ * leaveGroup ends what the group kept on this phone after it took the phone
+ * out. Every connection into it goes, and a new relay id makes the next scan
+ * of the phrase a new phone rather than the removed one. The groups that still
+ * hold the phone keep the id they approved.
+ */
+export async function leaveGroup(conn: ServerConnection): Promise<void> {
+  await removeGroupConnections(conn.relayUrl, conn.relayKey);
+  await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
+  removedHandler?.();
 }
 
 export async function fetchTasks(conn: ServerConnection, base = '/api', signal?: AbortSignal): Promise<Task[]> {
@@ -154,7 +179,7 @@ export async function addSharedText(
   conn: ServerConnection,
   text: string,
   title?: string,
-  from?: { passwords?: string[]; origin: 'cnl' },
+  from?: { passwords?: string[]; origin: 'cnl'; page: string },
 ): Promise<SharedResult> {
   const body = await request<{ tasks: Task[]; opening?: string[] } | Task[]>(conn, '/api', '/links', {
     method: 'POST',
@@ -463,13 +488,13 @@ export async function fetchSpeed(conn: ServerConnection, signal?: AbortSignal): 
   return (await request<{ speed?: number }>(conn, '/api', '/queue/counters', { signal })).speed ?? 0;
 }
 
-/** Has the instance ask JD now instead of at its next check. */
+/** Has the instance look for captchas now instead of at its next check. */
 export async function refreshCaptchas(conn: ServerConnection): Promise<CaptchaChallenge[]> {
   return (await request<CaptchaChallenge[] | null>(conn, '/api', '/captcha/refresh', { method: 'POST', body: '{}' })) ?? [];
 }
 
-/** stillValid is JD's verdict on whether the answer arrived in time; trust it
- *  over the countdown on screen. */
+/** stillValid says whether the answer arrived in time; trust it over the
+ *  countdown on screen. */
 export async function answerCaptcha(
   conn: ServerConnection,
   id: string,
@@ -481,12 +506,9 @@ export async function answerCaptcha(
   });
 }
 
-/** Gives up on one challenge. JD keeps the blacklist for the two wider scopes. */
-export async function skipCaptcha(conn: ServerConnection, id: string, scope: CaptchaAbortScope): Promise<void> {
-  await request(conn, '/api', `/captcha/${encodeURIComponent(id)}/skip`, {
-    method: 'POST',
-    body: JSON.stringify({ scope }),
-  });
+/** Gives up on one challenge. */
+export async function skipCaptcha(conn: ServerConnection, id: string): Promise<void> {
+  await request(conn, '/api', `/captcha/${encodeURIComponent(id)}/skip`, { method: 'POST', body: '{}' });
 }
 
 /** Tells the instance this phone could not load widget challenge `id`, so its
@@ -530,8 +552,9 @@ export function captchaErrorText(t: (key: TranslationKey) => string, e: unknown)
 
 /**
  * fetchAppearance reads the accent, the shape, the light, the glyph style, the
- * layout, the ground tone and the rainbow state an instance is configured
- * with, so the app shows the same product as that instance's own web UI.
+ * layout, the unit for speeds, the ground tone and the rainbow state an
+ * instance is configured with, so the app shows the same product as that
+ * instance's own web UI.
  *
  * It reads GET /api/appearance rather than picking the fields out of
  * /api/settings, which would hand a sibling every download path and connection
@@ -599,6 +622,7 @@ function appearanceOf(s: Record<string, unknown>): InstanceAppearance {
     light: text(s.light),
     glyphs: text(s.glyphs),
     layout: text(s.layout),
+    speedUnit: text(s.speedUnit),
     tone: text(s.tone),
     toneStrength: text(s.toneStrength),
     rainbow: !!s.rainbow,

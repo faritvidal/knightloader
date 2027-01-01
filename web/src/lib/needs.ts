@@ -92,7 +92,7 @@ function byPackage(tasks: Task[]): Task[][] {
 /** accountName is the service's name, with the account's own label where it has one. */
 function accountName(a: Account, services: readonly CatalogueService[]): string {
   const svc = services.find((s) => s.id === a.service);
-  if (svc?.group === 'remoteServer') return a.account;
+  if (svc?.group === 'remoteServer') return a.server?.host ?? a.account;
   const name = svc?.label ?? a.service;
   return a.label ? `${name} (${a.label})` : name;
 }
@@ -166,7 +166,7 @@ export function needsOf(src: NeedSources): Need[] {
       if (open([key])) fails.push({ kind: 'login', key, covers: [key], tone: 'fail', login: l });
     } else if (l.expiry && endsSoon(l.expiry, src.now)) {
       const key = `expiry:login:${l.host}:${l.expiry}`;
-      if (open([key])) warns.push({ kind: 'expiry', key, covers: [key], tone: 'warn', name: l.host, expiry: l.expiry });
+      if (open([key])) warns.push({ kind: 'expiry', key, covers: [key], tone: 'warn', name: l.label, expiry: l.expiry });
     }
   }
 

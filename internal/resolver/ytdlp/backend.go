@@ -7,9 +7,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -25,6 +27,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 	"github.com/junkerderprovinz/knightloader/internal/realpath"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
@@ -49,9 +52,14 @@ type Backend struct {
 	// to the backend's default directory.
 	Dir func(taskID string) string
 
-	// Proxy, when set, returns the proxy yt-dlp goes through, read on every
-	// spawn; "" leaves it on the machine's own connection.
-	Proxy func() string
+	// Way, when set, makes the way one run reaches the network by, which leads
+	// no further inside than limit. sockets asks for one that takes WebSockets.
+	// Without it yt-dlp connects on its own.
+	Way func(limit httpx.Scope, sockets bool) (Way, error)
+
+	// Confine, when set, limits how far inside the network the runs for a task
+	// may go, beside the limit its link sets.
+	Confine func(ctx context.Context, taskID string) context.Context
 
 	// Options, when set, returns the yt-dlp configuration for one task, since
 	// the variant rows of one source URL each need their own. nil, or a zero
@@ -150,6 +158,9 @@ type runState struct {
 	ended   chan struct{}
 	live    bool
 	discard bool
+	// page is the video pageVideo found behind the link, once yt-dlp said it
+	// does not know the site.
+	page *embedded
 }
 
 // concurrentFragments is how many fragments of one video yt-dlp fetches at
@@ -338,6 +349,20 @@ func (b *Backend) run(taskID, url string) {
 // Remove that waits for the run would otherwise wait for itself.
 func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
 	u, report := b.attempt(ctx, r, taskID, url, "", false)
+	if report && u.Unsupported {
+		within := ctx
+		if b.Confine != nil {
+			within = b.Confine(ctx, taskID)
+		}
+		video, ok := b.pageVideo(within, url)
+		switch {
+		case ctx.Err() != nil:
+			report = false
+		case ok:
+			r.page = &video
+			u, report = b.attempt(ctx, r, taskID, url, "", false)
+		}
+	}
 	browser := report && u.Status == core.StatusError && heldByCloudflare(u.Err)
 	if browser {
 		u, report = b.attempt(ctx, r, taskID, url, "", true)
@@ -376,6 +401,11 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 			dir = d
 		}
 	}
+	// yt-dlp takes a relative template to lie below its home path (see command).
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
+	}
 	var opts Options
 	if b.Options != nil {
 		opts = b.Options(taskID)
@@ -392,8 +422,17 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 	if err := os.MkdirAll(out, filemode.Dir); err != nil {
 		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
 	}
+	began, err := clockOf(out)
+	if err != nil {
+		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
+	}
+	if b.Confine != nil {
+		ctx = b.Confine(ctx, taskID)
+	}
+	// A stream's address may not lead further in than the link it came from.
+	ctx = httpx.Confine(ctx, limitOf(ctx, url))
 	target := url
-	stream, unwrapped, err := b.streamOf(ctx, taskID, url)
+	stream, unwrapped, err := b.streamOf(ctx, r, taskID, url)
 	if err != nil {
 		if ctx.Err() != nil {
 			return core.Update{}, false // cancelled by Pause/Remove
@@ -434,7 +473,6 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 	if browser {
 		args = append(args, asBrowser...)
 	}
-	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
 	if b.RateLimit != nil {
@@ -449,8 +487,11 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 			args = append(args, "--limit-rate", fmt.Sprint(per))
 		}
 	}
-	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, target)...)
-	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
+	cmd, closeWay, err := b.command(ctx, args, target)
+	if err != nil {
+		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
+	}
+	defer closeWay()
 	// yt-dlp records and merges through ffmpeg, which shares its output.
 	// Killing yt-dlp alone would leave ffmpeg writing, and the output open
 	// until ffmpeg is done, which on a live stream is never.
@@ -483,7 +524,7 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 	if err != nil {
 		return core.Update{Status: core.StatusError, Err: err.Error()}, true
 	}
-	var stderr bytes.Buffer
+	var stderr lastWords
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		if ctx.Err() != nil {
@@ -518,7 +559,20 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		geo bool
 		// media is the address of the stream yt-dlp set out to fetch.
 		media string
+		// before is what the run named although it was there already, as a
+		// line can say anything the site chose.
+		before = map[string]fs.FileInfo{}
 	)
+	took := func(name string) {
+		if fi, err := os.Lstat(name); err == nil && createdAt(fi).Before(began) && !b.owns(taskID, name) {
+			if _, ok := before[name]; !ok {
+				before[name] = fi
+			}
+			return
+		}
+		b.ownFile(taskID, dir, name)
+		b.onUpdate(taskID, core.Update{Status: core.StatusRunning, WorkFile: name})
+	}
 	apart := opts.Variant == VariantVideo && opts.Embed.Separate
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024) // progress JSON lines can be long
@@ -560,48 +614,51 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 			continue
 		}
 		if planned, ok := strings.CutPrefix(line, plannedPrefix); ok {
-			if b.ownFile(taskID, dir, out, planned) && alreadyThere(planned) {
-				already = true
-				cancel()
+			if writesTo(taskID, out, planned) {
+				took(planned)
+				if alreadyThere(planned) {
+					already = true
+					cancel()
+				}
 			}
 			continue
 		}
-		if name, ok := downloadedBefore(line); ok && opts.VideoConvert != "" && b.ownFile(taskID, dir, out, name) {
+		if name, ok := downloadedBefore(line); ok && opts.VideoConvert != "" && writesTo(taskID, out, name) {
 			// A conversion stopped halfway left the downloaded file, which
 			// the run converts again.
 			final = name
 			continue
 		}
 		if name, ok := finishedFile(line); ok {
-			if !b.ownFile(taskID, dir, out, name) {
+			if !writesTo(taskID, out, name) {
 				continue
 			}
+			took(name)
 			// Nothing is merged, so the first stream, the video, stays the
 			// task's file and every one after it is a further file.
 			if apart && final != "" {
 				if name != final && !slices.Contains(others, name) {
 					others = append(others, name)
 				}
-				b.onUpdate(taskID, core.Update{Status: core.StatusRunning, WorkFile: name})
 				continue
 			}
 			final = name
-			b.onUpdate(taskID, core.Update{Status: core.StatusRunning, Name: opts.shown(filepath.Base(name)), WorkFile: name})
+			b.onUpdate(taskID, core.Update{Status: core.StatusRunning, Name: opts.shown(filepath.Base(name))})
 			continue
 		}
 		if cutBySponsorBlock(line) {
 			cut = true
 			continue
 		}
-		if path, ok := wroteFile(line); ok && b.ownFile(taskID, dir, out, path) {
+		if path, ok := wroteFile(line); ok && writesTo(taskID, out, path) {
 			written = append(written, path)
-			b.onUpdate(taskID, core.Update{Status: core.StatusRunning, WorkFile: path})
+			took(path)
 		}
 		if wroteSubtitle(line) {
 			subFiles++
 		}
 		if opts.Variant == VariantSubtitle {
-			if from, to, ok := convertedSubtitle(line, subtitleTarget(opts.SubtitleFormat)); ok && b.ownFile(taskID, dir, out, to) {
+			if from, to, ok := convertedSubtitle(line, subtitleTarget(opts.SubtitleFormat)); ok && writesTo(taskID, out, to) {
 				if final == from {
 					final = to
 				}
@@ -610,11 +667,15 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 						written[i] = to
 					}
 				}
-				b.onUpdate(taskID, core.Update{Status: core.StatusRunning, WorkFile: to})
+				took(to)
 			}
 		}
 	}
 	scanErr := sc.Err()
+	if scanErr != nil {
+		// yt-dlp waits for somebody to read the rest before it ends.
+		_, _ = io.Copy(io.Discard, stdout)
+	}
 	err = cmd.Wait()
 	if grace != nil {
 		grace.Stop()
@@ -630,11 +691,24 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 			Reason: core.ReasonGeoBlocked,
 		}, true
 	}
+	untouched := func(name string) bool {
+		was, ok := before[name]
+		if !ok {
+			return false
+		}
+		fi, err := os.Lstat(name)
+		return err == nil && fi.Size() == was.Size() && fi.ModTime().Equal(was.ModTime()) && createdAt(fi).Equal(createdAt(was))
+	}
+	if untouched(final) {
+		final = ""
+	}
+	others = slices.DeleteFunc(others, untouched)
+	written = slices.DeleteFunc(written, untouched)
 	if final == "" {
 		final = sidecarFile(opts.Variant, written)
 	}
 	done := func(note string) core.Update {
-		u := b.finish(opts, final, subFiles, note, cut)
+		u := b.finish(opts, url, final, subFiles, note, cut)
 		if apart && u.Status == core.StatusDone {
 			u.OtherFiles = keptApart(opts, final, others, written)
 		}
@@ -685,7 +759,7 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		}, true
 	}
 	if opts.Variant == VariantSubtitle {
-		return b.placeSubtitles(taskID, out, dir, opts, final, written, subFiles), true
+		return b.placeSubtitles(taskID, url, out, dir, opts, final, written, subFiles), true
 	}
 	return done(""), true
 }
@@ -706,6 +780,9 @@ func (b *Backend) discardRun(taskID, dir string) {
 // ffmpeg's progress, since the download itself is over at that point.
 func (b *Backend) convertVideo(ctx context.Context, taskID, file string) (string, error) {
 	to := strings.TrimSuffix(file, filepath.Ext(file)) + ".mkv"
+	if to != file {
+		to = freeName(to)
+	}
 	tmp := tempPath(to)
 	duration := 0.0
 	if m, err := probeMedia(ctx, b.ffprobeBinary(), file); err == nil {
@@ -714,7 +791,7 @@ func (b *Backend) convertVideo(ctx context.Context, taskID, file string) (string
 	cmd := nowindow.CommandContext(ctx, b.ffmpegBinary(), "-nostdin", "-y", "-loglevel", "error",
 		"-i", file, "-map", "0", "-c", "copy", "-c:v", "libx265", "-crf", "24", "-preset", "medium",
 		"-progress", "pipe:1", "-nostats", tmp)
-	var stderr bytes.Buffer
+	var stderr lastWords
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -805,7 +882,7 @@ const subtitleStagePrefix = ".knightloader-subs-"
 // the task's collision policy and finishes the row on where final landed, with
 // the other languages as OtherFiles. A row whose every file was skipped
 // fails the way a skipped download does.
-func (b *Backend) placeSubtitles(taskID, stage, dir string, o Options, final string, written []string, subFiles int) core.Update {
+func (b *Backend) placeSubtitles(taskID, link, stage, dir string, o Options, final string, written []string, subFiles int) core.Update {
 	var mo workdir.Options
 	if b.Placing != nil {
 		mo = b.Placing(taskID)
@@ -846,7 +923,7 @@ func (b *Backend) placeSubtitles(taskID, stage, dir string, o Options, final str
 	if landed == "" && len(placed) > 0 {
 		landed = placed[len(placed)-1]
 	}
-	u := b.finish(o, landed, subFiles, "", false)
+	u := b.finish(o, link, landed, subFiles, "", false)
 	if u.Status == core.StatusDone {
 		for _, p := range placed {
 			if p != landed {
@@ -871,7 +948,7 @@ var liveStopGrace = 30 * time.Second
 //
 // It does not take run's context: the live guard cancels that context to stop
 // a recording, and ffprobe would then never run for capped downloads.
-func (b *Backend) finish(o Options, final string, subFiles int, stoppedBy string, cut bool) core.Update {
+func (b *Backend) finish(o Options, link, final string, subFiles int, stoppedBy string, cut bool) core.Update {
 	u := core.Update{Status: core.StatusDone, Speed: 0, Note: stoppedBy}
 	// --no-warnings hides yt-dlp's note about a missing language, so the
 	// subtitle files it wrote are the only evidence (see
@@ -913,7 +990,7 @@ func (b *Backend) finish(o Options, final string, subFiles int, stoppedBy string
 		_ = os.Remove(path)
 		switch {
 		case episode(o) && haveInfo && u.File != "":
-			final = b.placeEpisode(*o.Series, final, info)
+			final = b.placeEpisode(*o.Series, link, final, info)
 			u.File = final
 			u.Name = strings.TrimSuffix(filepath.Base(final), filepath.Ext(final))
 		case o.Embed.NFO && haveInfo:
@@ -955,13 +1032,17 @@ func namedByQuality(o Options) bool {
 	return o.Variant == VariantVideo && o.OutputTemplate == "" && !o.Embed.Separate && o.Series == nil
 }
 
+// lineMark keeps a line the site had yt-dlp print, such as an id with a line
+// break in it, from passing for one of the two below.
+var lineMark = rand.Text()
+
 // plannedPrefix marks the line on which a video row's yt-dlp names the file it
 // is about to write, before it fetches a byte of it.
-const plannedPrefix = "KLF:"
+var plannedPrefix = "KLF" + lineMark + ":"
 
 // mediaPrefix marks the line on which a media row's yt-dlp names the address of
 // the stream it is about to fetch, the first one of a merge.
-const mediaPrefix = "KLU:"
+var mediaPrefix = "KLU" + lineMark + ":"
 
 // alreadyThere reports whether the video yt-dlp is about to write as planned
 // is there under the quality nameByQuality would give it. yt-dlp looks for its
@@ -982,14 +1063,7 @@ func nameByQuality(file string) string {
 	if name == filepath.Base(file) {
 		return file
 	}
-	ext := filepath.Ext(name)
-	to := filepath.Join(filepath.Dir(file), name)
-	for n := 2; ; n++ {
-		if _, err := os.Lstat(to); err != nil {
-			break
-		}
-		to = filepath.Join(filepath.Dir(file), fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), n, ext))
-	}
+	to := freeName(filepath.Join(filepath.Dir(file), name))
 	if err := os.Rename(file, to); err != nil {
 		return file
 	}
@@ -997,6 +1071,18 @@ func nameByQuality(file string) string {
 		log.Printf("yt-dlp: the NFO of %s stays under its old name: %v", to, err)
 	}
 	return to
+}
+
+// freeName is path, or path with the first counter that no file has.
+func freeName(path string) string {
+	ext := filepath.Ext(path)
+	free := path
+	for n := 2; ; n++ {
+		if _, err := os.Lstat(free); err != nil {
+			return free
+		}
+		free = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(path, ext), n, ext)
+	}
 }
 
 // subtitleTargets are the formats --convert-subs writes. A subtitle row asking
@@ -1297,7 +1383,8 @@ func (b *Backend) ProbeTitle(ctx context.Context, url string, sent map[string]st
 // and with the page fetched as a browser would when browser is set. A failure
 // comes with its reason (see Diagnose).
 func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]string, jar string, browser bool) (ProbeResult, core.Reason, error) {
-	args := []string{"--skip-download", "--no-warnings", "-j"}
+	// The second entry tells a playlist from a single video.
+	args := []string{"--skip-download", "--no-warnings", "-j", "--playlist-items", "1-2"}
 	if browser {
 		args = append(args, asBrowser...)
 	}
@@ -1310,6 +1397,7 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 		args = append(args, "--cookies", path)
 	}
 	args = append(args, browserArgs(sent)...)
+	ctx = httpx.Confine(ctx, limitOf(ctx, url))
 	stream, unwrapped, err := unwrap(ctx, b.client(), url)
 	if err != nil {
 		return ProbeResult{}, core.ReasonUnknown, err
@@ -1318,10 +1406,18 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 		args = append(args, stream.args()...)
 		url = stream.url
 	}
-	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
 	res, reason, err := b.probeRun(ctx, args, url)
+	if err != nil && !unwrapped && notMine(err.Error()) {
+		if video, ok := b.pageVideo(ctx, url); ok {
+			res, reason, err = b.probeRun(ctx, append(args, video.args()...), video.url)
+			// The id is a word off the page's address, which another site's
+			// video may share.
+			res.PlainFile, res.Extractor, res.ID = false, "", ""
+			return res, reason, err
+		}
+	}
 	// The generic extractor tries yt-dlp's html5 embed before a site's own
 	// player, so a page that keeps a <noscript> copy of the video next to a
 	// KVS player offers that one copy and none of the player's qualities.
@@ -1339,14 +1435,12 @@ var skipHTML5Embed = []string{"--use-extractors", "default,-html5"}
 
 // probeRun is one yt-dlp run of a probe with args, and reads its answer.
 func (b *Backend) probeRun(ctx context.Context, args []string, url string) (ProbeResult, core.Reason, error) {
-	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, url)...)
-	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
-	out, err := cmd.Output()
+	out, stderr, err := b.ask(ctx, args, url)
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && ctx.Err() == nil {
-			if line := errorLine(string(exit.Stderr)); line != "" {
-				return ProbeResult{}, Diagnose(string(exit.Stderr)), errors.New(line)
+			if line := errorLine(stderr); line != "" {
+				return ProbeResult{}, Diagnose(stderr), errors.New(line)
 			}
 		}
 		return ProbeResult{}, core.ReasonUnknown, err
@@ -1528,6 +1622,7 @@ func notMine(msg string) bool {
 // arguments whether or not the caller sanitized it.
 func buildArgs(dir string, o Options) []string {
 	o = o.Sanitize()
+	dir = literal(dir)
 	args := []string{
 		"--newline", "--no-warnings", "--no-color",
 		"--progress-template", progressTemplateFor(o),
@@ -1646,15 +1741,50 @@ func buildArgs(dir string, o Options) []string {
 		}
 		args = append(args, o.SponsorBlock.args()...)
 	}
+	args = append(args, dotFolders(tmpl)...)
 	args = append(args, "-o", filepath.Join(dir, tmpl))
 	return args
+}
+
+// literal writes a folder so that yt-dlp's template keeps it as it is. A
+// percent sign starts a field there and a dollar sign a variable of the
+// environment, which the default of a field that does not exist is not.
+func literal(dir string) string {
+	return strings.NewReplacer("%", "%%", "$", "%(none|$)s").Replace(dir)
+}
+
+var (
+	templateField = regexp.MustCompile(`%\(([^)]*)\)`)
+	fieldName     = regexp.MustCompile(`^[A-Za-z_]\w*`)
+)
+
+// dotFolders has yt-dlp replace a value that comes down to dots in the fields
+// that name a folder in tmpl. An artist called ".." would lead out of the
+// task's folder.
+func dotFolders(tmpl string) []string {
+	var fields []string
+	for _, m := range templateField.FindAllStringSubmatch(tmpl[:strings.LastIndexAny(tmpl, `/\`)+1], -1) {
+		names, _, _ := strings.Cut(m[1], "|")
+		for _, part := range strings.Split(names, ",") {
+			if name := fieldName.FindString(part); name != "" && !slices.Contains(fields, name) {
+				fields = append(fields, name)
+			}
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	// For a file name yt-dlp drops control characters, and dashes, underscores
+	// and spaces next to a line break.
+	const dots = `^(\s+|[\s\x00-\x1f\x7f_-]*\.[\s.\x00-\x1f\x7f_-]*)$`
+	return []string{"--replace-in-metadata", strings.Join(fields, ","), dots, "_"}
 }
 
 // outputTemplate is the -o template this task runs with. Music mode supplies
 // its own only when no template was typed; the cover follows whichever wins
 // (see coverTemplate). Otherwise a media row carries what it fetched in its
-// name, as JDownloader's "*VIDEO_NAME* (*QUALITY*)" does, so two picks of one
-// video land beside each other instead of on one name.
+// name, so two picks of one video land beside each other instead of on one
+// name.
 func outputTemplate(o Options) string {
 	if o.Series != nil && o.Variant == VariantVideo {
 		return seriesTemplate(*o.Series)
@@ -1985,15 +2115,20 @@ func (b *Backend) Remove(taskID string, deleteFiles bool) {
 	}
 }
 
-// ownFile reports whether path, as yt-dlp printed it, lies in out, the folder
-// this run writes to, and if so notes it for Remove under the task's folder
-// dir. The lines carry text the site chose, such as a video id, so a line can
-// name any path at all.
-func (b *Backend) ownFile(taskID, dir, out, path string) bool {
+// writesTo reports whether path, as yt-dlp printed it, lies in out, the folder
+// the run writes to. The lines carry text the site chose, such as a video id,
+// so a line can name any path at all.
+func writesTo(taskID, out, path string) bool {
 	if !inFolder(out, path) {
 		log.Printf("yt-dlp: task %s: ignored %q, which is not in %s", taskID, path, out)
 		return false
 	}
+	return true
+}
+
+// ownFile notes path, which the task's run writes, for Remove under the task's
+// folder dir.
+func (b *Backend) ownFile(taskID, dir, path string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	p := b.parts[taskID]
@@ -2005,7 +2140,30 @@ func (b *Backend) ownFile(taskID, dir, out, path string) bool {
 	if !slices.Contains(p.files, path) {
 		p.files = append(p.files, path)
 	}
-	return true
+}
+
+// owns reports whether ownFile noted path for the task.
+func (b *Backend) owns(taskID, path string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	p := b.parts[taskID]
+	return p != nil && slices.Contains(p.files, path)
+}
+
+// clockOf is the time dir's file system gives a file written at this moment. A
+// share goes by a clock of its own.
+func clockOf(dir string) (time.Time, error) {
+	f, err := os.CreateTemp(dir, ".knightloader-*")
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return time.Time{}, err
+	}
+	return createdAt(fi), nil
 }
 
 // inFolder reports whether p lies below folder once both are absolute and
@@ -2070,13 +2228,29 @@ func Discard(taskID string, folders, paths []string, inUse func(taskID, path str
 		if inUse != nil && inUse(taskID, p) {
 			continue
 		}
-		gone := append([]string{p, p + ".part", p + ".ytdl", tempPath(p)}, fragmentFiles(p)...)
-		for _, f := range gone {
+		for _, f := range writtenFor(p) {
 			if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				log.Printf("could not delete %s: %v (task %s)", f, err, taskID)
 			}
 		}
 	}
+}
+
+// Leftovers lists what Discard deletes for the same folders and paths, whether
+// or not it is on disk.
+func Leftovers(folders, paths []string) []string {
+	var out []string
+	for _, p := range paths {
+		if slices.ContainsFunc(folders, func(f string) bool { return inFolder(f, p) }) {
+			out = append(out, writtenFor(p)...)
+		}
+	}
+	return out
+}
+
+// writtenFor is p and what yt-dlp writes beside it on the way there.
+func writtenFor(p string) []string {
+	return append([]string{p, p + ".part", p + ".ytdl", tempPath(p)}, fragmentFiles(p)...)
 }
 
 // tempPath is the name yt-dlp's post-processors write to before replacing p.
@@ -2147,12 +2321,115 @@ func clampRunes(s string, n int) string {
 	return s
 }
 
-func (b *Backend) proxyArgs() []string {
-	if b.Proxy == nil {
-		return nil
+// command is yt-dlp with args for the address url, answering in UTF-8. It
+// reaches nothing further inside the network than url and ctx allow. done is
+// called once the program has ended.
+func (b *Backend) command(ctx context.Context, args []string, url string) (cmd *exec.Cmd, done func(), err error) {
+	// yt-dlp takes a yt-dlp.conf from its home path, and from the working
+	// directory when it has none. Every file is asked for by its full path, so
+	// nothing is written there.
+	args = append(slices.Clone(args), "-P", os.DevNull)
+	env, conf, done := os.Environ(), "", func() {}
+	if b.Way != nil {
+		limit, _ := httpx.Confinement(httpx.Confine(ctx, limitOf(ctx, url)))
+		way, err := b.Way(limit, socketSites.MatchString(url))
+		if err != nil {
+			return nil, nil, err
+		}
+		var more []string
+		more, conf = way.args(limit)
+		args = append(args, more...)
+		env, done = way.environ(), way.Close
 	}
-	if p := b.Proxy(); p != "" {
-		return []string{"--proxy", p}
+	cmd = nowindow.CommandContext(ctx, b.binary(), append(args, "--", url)...)
+	cmd.Env = append(env, "PYTHONIOENCODING=utf-8")
+	if conf != "" {
+		cmd.Stdin = strings.NewReader(conf)
 	}
-	return nil
+	return cmd, done, nil
 }
+
+// maxAnswer caps what one probe reads: over fifty thousand flat playlist
+// entries, or many times the formats and captions of any video.
+const maxAnswer = 32 << 20
+
+// maxWords is how much of what yt-dlp or ffmpeg says on the side is kept. Why it
+// failed comes last.
+const maxWords = 1 << 20
+
+// errTooLong is an answer over maxAnswer.
+var errTooLong = fmt.Errorf("ytdlp: the answer is longer than %d bytes", maxAnswer)
+
+// probeWaitDelay is how long a probe that was ended may keep its output open.
+const probeWaitDelay = 5 * time.Second
+
+// ask runs yt-dlp to its end for a probe and returns what it wrote on both
+// outputs.
+func (b *Backend) ask(ctx context.Context, args []string, url string) (out []byte, stderr string, err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd, tree, err := b.probe(ctx, args, url)
+	if err != nil {
+		return nil, "", err
+	}
+	defer tree.close()
+	said := &answer{cancel: cancel}
+	var complaint lastWords
+	cmd.Stdout, cmd.Stderr = said, &complaint
+	if err := cmd.Start(); err != nil {
+		return nil, "", fmt.Errorf("ytdlp: %w", err)
+	}
+	tree.started()
+	err = cmd.Wait()
+	if said.tooLong {
+		return nil, "", errTooLong
+	}
+	return said.text.Bytes(), complaint.String(), err
+}
+
+// probe is the yt-dlp of a probe, which the end of ctx ends with everything it
+// started. The caller ends ctx once it is done.
+func (b *Backend) probe(ctx context.Context, args []string, url string) (*exec.Cmd, *processTree, error) {
+	cmd, done, err := b.command(ctx, args, url)
+	if err != nil {
+		return nil, nil, fmt.Errorf("ytdlp: %w", err)
+	}
+	context.AfterFunc(ctx, done)
+	tree, err := newProcessTree(cmd)
+	if err != nil {
+		return nil, nil, fmt.Errorf("ytdlp: %w", err)
+	}
+	cmd.Cancel = tree.kill
+	cmd.WaitDelay = probeWaitDelay
+	return cmd, tree, nil
+}
+
+// answer keeps up to maxAnswer bytes and ends the program that writes more. The
+// buffer is a field, as io.Copy would go around Write by its ReadFrom.
+type answer struct {
+	text    bytes.Buffer
+	cancel  context.CancelFunc
+	tooLong bool
+}
+
+func (a *answer) Write(p []byte) (int, error) {
+	if a.text.Len()+len(p) > maxAnswer {
+		a.tooLong = true
+		a.cancel()
+		return 0, errTooLong
+	}
+	return a.text.Write(p)
+}
+
+// lastWords keeps the last maxWords bytes written to it.
+type lastWords struct{ text []byte }
+
+func (w *lastWords) Write(p []byte) (int, error) {
+	w.text = append(w.text, p...)
+	if over := len(w.text) - maxWords; over > 0 {
+		w.text = append(w.text[:0], w.text[over:]...)
+	}
+	return len(p), nil
+}
+
+func (w *lastWords) String() string { return string(w.text) }

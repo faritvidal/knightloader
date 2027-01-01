@@ -82,10 +82,12 @@ type page struct {
 	premiumOnly bool
 	traffic     bool
 	wait        time.Duration
-	countdown   time.Duration
-	signedIn    bool
-	link        string
-	forms       []Form
+	// day is set when wait stands for a used-up daily limit.
+	day       bool
+	countdown time.Duration
+	signedIn  bool
+	link      string
+	forms     []Form
 }
 
 func readPage(body string, p Patterns) page {
@@ -106,6 +108,11 @@ func readPage(body string, p Patterns) page {
 		pg.wait = time.Duration(n) * time.Second
 	} else if m := match(p.WaitText, body); m != nil {
 		pg.wait = parseSpan(m[1])
+	} else if m := match(p.WaitText, notice(body)); m != nil {
+		// The error's markup can stand between the figures.
+		pg.wait = parseSpan(m[1])
+	} else if match(p.DailyLimit, notice(body)) != nil {
+		pg.wait, pg.day = DayWait, true
 	} else if match(p.Limit, body) != nil {
 		pg.wait = LimitWait
 	}
@@ -116,9 +123,13 @@ func readPage(body string, p Patterns) page {
 	for _, m := range formPattern.FindAllStringSubmatch(body, -1) {
 		pg.forms = append(pg.forms, readForm(m[1], m[2]))
 	}
-	// A page that still holds a download form has not handed the file out,
-	// so a link on it is an advert.
-	if m := first(p.Link, body); m != nil && pg.downloadForm(false) == nil {
+	// Unless the site's Handout says otherwise, a page that still holds a
+	// download form has not handed the file out, so a link on it is an advert.
+	m := first(p.Handout, body)
+	if m == nil && pg.downloadForm(false) == nil {
+		m = first(p.Link, body)
+	}
+	if m != nil {
 		pg.link = plainLink(html.UnescapeString(m[1]))
 	}
 	return pg
@@ -177,9 +188,8 @@ var (
 )
 
 // codeForm is the form of a page after the password that takes a second
-// factor's code, and the field the code goes in, as JDownloader's
-// XFileSharingProBasic finds them. It is nil for a page without one. The
-// sign-in form's captcha is a code field too, but beside the password.
+// factor's code, and the field the code goes in. It is nil for a page without
+// one. The sign-in form's captcha is a code field too, but beside the password.
 func (p page) codeForm() (*Form, string) {
 	for i, f := range p.forms {
 		if f.Password != "" {
@@ -296,6 +306,11 @@ func match(p *regexp.Regexp, body string) []string {
 // address has used up its free downloads without saying for how long.
 const LimitWait = time.Hour
 
+// DayWait is how long a free download waits once the page says the address
+// has used up its free traffic for the day. No page says when the day ends,
+// and asking earlier can cost a captcha for nothing.
+const DayWait = 24 * time.Hour
+
 // ParseSize reads a size as the script writes it. Its units are binary,
 // whatever their names say, and a figure without one is in bytes.
 func ParseSize(figure, unit string) int64 {
@@ -315,7 +330,7 @@ func ParseSize(figure, unit string) int64 {
 func parseSpan(s string) time.Duration {
 	var d time.Duration
 	f := strings.Fields(strings.ReplaceAll(s, ",", " "))
-	for i := 0; i+1 < len(f); i += 2 {
+	for i := 0; i+1 < len(f); i++ {
 		n, err := strconv.Atoi(f[i])
 		if err != nil {
 			continue

@@ -40,7 +40,7 @@ import { ListNarrowing } from '../components/ListNarrowing';
 import { StatusFilter } from '../components/StatusFilter';
 import type { SearchHandle } from '../components/SearchToggle';
 import { claimReveal, useRevealRequest } from '../lib/reveal';
-import { selectionReach, useDrawnRows } from '../lib/selectionReach';
+import { NO_FOLDS, selectionReach, useDrawnRows } from '../lib/selectionReach';
 import { SelectionReach } from '../components/SelectionReach';
 import { SavedViewChips } from '../components/SavedViewChips';
 import { useListNarrowing } from '../lib/listNarrowing';
@@ -265,14 +265,23 @@ export function Downloads() {
     });
   }, [selected, reach, toast, t]);
 
-  const removal = useRemoval({ all, selected, base, drawn, onDone: clearSelection });
-  const removeRows = useCallback((ids: string[]) => void removal.removeNow(ids), [removal.removeNow]);
+  // A folded package takes its links along in plain sight, so only the search,
+  // a filter or a folded card keeps a row out of the removal's question.
+  const listedDownloads = useDrawnRows(groups, NO_FOLDS);
+  const listedFinished = useDrawnRows(finishedFolded ? NONE : shown.finished, NO_FOLDS);
+  const listedTorrents = useDrawnRows(torrentsFolded ? NONE : shown.torrents, NO_FOLDS);
+  const listed = useMemo(
+    () => new Set([...listedDownloads, ...listedFinished, ...listedTorrents]),
+    [listedDownloads, listedFinished, listedTorrents],
+  );
+  const removal = useRemoval({ selected, base, drawn: listed, onDone: clearSelection });
+  const removeRows = useCallback((ids: string[]) => void removal.remove(ids), [removal.remove]);
   // Every link of a package in this list, rows the filters hide included.
   const members = useCallback((pkg: string) => list.filter((x) => (x.package || '') === pkg), [list]);
   const rename = useRename({ all, base, members, command: 'downloads.rename' });
   // The command surface's clean-up instance, loaded at once so "clear finished"
   // knows whether it applies.
-  const cleanup = useCleanup(all);
+  const cleanup = useCleanup();
   useEffect(() => {
     void cleanup.load().catch(() => {
       /* The badge row reports this on click; a command does not report twice. */
@@ -302,7 +311,8 @@ export function Downloads() {
   // Reveal and open natively only on this instance's own filesystem.
   const fileMenu = useFileMenu({ chosen, base, local: instance === '' });
   // Saved scripts become manual commands on this menu (ScriptActions.tsx).
-  const scriptGroups = useScriptMenu({ chosen, base });
+  // They run on this instance and act on its own tasks.
+  const scriptGroups = useScriptMenu({ chosen: instance === '' ? chosen : [], base });
 
   // Each card selects on its own: a click in one keeps only that card's rows,
   // so the menu and the verbs never act on rows of two cards at once unless
@@ -549,7 +559,7 @@ export function Downloads() {
                   selection={selectionIn('downloads')}
                   revealKey={revealRow?.card === 'downloads' ? revealRow.key : undefined}
                   // The same removal path as the selection bar and the context menu.
-                  onRemovePackage={removal.ask}
+                  onRemovePackage={removeRows}
                   onRemove={removeRows}
                   rename={rename}
                   extractions={extractions}
@@ -579,7 +589,7 @@ export function Downloads() {
                       base={base}
                       selection={selectionIn(card)}
                       revealKey={revealRow?.card === card ? revealRow.key : undefined}
-                      onRemovePackage={removal.ask}
+                      onRemovePackage={removeRows}
                       onRemove={removeRows}
                       rename={rename}
                       extractions={extractions}

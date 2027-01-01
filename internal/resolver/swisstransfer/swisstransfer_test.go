@@ -158,3 +158,13 @@ func TestInspectReadsEachTransferOnce(t *testing.T) {
 		t.Errorf("read %d transfer pages, want one per transfer", pages)
 	}
 }
+
+func TestATransferStagesNoMoreFilesThanOneLinkMay(t *testing.T) {
+	srv, r := fake(t)
+	tr := course()
+	tr.Files = slices.Repeat(tr.Files[:1], resolver.MaxListing+5)
+	got, err := r.List(context.Background(), srv.Add(linkID, tr), "")
+	if err != nil || len(got) != resolver.MaxListing {
+		t.Errorf("listed %d files, %v; want %d", len(got), err, resolver.MaxListing)
+	}
+}

@@ -1,11 +1,15 @@
 package app
 
 import (
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/feed"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/watch"
@@ -170,4 +174,97 @@ func watchedDirs(a *App) []string {
 		return nil
 	}
 	return w.Dirs()
+}
+
+func TestAPickedFolderLiesApartFromTheWatchedOnes(t *testing.T) {
+	a, one, two := newCrawlApp(t, false), t.TempDir(), t.TempDir()
+	t.Setenv(envWatchDirs, two)
+	s := a.Settings.Get()
+	s.WatchDir = one
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	putTask(t, a, collectedTask("1", func(*core.Task) {}))
+	for _, folder := range []string{one, filepath.Join(one, "films"), filepath.Join(two, "films")} {
+		for use, pick := range map[string]func() error{
+			"downloading":         func() error { return a.SetTaskOptions([]string{"1"}, TaskOptions{Dir: &folder}) },
+			"unpacking":           func() error { return a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &folder}) },
+			"a client's download": func() error { _, err := a.GrabFolder("", folder, "Film"); return err },
+			"a client's category": func() error { _, err := a.ClientCategory("films", folder); return err },
+		} {
+			var p *settings.PathProblem
+			if err := pick(); !errors.As(err, &p) || p.Code != "watchOverlap" {
+				t.Errorf("%s into %s: %v, want a watchOverlap", use, folder, err)
+			}
+		}
+	}
+	apart := t.TempDir()
+	if err := a.SetTaskOptions([]string{"1"}, TaskOptions{Dir: &apart, ExtractDir: &apart}); err != nil {
+		t.Errorf("a folder apart from both was refused: %v", err)
+	}
+	if got := liveTask(a, "1"); got.Dir != apart || got.ExtractDir != apart {
+		t.Errorf("the folders are %q and %q, want %q", got.Dir, got.ExtractDir, apart)
+	}
+}
+
+// A folder saved before it was watched must not cost anybody a download.
+func TestAFolderStoredEarlierStillTakesItsDownloads(t *testing.T) {
+	watched := t.TempDir()
+	films, clips, shows := filepath.Join(watched, "films"), filepath.Join(watched, "clips"), filepath.Join(watched, "shows")
+	a, _ := newRuleApp(t, func(s *settings.Settings, _ string) {
+		s.WatchDir = watched
+		s.Categories = []settings.Category{{ID: "tv", Name: "TV", Dir: shows}}
+		s.Packagizer.Rules = []rules.Rule{{
+			Conditions: []rules.Condition{{Field: rules.FieldFilename, Op: rules.OpContains, Value: "film"}},
+			Action:     rules.Action{DownloadDir: films},
+		}}
+	})
+	a.SetHalted(true)
+	a.AddLinks([]string{"https://host.example/film.bin"}, "")
+	a.stageFeedJob(feed.Job{URL: "https://host.example/clip.bin", Package: "Clips", Source: feedSource, Dir: clips})
+	grab, err := a.GrabFolder("tv", "", "Show")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.AddLinksWithOptions([]string{"https://host.example/show.bin"}, "Show", OriginPaste, LinkBatchOptions{Category: "tv", Dir: grab}); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, x := range a.Tasks() {
+		got[filepath.Base(x.URL)] = x.Dir
+	}
+	want := map[string]string{"film.bin": films, "clip.bin": clips, "show.bin": filepath.Join(shows, "Show")}
+	if !maps.Equal(got, want) {
+		t.Errorf("the downloads go to %v, want %v", got, want)
+	}
+	listed := map[string]bool{}
+	for _, o := range a.WatchOverlaps() {
+		listed[o.Dir] = true
+	}
+	if !listed[films] || !listed[shows] {
+		t.Errorf("listed overlaps %v, want the rule's folder and the category's", listed)
+	}
+}
+
+func TestADroppedJobForAWatchedFolderKeepsItsOtherOptions(t *testing.T) {
+	a, watched := newCrawlApp(t, false), t.TempDir()
+	t.Setenv(envWatchDirs, watched)
+	a.stageWatchJob(watch.Job{URLs: []string{"https://host.example/one.bin"}, Dir: filepath.Join(watched, "films"), Comment: "for later"})
+	tasks := a.Tasks()
+	if len(tasks) != 1 || tasks[0].Dir != "" || tasks[0].Comment != "for later" {
+		t.Errorf("staged %+v, want one link with its comment and the usual folder", tasks)
+	}
+}
+
+func TestAFolderFromTheEnvironmentAmongTheDownloadsIsListed(t *testing.T) {
+	a, downloads := newCrawlApp(t, false), t.TempDir()
+	t.Setenv(envWatchDirs, downloads)
+	a.applyWatchFolders(settings.Settings{DownloadDir: downloads})
+	if got := a.WatchOverlaps(); len(got) != 1 || got[0].Watch != downloads {
+		t.Errorf("overlaps = %+v, want %s", got, downloads)
+	}
+	a.applyWatchFolders(settings.Settings{DownloadDir: t.TempDir()})
+	if got := a.WatchOverlaps(); len(got) != 0 {
+		t.Errorf("overlaps = %+v after the download folder moved away", got)
+	}
 }

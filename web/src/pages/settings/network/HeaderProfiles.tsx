@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  CardFoot,
+  ConfirmButton,
   EmptyState,
   IconBadge,
   Modal,
@@ -11,6 +13,7 @@ import {
 } from '../../../components/ui';
 import { IconAdd, IconClose, IconSave, IconTrash } from '../../../lib/icons';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   deleteHeaderProfile,
@@ -20,7 +23,7 @@ import {
   type HeaderProfile,
   type HeaderProfileLine,
 } from '../../../lib/api';
-import { SettingRow, SubCard, SubHead } from '../controls';
+import { ListEntry, SettingRow, SubHead } from '../controls';
 
 // Header profiles hold a person's own request headers for one site, such as a
 // session cookie, a Referer or Basic auth. The values are sealed and never come
@@ -63,12 +66,12 @@ function draftFor(p: HeaderProfile): Draft {
 
 export function HeaderProfilesCard({ hue }: { hue: number }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [profiles, setProfiles] = useState<HeaderProfile[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // The profile whose removal is being confirmed.
-  const [confirming, setConfirming] = useState<HeaderProfile | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -126,14 +129,7 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
 
   return (
     <Card hue={hue} className="flex flex-col gap-4">
-      <SectionTitle
-        hint={t('settings.headerProfiles.hint')}
-        right={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={busy} onClick={add}>
-            {t('settings.headerProfiles.add')}
-          </Button>
-        }
-      >
+      <SectionTitle hint={t('settings.headerProfiles.hint')}>
         {t('settings.headerProfiles.title')}
       </SectionTitle>
 
@@ -163,22 +159,29 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
                   {t('settings.headerProfiles.count', { n: p.headers.length })}
                 </span>
               </button>
-              <IconBadge
-                // A lone glyph takes half its 32px badge.
+              <ConfirmButton
+                verb="delete"
+                label={t('settings.headerProfiles.delete')}
                 icon={<IconTrash width={16} height={16} />}
                 hue={i}
-                title={t('settings.headerProfiles.delete')}
-                aria-label={`${t('settings.headerProfiles.delete')} · ${p.id}`}
+                compact={compact}
                 disabled={busy}
-                onClick={() => {
-                  // Confirmed, since the value cannot be put back.
-                  setConfirming(p);
-                }}
+                onConfirm={() =>
+                  void run(async () => {
+                    await deleteHeaderProfile(p.id);
+                  })
+                }
               />
             </li>
           ))}
         </ul>
       )}
+
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={busy} onClick={add}>
+          {t('settings.headerProfiles.add')}
+        </Button>
+      </CardFoot>
 
       {/* A profile is edited in a window and stored whole: its lines only make
           sense together, and Cancel throws the draft away. */}
@@ -242,56 +245,57 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
           </div>
 
           <div className="flex flex-col gap-3">
-            <SubHead
-              label={t('settings.headerProfiles.headers')}
-              right={
-                <Button
-                  kind="secondary"
-                  icon={<IconAdd width={16} height={16} />}
-                  onClick={() => setDraft({ ...draft, lines: [...draft.lines, { name: '', value: '', stored: false }] })}
+            <SubHead label={t('settings.headerProfiles.headers')} />
+            <ul className="flex flex-col gap-4">
+              {draft.lines.map((line, i) => (
+                // Headed by the header it holds, so a long profile reads as a list of headers.
+                <ListEntry
+                  key={i}
+                  label={line.name.trim() || String(i + 1)}
+                  right={
+                    <IconBadge
+                      labelled={!compact}
+                      icon={<IconTrash width={16} height={16} />}
+                      hue={i}
+                      title={t('settings.headerProfiles.removeHeader')}
+                      aria-label={t('settings.headerProfiles.removeHeader')}
+                      onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}
+                    />
+                  }
                 >
-                  {t('settings.headerProfiles.addHeader')}
-                </Button>
-              }
-            />
-            {draft.lines.map((line, i) => (
-              // Headed by the header it holds, so a long profile reads as a list of headers.
-              <SubCard
-                key={i}
-                label={line.name.trim() || String(i + 1)}
-                right={
-                  <IconBadge
-                    icon={<IconTrash width={16} height={16} />}
-                    hue={i}
-                    title={t('settings.headerProfiles.removeHeader')}
-                    aria-label={t('settings.headerProfiles.removeHeader')}
-                    onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}
-                  />
-                }
+                  <SettingRow control="long" label={t('settings.headerProfiles.headerName')}>
+                    <TextInput
+                      dir="ltr"
+                      spellCheck={false}
+                      value={line.name}
+                      onChange={(e) => patchLine(i, { name: e.target.value })}
+                    />
+                  </SettingRow>
+                  <SettingRow
+                    control="long"
+                    label={line.stored ? t('settings.headerProfiles.valueStored') : t('settings.headerProfiles.headerValue')}
+                    hint={line.stored ? t('settings.headerProfiles.valueStoredHint') : undefined}
+                  >
+                    <TextInput
+                      dir="ltr"
+                      spellCheck={false}
+                      value={line.value}
+                      // Typing turns a kept line into a real value.
+                      onChange={(e) => patchLine(i, { value: e.target.value, stored: false })}
+                    />
+                  </SettingRow>
+                </ListEntry>
+              ))}
+            </ul>
+            <CardFoot>
+              <Button
+                kind="secondary"
+                icon={<IconAdd width={16} height={16} />}
+                onClick={() => setDraft({ ...draft, lines: [...draft.lines, { name: '', value: '', stored: false }] })}
               >
-                <SettingRow control="long" label={t('settings.headerProfiles.headerName')}>
-                  <TextInput
-                    dir="ltr"
-                    spellCheck={false}
-                    value={line.name}
-                    onChange={(e) => patchLine(i, { name: e.target.value })}
-                  />
-                </SettingRow>
-                <SettingRow
-                  control="long"
-                  label={line.stored ? t('settings.headerProfiles.valueStored') : t('settings.headerProfiles.headerValue')}
-                  hint={line.stored ? t('settings.headerProfiles.valueStoredHint') : undefined}
-                >
-                  <TextInput
-                    dir="ltr"
-                    spellCheck={false}
-                    value={line.value}
-                    // Typing turns a kept line into a real value.
-                    onChange={(e) => patchLine(i, { value: e.target.value, stored: false })}
-                  />
-                </SettingRow>
-              </SubCard>
-            ))}
+                {t('settings.headerProfiles.addHeader')}
+              </Button>
+            </CardFoot>
           </div>
 
           {/* Why the save was refused, above the buttons until the next try. */}
@@ -302,43 +306,6 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
       {/* A refused delete has no window open to show it in. */}
       {!draft && error && <p dir="auto" className="text-xs text-statusWarn">{error}</p>}
 
-      {confirming && (
-        <Modal
-          title={t('settings.headerProfiles.delete')}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('common.cancel')}
-                disabled={busy}
-                onClick={() => setConfirming(null)}
-              />
-              <Button
-                icon={<IconTrash />}
-                kind="secondary"
-                disabled={busy}
-                onClick={() => {
-                  const id = confirming.id;
-                  setConfirming(null);
-                  void run(async () => {
-                    await deleteHeaderProfile(id);
-                  });
-                }}
-              >
-                {t('settings.headerProfiles.delete')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-textSub">
-            {t('settings.headerProfiles.deleteConfirm', { id: confirming.id, origin: confirming.origin })}
-          </p>
-        </Modal>
-      )}
     </Card>
   );
 }

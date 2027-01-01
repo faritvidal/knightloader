@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import { Button, Card, ErrorCard, SectionTitle } from '../../components/ui';
+import { Button, Card, CardFoot, ErrorCard, SectionTitle } from '../../components/ui';
 import { type Diagnostics, fetchDiagnostics } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { IconDownload } from '../../lib/icons';
 import { useHealthReport } from '../../lib/useHealthReport';
 import { useResource } from '../../lib/useResource';
+import { shownVersion } from '../../lib/versionCards';
 import { saveDiagnostics } from './diagnostics/bundle';
 import { LogCard } from './diagnostics/LogCard';
-import { OwnerSection, Stat } from './diagnostics/Ownership';
+import { OwnerCard, Stat } from './diagnostics/Ownership';
 import { StateCard } from './health/StateCard';
+import { TestCaptchaCard } from './health/TestCaptchaCard';
 
 /**
  * Health is whether this instance works and what to hand over when it does
- * not: the state of its parts with the self-test and the start report, the
- * log, and what it runs on with the bundle for a bug report. Nothing here is
- * part of the settings draft except the log file's switches.
+ * not: the state of its parts with the self-test and the start report, a test
+ * captcha, the log and its copy on disk, and what it runs as and on with the
+ * bundle for a bug report. Nothing here is part of the settings draft except
+ * the log file's switches.
  */
 export function Health() {
   const { report, failed } = useHealthReport();
@@ -23,8 +26,10 @@ export function Health() {
   return (
     <div data-new="health-diagnostics" className="flex flex-col gap-10">
       <StateCard hue={0} report={report} failed={failed} startup={bundle.data?.startup} />
-      <LogCard hue={1} />
-      <SystemCard hue={2} bundle={bundle} />
+      <TestCaptchaCard hue={1} />
+      <LogCard hue={2} />
+      <OwnerCard hue={3} />
+      <SystemCard hue={4} bundle={bundle} />
     </div>
   );
 }
@@ -76,17 +81,15 @@ function SystemCard({ hue, bundle }: { hue: number; bundle: ReturnType<typeof us
         />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Stat label={t('settings.diagnostics.version')} value={data.version} />
+          <Stat label={t('settings.diagnostics.version')} value={shownVersion(data.version)} />
           <Stat label={t('settings.diagnostics.deployment')} value={deploymentLabel(t, data.deployment)} />
           <Stat label={t('settings.diagnostics.platform')} value={`${data.os}/${data.arch}`} />
         </div>
       )}
 
-      {/* Fetches its own reading, since people keep it open while they change
-          the run command. */}
-      <OwnerSection />
+      {error && <span className="text-sm text-statusFail">{error}</span>}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <CardFoot>
         <Button
           kind="secondary"
           data-new="bug-report-speed"
@@ -97,8 +100,7 @@ function SystemCard({ hue, bundle }: { hue: number; bundle: ReturnType<typeof us
         >
           {downloading ? t('settings.diagnostics.downloading') : t('settings.diagnostics.download')}
         </Button>
-      </div>
-      {error && <span className="text-sm text-statusFail">{error}</span>}
+      </CardFoot>
     </Card>
   );
 }

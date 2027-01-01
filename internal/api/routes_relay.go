@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/federation"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -129,24 +130,13 @@ func registerRelay(reg *Registry, a *app.App) {
 	// A member on the same network calls here instead of over the relay. The
 	// route is open like the relay socket: the call is signed and sealed with
 	// keys only members hold, and answers 404 outside a group.
+	calls := directCalls(a)
 	reg.AddOpen(http.MethodPost, group.DirectPath,
 		"a call from another member of this instance's phrase group on the same network - authorised by the group's keys, never by a session",
-		func(w http.ResponseWriter, r *http.Request) {
-			if f := fortressOf(a); f != nil {
-				f.direct.ServeHTTP(w, r)
-				return
-			}
-			if m := movedOf(a); m != nil {
-				m.direct.ServeHTTP(w, r)
-				return
-			}
-			g := a.Federation.Group()
-			if g == nil {
-				http.NotFound(w, r)
-				return
-			}
-			g.DirectHandler().ServeHTTP(w, r)
-		})
+		calls.ServeHTTP)
+	reg.Add(http.MethodPost, "/api/connect/dial",
+		"have this instance connect to a phone of its group at address, a port the phone opened on the local network, and answer the phone's direct calls there; for a phone that cannot call the instance at an address of its own",
+		newDialBacks(a, calls).ServeHTTP)
 
 	reg.Add(http.MethodGet, "/api/relay/config",
 		"the relay this instance's group dials, and whether it is connected",
@@ -263,20 +253,22 @@ func dropRelayKey(a *app.App) {
 // relayNames is what the relay this instance serves goes by, one of which a
 // hello's proof has to name: the name a connection reached it under when that
 // names this machine, its known domains, which stay right behind a proxy that
-// rewrites the Host header, and the relay address the group dials. The Host
+// rewrites the Host header, and the own relay the group dials. The Host
 // header is written by whoever opens the socket, which may be another relay
 // passing a member's proof on, so an address or a name of the local network
 // counts only when it is this machine's own.
 func relayNames(a *app.App, r *http.Request) []string {
 	cfg := a.Settings.Get()
 	var names []string
-	if r.Host != "" && machineHost(r, hostName(r.Host)) {
+	if host, ok := hostname.Of(r.Host); ok && machineHost(r, host) {
 		names = append(names, relay.RelayHost(r.Host))
 	}
 	for _, d := range cfg.KnownDomains {
 		names = append(names, relay.RelayHost(d))
 	}
-	if cfg.RelayURL != "" {
+	// The address stays stored after a switch to another relay, and whoever runs
+	// the relay there could pass on the proofs members make for it.
+	if cfg.RelayURL != "" && cfg.RelayModeOf() == settings.RelayModeOwn {
 		names = append(names, relay.RelayHost(cfg.RelayURL))
 	}
 	return names
@@ -306,7 +298,7 @@ func machineHost(r *http.Request, host string) bool {
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
 	}
-	for _, s := range localSuffixes {
+	for _, s := range hostname.HomeSuffixes {
 		host = strings.TrimSuffix(host, s)
 	}
 	if strings.Contains(host, ".") {
@@ -322,8 +314,9 @@ func machineHost(r *http.Request, host string) bool {
 // a reset.
 func servesKey(a *app.App, key string) bool {
 	var served []string
+	// Whoever holds the pairing's phrase is in the fortress of it as well.
 	if secret := groupSecret(a); secret != nil {
-		served = append(served, federation.Domain.GroupKey(secret))
+		served = append(served, federation.Domain.GroupKey(secret), fortress.Domain.GroupKey(secret))
 	}
 	if previous, _ := previousPhrase(a); previous != nil {
 		served = append(served, federation.Domain.GroupKey(previous))
@@ -415,11 +408,21 @@ func regroup(a *app.App, change func() error) error {
 		}
 		var g federation.GroupView
 		var err error
-		if secret := fortressSecret(a); secret != nil {
-			g, err = openFortress(a, secret)
-		} else if pg, perr := openPhraseGroup(a, a.Discovery()); pg != nil {
-			g, err = beside(a, pg), perr
-		} else {
+		secret, own := heldPhrase(a)
+		moving, _ := previousPhrase(a)
+		switch {
+		case secret != nil && steppedOut(a):
+			g, err = openPairingAlone(a, secret, own)
+		// While the group moves to a new phrase it hands that to the members
+		// still on the old one as the group, and comes into the fortress
+		// once they followed.
+		case secret != nil && (!own || moving == nil):
+			g, err = openFortress(a, secret, own)
+		default:
+			pg, perr := openPhraseGroup(a, a.Discovery())
+			if pg != nil {
+				g = beside(a, pg)
+			}
 			err = perr
 		}
 		if changeErr != nil {
@@ -428,6 +431,26 @@ func regroup(a *app.App, change func() error) error {
 		return g, err
 	})
 	return err
+}
+
+// directCalls answers the direct calls of the group a is in as each arrives.
+func directCalls(a *app.App) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f := fortressOf(a); f != nil {
+			f.direct.ServeHTTP(w, r)
+			return
+		}
+		if m := movedOf(a); m != nil {
+			m.direct.ServeHTTP(w, r)
+			return
+		}
+		g := a.Federation.Group()
+		if g == nil {
+			http.NotFound(w, r)
+			return
+		}
+		g.DirectHandler().ServeHTTP(w, r)
+	})
 }
 
 // openPhraseGroup opens the group the stored phrase makes, nil outside one,
@@ -459,11 +482,15 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	}
 	mode, url := relayOf(a)
 	cfg := pairingConfig(a, serve, store)
+	if fortressSecret(a) != nil {
+		members, cfg.Stream = refuseTakenOut(a, members), refuseTakenOut(a, cfg.Stream)
+	}
 	cfg.LAN = network
 	cfg.Domain = federation.Domain
 	cfg.Secret = secret
 	cfg.Identity = *identity
 	cfg.Self = groupSelf(a)
+	cfg.Self.ServedRelay = servedRelay(a)
 	cfg.Relay, cfg.RelayURL = mode, url
 	if fortressSecret(a) == nil {
 		cfg.Previous, _ = previousPhrase(a)
@@ -474,14 +501,37 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(kept) == 0 {
-		if old, ok := a.Federation.OldGroup(); ok {
-			if err := g.Import(old); err != nil {
-				log.Printf("relay: could not keep the group this instance was in before the update: %v", err)
+	takeOverOldGroup(a, g, kept)
+	return g, nil
+}
+
+// refuseTakenOut turns away the members the pairing in the fortress took out,
+// whose key the group on the old phrase goes on taking.
+func refuseTakenOut(a *app.App, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, _ := group.CallerOf(r.Context())
+		if g := a.Federation.Group(); g != nil {
+			if _, gone := g.Roster().Removed[c.ID]; gone {
+				writeRefusal(w, http.StatusGone, "phraseChanged", "the group moved to a new phrase", nil)
+				return
 			}
 		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// takeOverOldGroup has g, whose store held kept before it opened, take over
+// what group.json holds from releases before kit/group, when it is the first
+// group opened here.
+func takeOverOldGroup(a *app.App, g *group.Group, kept []byte) {
+	if len(kept) > 0 {
+		return
 	}
-	return g, nil
+	if old, ok := a.Federation.OldGroup(); ok {
+		if err := g.Import(old); err != nil {
+			log.Printf("relay: could not keep the group this instance was in before the update: %v", err)
+		}
+	}
 }
 
 // leaveWhenTakenOut leaves the group on secret once another instance took
@@ -531,6 +581,17 @@ func groupSelf(a *app.App) group.Self {
 		Address:    groupAddress(a),
 		DirectURL:  networkAddress(),
 	}
+}
+
+// servedRelay is the address of the relay this instance serves its group, ""
+// while it serves none or knows no address that works from outside. A member
+// on this network calls it directly and needs no relay.
+func servedRelay(a *app.App) string {
+	d := knownDomain(a)
+	if d == "" || !a.Settings.Get().RelayServe {
+		return ""
+	}
+	return strings.TrimSuffix(d, "/") + relaySocketPath
 }
 
 // groupStore keeps what kit/group knows of the group sealed in the credential

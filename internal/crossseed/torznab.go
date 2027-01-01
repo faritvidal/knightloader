@@ -43,8 +43,7 @@ func FilesOf(torrent []byte) (string, []FileEntry, error) {
 		return "", nil, err
 	}
 	info, _ := v.(map[string]any)
-	nameBytes, _ := info["name"].([]byte)
-	name := string(nameBytes)
+	name := string(preferUTF8[[]byte](info, "name"))
 	if !cleanPart(name) {
 		return "", nil, fmt.Errorf("the torrent's name %q is not a plain file name", name)
 	}
@@ -59,7 +58,7 @@ func FilesOf(torrent []byte) (string, []FileEntry, error) {
 	for _, f := range list {
 		d, _ := f.(map[string]any)
 		n, ok := d["length"].(int64)
-		parts, _ := d["path"].([]any)
+		parts := preferUTF8[[]any](d, "path")
 		if !ok || len(parts) == 0 {
 			return "", nil, errors.New("a file of the torrent has no length or path")
 		}
@@ -74,6 +73,16 @@ func FilesOf(torrent []byte) (string, []FileEntry, error) {
 		out = append(out, FileEntry{strings.Join(p, "/"), n})
 	}
 	return name, out, nil
+}
+
+// preferUTF8 reads key from d, or its .utf-8 twin where there is one, which is
+// the one qBittorrent writes the files by.
+func preferUTF8[T []byte | []any](d map[string]any, key string) T {
+	if v, ok := d[key+".utf-8"].(T); ok {
+		return v
+	}
+	v, _ := d[key].(T)
+	return v
 }
 
 func cleanPart(s string) bool {
@@ -208,6 +217,16 @@ func (t *Torznab) Caps(ctx context.Context) error {
 	return nil
 }
 
+// confine keeps a request no further inside the network than the feed, which
+// picks its download links and redirects itself.
+func (t *Torznab) confine(ctx context.Context) context.Context {
+	u, err := url.Parse(t.api)
+	if err != nil {
+		return httpx.Confine(ctx, httpx.ScopePublic)
+	}
+	return httpx.Confine(ctx, httpx.LimitOfHost(ctx, u.Hostname()))
+}
+
 // get sends one request with the feed's key and returns the body, or the
 // feed's refusal of what as the error.
 func (t *Torznab) get(ctx context.Context, params url.Values, what string) ([]byte, error) {
@@ -221,7 +240,7 @@ func (t *Torznab) get(ctx context.Context, params url.Values, what string) ([]by
 	}
 	q.Set("apikey", t.key)
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(t.confine(ctx), http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +268,7 @@ func (t *Torznab) get(ctx context.Context, params url.Values, what string) ([]by
 }
 
 func (t *Torznab) fetch(ctx context.Context, link string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	req, err := http.NewRequestWithContext(t.confine(ctx), http.MethodGet, link, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,7 @@ const alone: ConnectInfo = {
   pending: [],
   awaiting: false,
   fingerprint: '',
+  id: '',
   relayKeyDropped: false,
   droppedInstances: [],
   behind: [],
@@ -34,9 +35,9 @@ const alone: ConnectInfo = {
 const relay: RelayConfig = { mode: 'project', relayUrl: '', connected: false, serve: false, serveClients: 0 };
 const outside: FortressState = {
   joined: false,
+  steppedOut: false,
   phrase: false,
   device: 'nas',
-  defaultDevice: 'nas',
   passwordSet: true,
   members: [],
   permissions: [],

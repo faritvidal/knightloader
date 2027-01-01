@@ -111,19 +111,21 @@ func CheckPieces(ctx context.Context, dir, link string) error {
 		}
 	}()
 	data := io.MultiReader(readers...)
-	buf := make([]byte, info.PieceLength)
 	for i := range len(info.Pieces) / sha1.Size {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n, err := io.ReadFull(data, buf)
-		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		// Not read into memory whole, since a torrent may name pieces of a
+		// gigabyte.
+		h := sha1.New()
+		n, err := io.CopyN(h, data, info.PieceLength)
+		if err != nil && (n == 0 || !errors.Is(err, io.EOF)) {
 			return err
 		}
 		want := info.Pieces[i*sha1.Size : (i+1)*sha1.Size]
-		if sum := sha1.Sum(buf[:n]); !bytes.Equal(sum[:], want) {
+		if !bytes.Equal(h.Sum(nil), want) {
 			// A piece can span files, and any of them may hold the wrong bytes.
-			from, to := int64(i)*info.PieceLength, int64(i)*info.PieceLength+int64(n)
+			from, to := int64(i)*info.PieceLength, int64(i)*info.PieceLength+n
 			var in []string
 			for f, end := range ends {
 				if end > from && end-files[f].size < to {

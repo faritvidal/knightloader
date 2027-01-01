@@ -35,6 +35,7 @@ var pageSets = map[string]bool{
 // exchangeScript sends a request with fetch from the page and reads the
 // answer back as base64. A redirect the guard held makes fetch fail.
 const exchangeScript = `(async (a) => {
+	if (location.origin !== new URL(a.url).origin) return {error: 'the page is on ' + location.origin};
 	const init = {method: a.method, headers: a.headers, credentials: 'include', redirect: 'follow', cache: 'no-store'};
 	if (a.referrer) init.referrer = a.referrer;
 	if (a.body !== null) init.body = Uint8Array.from(atob(a.body), c => c.charCodeAt(0));
@@ -113,8 +114,16 @@ func (s *session) exchange(ctx context.Context, req *http.Request) (*http.Respon
 	if err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
+	s.moved[token] = ""
+	s.mu.Unlock()
 	defer s.forgetExchange(token)
-	raw, err := s.evaluate(ctx, exchangeScript+"("+string(args)+")")
+	page := s.front().session
+	world, err := s.ownWorld(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := s.evaluate(ctx, page, world, exchangeScript+"("+string(args)+")")
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +170,26 @@ func (s *session) exchange(ctx context.Context, req *http.Request) (*http.Respon
 		}
 	}
 	return resp, nil
+}
+
+// ownWorld makes a script world in page that shares its origin and nothing its
+// scripts put in the way of fetch or btoa. It ends when page moves on.
+func (s *session) ownWorld(ctx context.Context, page string) (int64, error) {
+	var tree struct {
+		FrameTree struct {
+			Frame struct {
+				ID string `json:"id"`
+			} `json:"frame"`
+		} `json:"frameTree"`
+	}
+	if err := s.c.call(ctx, page, "Page.getFrameTree", nil, &tree); err != nil {
+		return 0, err
+	}
+	var made struct {
+		ID int64 `json:"executionContextId"`
+	}
+	err := s.c.call(ctx, page, "Page.createIsolatedWorld", map[string]string{"frameId": tree.FrameTree.Frame.ID}, &made)
+	return made.ID, err
 }
 
 func newToken() string {
@@ -300,12 +329,13 @@ func (s *session) holdExchange(ctx context.Context, raw json.RawMessage) (handle
 			headers = append(headers, map[string]string{"name": name, "value": v})
 		}
 	}
-	if token == "" {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The page's own requests may carry the header too.
+	if _, ours := s.moved[token]; !ours {
 		return false, nil
 	}
-	s.mu.Lock()
 	s.exchangeOf[ev.RequestID] = token
-	s.mu.Unlock()
 	return false, headers
 }
 

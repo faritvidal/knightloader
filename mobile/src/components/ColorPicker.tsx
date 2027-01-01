@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { Modal, PanResponder, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useMotion } from '../theme/MotionContext';
 import { useT } from '../i18n/I18nContext';
 import { GlimButton } from './glim';
 import { Confirm } from './IconBadge';
-import { TYPE } from '../theme/tokens';
+import { useKeyboardHeight } from './keyboard';
+import { BTN_H_KEY, TYPE } from '../theme/tokens';
 import { Text, TextInput } from './Text';
 
 /**
@@ -86,6 +88,12 @@ export function normalizeHex(value: string): string | null {
 
 const PAD = 15; // cells across and down the saturation/value pad
 const HUES = 24; // steps along the hue rail
+const EDGE = 24; // between the panel and the screen
+const PANEL_PAD = 16;
+const GAP = 12;
+const RAIL_H = 22;
+/** The panel's height besides the pad. */
+const REST = 2 * PANEL_PAD + 2 * GAP + RAIL_H + BTN_H_KEY;
 const CLAMP = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
 
 export default function ColorPicker({
@@ -110,6 +118,8 @@ export default function ColorPicker({
   // would snap back to where it began on every frame.
   const live = useRef(hsv);
   live.current = hsv;
+  /** The hex field's text while it is typed into, null while it shows the colour. */
+  const [typed, setTyped] = useState<string | null>(null);
 
   /**
    * Re-seed from `initial` every time this opens.
@@ -124,15 +134,16 @@ export default function ColorPicker({
    * moves (the caller applies the accent live), so re-seeding on it would fight
    * the gesture on every frame.
    */
-  const warSichtbar = useRef(false);
-  if (visible && !warSichtbar.current) {
-    warSichtbar.current = true;
+  const wasVisible = useRef(false);
+  if (visible && !wasVisible.current) {
+    wasVisible.current = true;
+    setTyped(null);
     if (start.h !== hsv.h || start.s !== hsv.s || start.v !== hsv.v) {
       live.current = start;
       setHsv(start);
     }
-  } else if (!visible && warSichtbar.current) {
-    warSichtbar.current = false;
+  } else if (!visible && wasVisible.current) {
+    wasVisible.current = false;
   }
   /** The pad's own box in screen coordinates, measured rather than assumed. */
   const box = useRef({ x: 0, y: 0, w: 1 });
@@ -161,12 +172,24 @@ export default function ColorPicker({
     const b = box.current;
     const w = b.w || 1;
     const next = { h: live.current.h, s: CLAMP((pageX - b.x) / w), v: CLAMP(1 - (pageY - b.y) / w) };
+    mix(next);
+  }
+
+  function mix(next: typeof hsv) {
     live.current = next;
     setHsv(next);
+    setTyped(null);
     onPick(hsvToHex(next.h, next.s, next.v));
   }
 
   const current = hsvToHex(hsv.h, hsv.s, hsv.v);
+
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const above = keyboard ? insets.top + 8 : EDGE;
+  const below = keyboard ? keyboard + insets.bottom + 8 : EDGE;
+  const side = Math.max(96, Math.min(Math.min(320, width - 2 * EDGE) - 2 * PANEL_PAD, height - above - below - REST));
 
   // The grid is rebuilt only when the hue changes, never while dragging.
   // Otherwise a drag rebuilds 225 cells and runs 225 colour conversions on
@@ -178,7 +201,7 @@ export default function ColorPicker({
           {Array.from({ length: PAD }, (_, col) => (
             <View
               key={col}
-              style={{ flex: 1, backgroundColor: hsvToHex(hsv.h, (col + 0.5) / PAD, 1 - (row + 0.5) / PAD) }}
+              style={[styles.padCell, { backgroundColor: hsvToHex(hsv.h, (col + 0.5) / PAD, 1 - (row + 0.5) / PAD) }]}
             />
           ))}
         </View>
@@ -195,26 +218,26 @@ export default function ColorPicker({
           from a number typed here, which would be one alpha worn in both
           themes. Applied inline like every other colour on this page, because a
           stylesheet is built once and cannot follow a theme change. */}
-      <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose}>
+      <Pressable style={[styles.scrim, { backgroundColor: c.scrim, paddingTop: above, paddingBottom: below }]} onPress={onClose}>
         <Pressable
           style={[styles.panel, { backgroundColor: c.overlay, ...corners.card }]}
           onPress={() => {}}
+          // measureInWindow rather than the layout event's own x/y, which are
+          // relative to the parent while the gesture reports screen
+          // coordinates. It hangs on the panel because the keyboard moves the
+          // panel without giving the pad a new layout.
+          onLayout={() => {
+            padRef.current?.measureInWindow((x, y, w) => {
+              box.current = { x, y, w };
+            });
+          }}
         >
           {/* The pad: saturation left to right, value bottom to top, at the
               hue chosen on the rail below. */}
           <View
             ref={padRef}
             accessibilityLabel={t('settings.picker.area')}
-            style={[styles.pad, { ...corners.control }]}
-            // measureInWindow rather than the layout event's own x/y, which
-            // are relative to the parent while the gesture reports screen
-            // coordinates. Re-measured on every layout, because the panel is
-            // inside a Modal that lays out after it mounts.
-            onLayout={() => {
-              padRef.current?.measureInWindow((x, y, w) => {
-                box.current = { x, y, w };
-              });
-            }}
+            style={[styles.pad, { width: side, height: side, ...corners.control }]}
             {...responder.panHandlers}
           >
             {cells}
@@ -248,12 +271,7 @@ export default function ColorPicker({
                   key={i}
                   accessibilityLabel={`${Math.round(h)}°`}
                   style={{ flex: 1, backgroundColor: hsvToHex(h, 1, 1) }}
-                  onPress={() => {
-                    const next = { ...live.current, h };
-                    live.current = next;
-                    setHsv(next);
-                    onPick(hsvToHex(next.h, next.s, next.v));
-                  }}
+                  onPress={() => mix({ ...live.current, h })}
                 />
               );
             })}
@@ -263,12 +281,14 @@ export default function ColorPicker({
             <View style={[styles.preview, { backgroundColor: current, ...corners.pill }]} />
             <TextInput
               style={[styles.hex, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
-              value={current.toUpperCase()}
+              value={typed ?? current.toUpperCase()}
+              selectTextOnFocus
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={7}
               accessibilityLabel={t('settings.picker.hex')}
               onChangeText={(text) => {
+                setTyped(text);
                 const n = normalizeHex(text);
                 if (!n) return;
                 const parsed = hexToHsv(n);
@@ -277,6 +297,7 @@ export default function ColorPicker({
                 setHsv(parsed);
                 onPick(n);
               }}
+              onBlur={() => setTyped(null)}
             />
             {/* The way out, a button in the bottom row with its words and its
                 glyph like every other (GlimStone 2.6.0); no corner X beside it.
@@ -298,10 +319,12 @@ export default function ColorPicker({
 const styles = StyleSheet.create({
   // No backgroundColor here: it is `c.scrim`, applied at render time by the
   // Pressable above.
-  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  panel: { width: '100%', maxWidth: 320, padding: 16, gap: 12 },
-  pad: { width: '100%', aspectRatio: 1, overflow: 'hidden' },
-  padRow: { flex: 1, flexDirection: 'row' },
+  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: EDGE },
+  panel: { width: '100%', maxWidth: 320, padding: PANEL_PAD, gap: GAP },
+  pad: { alignSelf: 'center', overflow: 'hidden' },
+  // A pixel over the next one, since rounded edges leave the panel showing between them.
+  padRow: { flex: 1, flexDirection: 'row', marginBottom: -1 },
+  padCell: { flex: 1, marginEnd: -1 },
   dot: {
     position: 'absolute',
     width: 16,
@@ -313,7 +336,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dotFill: { width: 11, height: 11, borderRadius: 5.5 },
-  rail: { flexDirection: 'row', height: 22, overflow: 'hidden' },
+  rail: { flexDirection: 'row', height: RAIL_H, overflow: 'hidden' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   preview: { width: 32, height: 32 },
   hex: { flex: 1, height: 36, paddingHorizontal: 10, fontSize: TYPE.meta, fontVariant: ['tabular-nums'] },

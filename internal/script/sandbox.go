@@ -10,9 +10,9 @@ import (
 	"github.com/dop251/goja"
 )
 
-// Actions is the set of app operations a script may call, always with a
-// taskID fixed in Go before the script runs. *app.App satisfies it without
-// importing this package.
+// Actions is the set of app operations a script may call. Those about one
+// download get a taskID fixed in Go before the script runs. *app.App satisfies
+// it without importing this package.
 //
 // Every implementation must return promptly (an in-memory, lock-guarded
 // update, no network, disk or waiting on another goroutine), because
@@ -35,6 +35,12 @@ type Actions interface {
 	SetPriority(taskID string, priority int)
 	// SetComment overwrites the note on one task's row.
 	SetComment(taskID string, text string)
+	// PauseQueue starts nothing new and lets running downloads finish.
+	PauseQueue()
+	// StopQueue is PauseQueue with the running downloads put back to wait.
+	StopQueue()
+	// ResumeQueue lifts a PauseQueue or StopQueue, and no other stop.
+	ResumeQueue()
 }
 
 // Broadcaster carries notify() messages and run summaries to connected
@@ -134,10 +140,14 @@ func newRuntime(e *execCtx) (*goja.Runtime, error) {
 	}
 
 	if err := rt.Set("queue", map[string]any{
-		"files":    e.firing.Queue.Files,
-		"disabled": e.firing.Queue.Disabled,
-		"running":  e.firing.Queue.Running,
-		"idle":     IsQueueIdle(e.firing.Queue),
+		"files":     e.firing.Queue.Files,
+		"disabled":  e.firing.Queue.Disabled,
+		"running":   e.firing.Queue.Running,
+		"unpacking": e.firing.Queue.Unpacking,
+		"idle":      IsQueueIdle(e.firing.Queue),
+		"pause":     queueVerb(e.actions.PauseQueue),
+		"stop":      queueVerb(e.actions.StopQueue),
+		"resume":    queueVerb(e.actions.ResumeQueue),
 	}); err != nil {
 		return nil, err
 	}
@@ -170,6 +180,13 @@ func newRuntime(e *execCtx) (*goja.Runtime, error) {
 	return rt, nil
 }
 
+func queueVerb(do func()) func(goja.FunctionCall) goja.Value {
+	return func(goja.FunctionCall) goja.Value {
+		do()
+		return goja.Undefined()
+	}
+}
+
 // packageGlobal is the "pkg" global for TriggerPackageDone, or nil when this
 // firing carries no package.
 func packageGlobal(v *PackageView) any {
@@ -187,7 +204,8 @@ func packageGlobal(v *PackageView) any {
 	}
 }
 
-// extractGlobal is the "extraction" global for TriggerExtractDone.
+// extractGlobal is the "extraction" global for TriggerExtractDone and
+// TriggerExtractEvent.
 func extractGlobal(v *ExtractView) any {
 	if v == nil {
 		return nil
@@ -198,6 +216,7 @@ func extractGlobal(v *ExtractView) any {
 		"name":     v.Name,
 		"dir":      v.Dir,
 		"package":  v.Package,
+		"event":    string(v.Event),
 		"ok":       v.OK,
 		"error":    v.Error,
 		"password": v.Password,

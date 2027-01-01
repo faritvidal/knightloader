@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -133,6 +136,23 @@ func TestAFolderOpensIntoItsFilesWithTheirFolders(t *testing.T) {
 		if err != nil || !l.Folder || l.Handle != "HoLiDay1" || l.Node == "" || l.SubFolder {
 			t.Errorf("%s is not a link to a file in the folder: %+v, %v", g.URL, l, err)
 		}
+	}
+}
+
+func TestAFolderOpenedAgainShowsTheFilesAddedToItSince(t *testing.T) {
+	f := megatest.New(t)
+	link := sampleFolder(f)
+	r := Resolver{Client: client(f)}
+	if _, err := r.List(context.Background(), link, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.AddToFolder("HoLiDay1", megatest.FileNode("dunes001", "root0001", megatest.NewFile("dunes.jpg", megatest.Random(1000))))
+	got, err := r.List(context.Background(), link, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got, func(l Listing) bool { return l.Name == "dunes.jpg" }) {
+		t.Errorf("listed %+v, want the new dunes.jpg among them", got)
 	}
 }
 
@@ -342,3 +362,49 @@ func TestAPartFileIsCarriedOnFrom(t *testing.T) {
 func resolverRequest(link string) resolver.Request { return resolver.Request{URL: link} }
 
 func client(f *megatest.Server) *Client { return NewClient(f.URL, f.Client()) }
+
+func TestAFolderOfVeryDeepFoldersListsPathsOfALimitedLength(t *testing.T) {
+	f := megatest.New(t)
+	name := strings.Repeat("n", 200)
+	nodes := []megatest.Node{megatest.Folder("node0000", "owner", name)}
+	for i := 1; i < 60; i++ {
+		nodes = append(nodes, megatest.Folder(fmt.Sprintf("node%04d", i), fmt.Sprintf("node%04d", i-1), name))
+	}
+	nodes = append(nodes, megatest.FileNode("file0001", "node0059", megatest.NewFile("a.bin", megatest.Random(8))))
+	got, err := Resolver{Client: client(f)}.List(context.Background(), f.ShareFolder("DeEpDeEp", nodes...), "")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("List = %d files, %v", len(got), err)
+	}
+	if n := len(got[0].Folder); n > 5000 {
+		t.Errorf("the file's folder is %d characters long", n)
+	}
+}
+
+func TestAProofOfWorkBeyondWhatMEGAAsksForIsNotStarted(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if _, err := solveHashcash(ctx, "1:0:1700000000:"+strings.Repeat("Q", 64)); !errors.Is(err, errHardWork) {
+		t.Errorf("the hardest proof of work ended with %v", err)
+	}
+}
+
+func TestFolderListingsKeptForLaterStayWithinTheirLimit(t *testing.T) {
+	c := NewClient("", nil)
+	big := func() *tree {
+		tr := &tree{nodes: map[string]*node{}}
+		for i := range maxCachedNodes/2 + 1 {
+			tr.nodes[strconv.Itoa(i)] = nil
+		}
+		return tr
+	}
+	c.keep("a", big())
+	c.keep("b", big())
+	if _, old := c.folders["a"]; old || len(c.folders) != 1 {
+		t.Errorf("%d listings are kept beside the newest", len(c.folders)-1)
+	}
+	c.folders["b"] = cachedTree{tree: &tree{}, at: time.Now().Add(-folderTTL)}
+	c.keep("c", &tree{})
+	if _, old := c.folders["b"]; old {
+		t.Error("a listing too old to be used is still held")
+	}
+}

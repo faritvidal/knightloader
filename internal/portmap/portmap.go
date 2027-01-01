@@ -166,7 +166,10 @@ type Result struct {
 func Attempt(ctx context.Context, req Request) (Result, error) {
 	doer := req.HTTP
 	if doer == nil {
-		doer = &http.Client{Timeout: requestTimeout}
+		doer = &http.Client{
+			Timeout:       requestTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
 	}
 	discover := req.Discover
 	if discover == nil {

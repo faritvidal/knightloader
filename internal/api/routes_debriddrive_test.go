@@ -223,3 +223,32 @@ func TestTheDebridDriveRowSaysWhatIsMissing(t *testing.T) {
 		t.Error("switching the module off left the drive open")
 	}
 }
+
+func TestTheDriveReadsNoEndlessListOfProperties(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	srv := httptest.NewServer(Handler(a))
+	t.Cleanup(srv.Close)
+	_, reader, err := scopedToken(a, "rclone", []apitoken.Scope{apitoken.ScopeRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := setFeature(a, "debriddrive", true); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(properties int) int {
+		code, _ := propfind(t, srv, "/dav/", func(r *http.Request) {
+			r.Header.Set("Authorization", "Bearer "+reader)
+			r.Header.Set("Depth", "0")
+			r.Body = io.NopCloser(strings.NewReader(`<?xml version="1.0"?><propfind xmlns="DAV:"><prop>` +
+				strings.Repeat("<displayname/>", properties) + `</prop></propfind>`))
+		})
+		return code
+	}
+	if code := ask(3); code != http.StatusMultiStatus {
+		t.Errorf("a short list was answered %d", code)
+	}
+	if code := ask(8000); code == http.StatusMultiStatus {
+		t.Error("a list of 8000 properties was answered")
+	}
+}

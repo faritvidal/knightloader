@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -214,20 +215,30 @@ func (a *AllDebrid) magnetFiles(ctx context.Context, id string) ([]TorrentFile, 
 		return nil, e.err("/magnet/files")
 	}
 	var out []TorrentFile
-	var walk func(prefix string, es []adEntry)
-	walk = func(prefix string, es []adEntry) {
+	left := maxTreePaths
+	var walk func(prefix string, es []adEntry) error
+	walk = func(prefix string, es []adEntry) error {
 		for _, e := range es {
+			if left -= len(prefix) + len(e.Name); left < 0 {
+				return errors.New("alldebrid /magnet/files: the torrent's file list is too large")
+			}
 			p := prefix + e.Name
 			if len(e.Entries) > 0 {
-				walk(p+"/", e.Entries)
+				if err := walk(p+"/", e.Entries); err != nil {
+					return err
+				}
 				continue
 			}
 			out = append(out, TorrentFile{ID: e.Link, Path: p, Size: e.Size, Held: e.Link != ""})
 		}
+		return nil
 	}
-	walk("", data.Magnets[0].Files)
-	return out, nil
+	return out, walk("", data.Magnets[0].Files)
 }
+
+// maxTreePaths caps the paths of one torrent's files together. The answer
+// names a folder once, and every file in it gets a path of its own.
+const maxTreePaths = 64 << 20
 
 func (a *AllDebrid) FileURL(ctx context.Context, _ string, f TorrentFile) (Direct, error) {
 	return a.Unlock(ctx, f.ID)

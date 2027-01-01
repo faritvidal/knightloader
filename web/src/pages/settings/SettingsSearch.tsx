@@ -18,11 +18,13 @@ import { SearchBox } from '../../components/SearchBox';
 import { orderPages } from '../Settings';
 import type { FeaturePage } from './features';
 import {
+  announceSearch,
   clearJump,
   clearSearchFocus,
   FOCUS_REQUEST_TTL_MS,
   locateAndMark,
   requestJump,
+  requestSearchFocus,
   usePendingJump,
   useSearchFocusAskedAt,
 } from './jump';
@@ -245,21 +247,26 @@ export function SettingsSearch({ pages }: { pages: FeaturePage[] }) {
     if (hit) itemRefs.current.get(hit.item.id)?.scrollIntoView({ block: 'nearest' });
   }, [active, shown]);
 
-  // The palette's "Search all settings" leaves a timestamp in jump.ts. Read on
-  // mount too, since the command asks before this field exists.
+  // Whoever wants the caret in here leaves a timestamp in jump.ts: the palette,
+  // the rail's button and the `/` key. Read on mount too, since the palette
+  // asks before this field exists.
   const focusAskedAt = useSearchFocusAskedAt();
   useEffect(() => {
-    if (focusAskedAt === 0) return;
+    // The bare address moves on to the page last open, and a change of page
+    // puts the bar away, so the request waits for that page.
+    if (focusAskedAt === 0 || pathname === '/settings') return;
     if (Date.now() - focusAskedAt > FOCUS_REQUEST_TTL_MS) {
       clearSearchFocus();
       return;
     }
+    // The field is drawn a render after the bar is revealed, which runs this again.
+    if (!revealed) {
+      show();
+      return;
+    }
+    inputRef.current?.focus();
     clearSearchFocus();
-    // Reveal the bar first, or there is nothing to focus.
-    show();
-    const raf = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(raf);
-  }, [focusAskedAt, show]);
+  }, [focusAskedAt, pathname, revealed, show]);
 
   // `/` summons the bar from anywhere on a settings page, for somebody who
   // knows it is there. Not while a text box has the key, and not under a window.
@@ -268,12 +275,21 @@ export function SettingsSearch({ pages }: { pages: FeaturePage[] }) {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (isEditableTarget(e.target) || document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
-      show();
-      requestAnimationFrame(() => inputRef.current?.focus());
+      requestSearchFocus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [show]);
+  }, []);
+
+  useEffect(() => {
+    if (!revealed) return;
+    announceSearch(() => {
+      setQuery('');
+      setOpen(false);
+      hide();
+    });
+    return () => announceSearch(null);
+  }, [revealed, hide]);
 
   // The other half of the jump, keyed on the nonce so asking twice looks twice.
   const jump = usePendingJump();

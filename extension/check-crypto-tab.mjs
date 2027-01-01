@@ -1,19 +1,17 @@
-// Tab inside the crypto window reaches everything the window makes focusable,
-// the (i) on its heading included, and never leaves the window. Escape on that
-// (i) closes its bubble first and the window only on the next press.
+// Tab inside the crypto window reaches every button the window makes and never
+// leaves the window, and Escape closes it.
 //
 // The window keeps Tab inside itself by hand, as aria-modal promises, so its
 // stops are a list options.js builds. Whatever that list leaves out cannot be
-// reached from the keyboard at all, and the (i) is where the window's
-// introduction lives: a list of buttons alone leaves it to the mouse.
+// reached from the keyboard at all.
 //
-// Both the bubble and the window listen for Escape on the document. The
-// bubble's listener runs on the way down and keeps the key there; in the same
-// phase as the window's, one press would hide the bubble and close the window,
-// and the focus would go back to the page.
+// The coffee window has an (i) on its heading. Its bubble and the window both
+// listen for Escape on the document. The bubble's listener runs on the way down
+// and keeps the key there; in the same phase as the window's, one press would
+// hide the bubble and close the window, and the focus would go back to the page.
 //
-// The check runs the real key handler from options.js and the real (i) and
-// bubble from tooltip.js against a stand-in of the window with the same
+// The check runs the real key handlers from options.js and the real (i) and
+// bubble from tooltip.js against stand-ins of the windows with the same
 // nesting as options.html.
 //
 // Run by CI and by hand: `node extension/check-crypto-tab.mjs`.
@@ -175,7 +173,7 @@ const cryptoEl = el(
   el(
     'div',
     null,
-    el('h2', 'cryptoHeading', el('span', 'cryptoTitle')),
+    el('h2', 'cryptoTitle'),
     el(
       'div',
       null,
@@ -193,9 +191,11 @@ const cryptoEl = el(
     el('div', null, close),
   ),
 );
-doc.body = el('body', null, cryptoEl);
+const coffeeEl = el('div', 'coffeeDonate', el('div', null, el('h2', 'coffeeHeading', el('span', 'coffeeTitle'))));
+doc.body = el('body', null, cryptoEl, coffeeEl);
 
-let closed = 0;
+let cryptoClosed = 0;
+let coffeeClosed = 0;
 const ctx = vm.createContext({
   document: doc,
   window: { innerWidth: 1024, innerHeight: 768, addEventListener() {} },
@@ -207,18 +207,19 @@ const ctx = vm.createContext({
   setTimeout,
   clearTimeout,
   cryptoEl,
-  closeCrypto: () => closed++,
+  closeCrypto: () => cryptoClosed++,
+  closeCoffee: () => coffeeClosed++,
 });
 vm.runInContext(read('src', 'tooltip.js'), ctx, { filename: 'tooltip.js' });
-ctx.window.glimSetInfo('cryptoHeading', 'Pick a coin and a network, then scan the code or copy the address.');
-const icon = doc.getElementById('cryptoHeading').querySelector('.glim-info-icon');
-if (!icon) fail('src/tooltip.js: glimSetInfo put no (i) on the heading, so there is nothing to reach');
 
-const source = functionSource(read('src', 'options.js'), 'onCryptoKey');
-if (!source) {
-  fail('src/options.js: no onCryptoKey() - nothing keeps Tab inside the crypto window');
-} else if (icon) {
-  const onCryptoKey = vm.runInContext(`(${source})`, ctx);
+const handler = (name) => {
+  const source = functionSource(read('src', 'options.js'), name);
+  if (!source) fail(`src/options.js: no ${name}()`);
+  return source && vm.runInContext(`(${source})`, ctx);
+};
+
+const onCryptoKey = handler('onCryptoKey');
+if (onCryptoKey) {
   const focusable = [];
   const walk = (e) => {
     for (const c of e.children) {
@@ -242,17 +243,22 @@ if (!source) {
       seen.add(doc.activeElement);
     }
     const missed = focusable.filter((e) => !seen.has(e));
-    if (missed.includes(icon)) {
-      fail(`${key} never reaches the (i) on the crypto window's heading, so its introduction cannot be read from the keyboard`);
-    } else if (missed.length) {
-      fail(`${key} skips ${missed.length} of the crypto window's ${focusable.length} focusable elements`);
-    }
+    if (missed.length) fail(`${key} skips ${missed.length} of the crypto window's ${focusable.length} buttons`);
   }
+  onCryptoKey({ key: 'Escape', preventDefault() {} });
+  if (cryptoClosed !== 1) fail('Escape did not close the crypto window');
+}
 
+ctx.window.glimSetInfo('coffeeHeading', 'You can also leave a message.');
+const icon = doc.getElementById('coffeeHeading').querySelector('.glim-info-icon');
+if (!icon) fail('src/tooltip.js: glimSetInfo put no (i) on the heading, so there is nothing to reach');
+
+const onCoffeeKey = handler('onCoffeeKey');
+if (icon && onCoffeeKey) {
   // The page wires the bubble at load and the window its key handler when it
   // opens, which is the order the two listeners are added in here.
   ctx.window.wireTooltips();
-  doc.addEventListener('keydown', onCryptoKey);
+  doc.addEventListener('keydown', onCoffeeKey);
   const bubble = () => doc.getElementById('glim-bubble');
   dispatch('keydown', { key: 'Tab' });
   icon.focus();
@@ -262,11 +268,11 @@ if (!source) {
   } else {
     dispatch('keydown', { key: 'Escape' });
     if (bubble().style.display !== 'none') fail('Escape on the (i) left its bubble open');
-    if (closed > 0) {
-      fail('one Escape on the (i) closed its bubble and the whole crypto window with it');
+    if (coffeeClosed > 0) {
+      fail('one Escape on the (i) closed its bubble and the whole coffee window with it');
     } else {
       dispatch('keydown', { key: 'Escape' });
-      if (closed !== 1) fail('a second Escape, with the bubble gone, did not close the crypto window');
+      if (coffeeClosed !== 1) fail('a second Escape, with the bubble gone, did not close the coffee window');
     }
   }
 }
@@ -275,7 +281,4 @@ if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);
 }
-console.log(
-  'ok: Tab and Shift+Tab stay inside the crypto window and reach every stop in it, the (i) on its heading included, ' +
-    'and Escape on the (i) closes its bubble before the window',
-);
+console.log('ok: Tab stays inside the crypto window and reaches every button, and Escape on an (i) closes its bubble before the window');

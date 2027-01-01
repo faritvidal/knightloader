@@ -144,25 +144,20 @@ func TestHTTPURLKeepsTheDefaultPortOffAndEscapesThePath(t *testing.T) {
 	}
 }
 
-func TestLoginForPrefersTheStoredAccountOverTheLink(t *testing.T) {
-	r := Resolver{Accounts: Logins{"box.example.net": {Username: "alice", Password: "secret"}}}
-	tgt, _ := Parse("ftp://bob@box.example.net/x.iso", false)
-	got, err := r.loginFor(tgt)
+func TestAStoredLoginWinsOverTheLinkAndSFTPNeedsOne(t *testing.T) {
+	s := newFakeFTP(t, "alice", "secret", ftpTree())
+	link := s.target("/")
+	link.User = "bob"
+	got, fs, err := connect(t.Context(), Dialer{}, Logins{s.host(): {Username: "alice", Password: "secret"}}, link)
 	if err != nil {
 		t.Fatal(err)
 	}
+	_ = fs.Close()
 	if got.Username != "alice" || got.Password != "secret" {
 		t.Errorf("login = %+v, want the stored account", got)
 	}
-
-	// Anonymous FTP works without an account; SFTP reports the missing one.
-	bare := Resolver{}
-	pub, _ := Parse("ftp://ftp.example.org/pub/x.iso", false)
-	if _, err := bare.loginFor(pub); err != nil {
-		t.Errorf("anonymous FTP was refused: %v", err)
-	}
 	nas, _ := Parse("sftp://nas.lan/vol/x.tar", false)
-	if _, err := bare.loginFor(nas); !errors.Is(err, ErrNoAccount) {
+	if _, _, err := connect(t.Context(), Dialer{}, nil, nas); !errors.Is(err, ErrNoAccount) {
 		t.Errorf("error = %v, want it to say no account is stored", err)
 	}
 }

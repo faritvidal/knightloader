@@ -35,7 +35,7 @@ const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const README = read('README.md');
 const CENSUS = read('docs', 'jd-feature-census.md');
 const FEATURES = read('docs', 'features.md');
-const INSTALLING = read('docs', 'installing.md');
+const DEVELOPMENT = read('docs', 'development.md');
 const CONFIGURATION = read('docs', 'configuration.md');
 // The pages mkdocs.yml puts in the manual's navigation, joined: the manual as
 // a reader meets it, without the working notes that share its folder.
@@ -76,12 +76,12 @@ for (const code of loaders) {
 
 const languages = localeFiles.length;
 
-// The shields.io badge at the top of the README: .../Languages-42-393939?...
-const badge = README.match(/badge\/Languages-(\d+)-/);
-if (!badge) {
-  fail('README.md: the Languages badge is gone, so nothing here can check its number');
-} else if (Number(badge[1]) !== languages) {
-  fail(`README.md Languages badge says ${badge[1]}, web/src/lib/locales/ holds ${languages}`);
+// The comparison table's own row: | Languages | 42 | ~38 | ...
+const compared = README.match(/^\|\s*Languages\s*\|\s*(\d+)\s*\|/m);
+if (!compared) {
+  fail('README.md: no "Languages | <n>" row in the comparison table');
+} else if (Number(compared[1]) !== languages) {
+  fail(`README.md says ${compared[1]} languages, web/src/lib/locales/ holds ${languages}`);
 }
 
 // The feature table's own row: | **Languages** | 42, each fetched ... |
@@ -90,6 +90,9 @@ if (!langRow) {
   fail('docs/features.md: no "**Languages** | <n>" row in the feature table');
 } else if (Number(langRow[1]) !== languages) {
   fail(`docs/features.md says ${langRow[1]} languages, web/src/lib/locales/ holds ${languages}`);
+}
+if (!read('docs', 'features.de.md').includes(`| **Sprachen** | ${languages} |`)) {
+  fail(`docs/features.de.md does not say "| **Sprachen** | ${languages} |"`);
 }
 
 // The census row comparing our breadth to JD's.
@@ -100,24 +103,6 @@ if (!censusLang) {
   fail(
     `docs/jd-feature-census.md says ${censusLang[1]} languages against JD's, web/src/lib/locales/ holds ${languages}`,
   );
-}
-
-// The other two badges that state a fact about the build. A shields.io badge is
-// a hand-typed string in an <img> URL that no toolchain reads, which makes it
-// the likeliest thing in the file to be a year out of date while looking
-// authoritative.
-
-const goDirective = read('go.mod').match(/^go (\d+)\.(\d+)/m);
-const goBadge = README.match(/badge\/Go-([\d.]+)-/);
-if (!goDirective) {
-  fail('go.mod has no `go <version>` directive');
-} else if (!goBadge) {
-  fail('README.md: the Go badge is gone, so nothing here can check its version');
-} else {
-  const want = `${goDirective[1]}.${goDirective[2]}`;
-  if (goBadge[1] !== want) {
-    fail(`README.md's Go badge says ${goBadge[1]}, go.mod asks for ${want}`);
-  }
 }
 
 // The image the release workflow actually builds, against the badge that
@@ -160,19 +145,19 @@ const bundles = [...DESKTOP_YML.matchAll(/^\s+platform: (\S+)\n\s+slug: (\S+)$/g
   slug: m[2],
   installer: /args: "[^"]*--installer/.test(DESKTOP_YML.slice(m.index).split(/^\s+- os:/m)[0]),
 }));
-const listedPlatforms = INSTALLING.match(/Every release tag builds ([^.]+?),?\s+and attaches/)?.[1];
+const listedPlatforms = DEVELOPMENT.match(/Every release tag builds ([^.]+?),?\s+and attaches/)?.[1];
 const buttonBlock = README.match(/<!-- download-buttons\b[^>]*-->([\s\S]*?)<!-- \/download-buttons -->/)?.[1];
 if (bundles.length === 0) {
   fail('.github/workflows/desktop.yml: no platform line followed by a slug line, so the desktop builds cannot be checked');
 } else if (!listedPlatforms) {
-  fail('docs/installing.md: the "Every release tag builds ... and attaches" sentence is gone, so nothing here can check it');
+  fail('docs/development.md: the "Every release tag builds ... and attaches" sentence is gone, so nothing here can check it');
 } else if (!buttonBlock) {
   fail('README.md: the download-buttons block is gone, so nothing here can check the desktop downloads');
 } else {
   const listed = [...listedPlatforms.matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
   const built = [...new Set(bundles.map((b) => b.platform))].sort();
   if (listed.join(',') !== built.join(',')) {
-    fail(`docs/installing.md says every release builds ${listed.join(', ')}, desktop.yml builds ${built.join(', ')}`);
+    fail(`docs/development.md says every release builds ${listed.join(', ')}, desktop.yml builds ${built.join(', ')}`);
   }
   // <a href=".../releases/latest/download/knightloader-windows-arm64-installer.exe"><img ...
   const links = [
@@ -210,12 +195,12 @@ if (bundles.length === 0) {
 // go.mod is the one place the number lives and the one thing worth comparing
 // against.
 const DESKTOP_GOMOD = read('desktop', 'go.mod');
-const manualWails = INSTALLING.match(/wails\/v3\/cmd\/wails3@(v[\w.-]+)/)?.[1];
+const manualWails = DEVELOPMENT.match(/wails\/v3\/cmd\/wails3@(v[\w.-]+)/)?.[1];
 const modWails = DESKTOP_GOMOD.match(/wailsapp\/wails\/v3 (v[\w.-]+)/)?.[1];
 if (!manualWails || !modWails) {
-  fail('the wails install line is missing from docs/installing.md, or the require line from desktop/go.mod');
+  fail('the wails install line is missing from docs/development.md, or the require line from desktop/go.mod');
 } else if (manualWails !== modWails) {
-  fail(`docs/installing.md installs wails ${manualWails}, desktop/go.mod requires ${modWails}`);
+  fail(`docs/development.md installs wails ${manualWails}, desktop/go.mod requires ${modWails}`);
 }
 
 // Which services the manual's environment table documents.
@@ -270,12 +255,11 @@ function goFiles(dir) {
   return out;
 }
 
-// The two defaults a reader acts on. KL_CNL decides whether the Click'n'Load
-// switch reads on or off on a fresh install, and KL_PROVISION_JD decides
-// whether hoster links have a catch-all. Both have been documented as the
+// A default a reader acts on. KL_CNL decides whether the Click'n'Load switch
+// reads on or off on a fresh install, and it has been documented as the
 // opposite of what main.go does.
 
-for (const env of ['KL_CNL', 'KL_PROVISION_JD']) {
+for (const env of ['KL_CNL']) {
   const found = [...MAIN_GO.matchAll(new RegExp(`envInt\\("${env}", (\\d+)\\)`, 'g'))].map((m) => m[1]);
   if (found.length === 0) {
     fail(`cmd/knightloader/main.go no longer reads ${env} with envInt, so its default cannot be read from here`);
@@ -338,7 +322,8 @@ if (/^ *(ENV +)?KL_CNL=/m.test(DOCKERFILE)) {
 // the backstop under the loop is what makes that happen rather than hoping the
 // next author reads this paragraph.
 const BUILD_DOCS = [
-  ['docs/installing.md', INSTALLING],
+  ['docs/development.md', DEVELOPMENT],
+  ['docs/development.de.md', read('docs', 'development.de.md')],
   ['docs/preview-deploy.md', read('docs', 'preview-deploy.md')],
 ];
 if (!/ARG COMMIT=/.test(DOCKERFILE)) {
@@ -420,7 +405,6 @@ for (const name of livingDocs) {
 // about how the manual names it, not slip past a lookup that returns nothing.
 const RESOLVER_NAMES = {
   debrid: 'debrid',
-  jd: 'JDownloader',
   gofile: 'Gofile',
   mediafire: 'Mediafire',
   mega: 'MEGA',
@@ -428,26 +412,17 @@ const RESOLVER_NAMES = {
   rapidgator: 'Rapidgator',
   keep2share: 'Keep2Share',
   nitroflare: 'Nitroflare',
-  bigwarp: 'BigWarp',
   lulustream: 'LuluStream',
   mp4upload: 'mp4upload',
-  imgpv: 'IMGPV',
   streamwish: 'StreamWish',
   vidhide: 'VidHide',
   uqload: 'Uqload',
   abstream: 'Abstream',
-  anafast: 'AnaFast',
   cdnplus: 'CDNPlus',
-  fastream: 'Fastream',
   imagetwist: 'ImageTwist',
-  mediacm: 'media.cm',
-  nowplay: 'NowPlay',
-  onevid: '1VID',
   streamruby: 'StreamRuby',
   vidmoly: 'VidMoly',
-  vidoba: 'Vidoba',
   vipr: 'Vipr',
-  vtube: 'vTube',
   vidspeed: 'VidSpeed',
   doodstream: 'DoodStream',
   voe: 'VOE',
@@ -457,6 +432,7 @@ const RESOLVER_NAMES = {
   turbobit: 'Turbobit',
   webshare: 'Webshare',
   alfafile: 'Alfafile',
+  archiveorg: 'archive.org',
   icerbox: 'IcerBox',
   filefactory: 'FileFactory',
   ddownload: 'ddownload',
@@ -490,74 +466,58 @@ const RESOLVER_NAMES = {
   sharemods: 'ShareMods',
   elitefile: 'EliteFile',
   hot4share: 'Hot4Share',
-  kenfiles: 'KenFiles',
-  subyshare: 'SubyShare',
   upload42: 'Upload42',
   datanodes: 'DataNodes',
-  filekeeper: 'FileKeeper',
-  uploadhive: 'UploadHive',
-  dlfile: 'DL-file',
   apkadmin: 'APKadmin',
-  theuser: 'Theuser.cloud',
   cosmobox: 'Cosmobox',
-  cloubix: 'Cloubix',
   filezz: 'Filezz',
-  filoz: 'Filoz',
   brupload: 'BRupload',
   dosya: 'Dosya.co',
-  fileblade: 'FileBlade',
   fileserve: 'FileServe',
-  qtyfiles: 'QtyFiles',
-  rapidcloud: 'RapidCloud',
   sakurafile: 'SakuraFile',
-  transfaze: 'TransFaze',
-  uploadcloud: 'UploadCloud',
   xubster: 'Xubster',
-  asfile: 'ASFile.AL',
-  cloudghost: 'CloudGhost',
-  downloadani: 'DownloadAni.me',
   downloadwella: 'DownloadWella',
   dupload: 'DUpload',
-  ezvn: 'EZVN',
   fastdown: 'Fast Down',
   btafile: 'BtaFile',
   downup: 'DownUp',
-  tstorage: 'TStorage',
-  filedd: 'Filedd',
-  uploadao: 'Uploadao',
-  rarlink: 'Rarlink',
-  forafile: 'Forafile',
-  mega4up: 'Mega4up',
-  thefileslocker: 'TheFilesLocker',
   silkfile: 'SilkFiles',
   florenfile: 'Florenfile',
-  wayshare: 'WayShare',
   daofile: 'Daofile',
-  novafile: 'Novafile',
   filefox: 'FileFox',
   hotlink: 'Hotlink.cc',
-  xfsapp: 'MoonDL',
-  hxfile: 'Hxfile',
-  uplodir: 'Uplod.ir',
-  upzur: 'UpZur',
   wetafiles: 'WetaFiles',
+  terabytez: 'TeraBytez',
   pixeldrain: 'Pixeldrain',
   googledrive: 'Google Drive',
   dropbox: 'Dropbox',
   onedrive: 'OneDrive',
   wetransfer: 'WeTransfer',
   swisstransfer: 'SwissTransfer',
+  transferit: 'transfer.it',
+  transfernow: 'TransferNow',
+  filesfm: 'Files.fm',
+  nexusmods: 'Nexus Mods',
+  filemail: 'Filemail',
+  smash: 'Smash',
   krakenfiles: 'Krakenfiles',
   extmatrix: 'ExtMatrix',
   vikingfile: 'VikingFile',
+  moddb: 'ModDB',
+  buzzheavier: 'BuzzHeavier',
+  fuckingfast: 'FuckingFast',
+  uploadhaven: 'UploadHaven',
   gigapeta: 'GigaPeta',
+  filecat: 'FileCat',
   upstore: 'Upstore',
   workupload: 'Workupload',
   yandexdisk: 'Yandex Disk',
+  pcloud: 'pCloud',
   jumploads: 'Jumploads',
   mixdrop: 'Mixdrop',
   streamtape: 'Streamtape',
   sendspace: 'Sendspace',
+  fourshared: '4shared',
   icloud: 'iCloud Drive',
   kvs: 'Kernel Video Sharing',
   // The package is named after the shape it needs (list a tree, ask a size,
@@ -602,6 +562,13 @@ const listedPackages = new Set(hosterList.clients.hosters.map((h) => h.package))
 const listedHosters = new Set(hosterList.clients.hosters.map((h) => h.id));
 for (const m of hosterList.missing) fail(m);
 
+const RESOLVER_LABELS = read('web', 'src', 'lib', 'resolverLabels.ts');
+for (const id of listedHosters) {
+  if (!new RegExp(`^ {2}'?${id}'?: '`, 'm').test(RESOLVER_LABELS)) {
+    fail(`web/src/lib/resolverLabels.ts has no name for ${id}, so the web app shows the bare id`);
+  }
+}
+
 for (const dir of resolverDirs) {
   const files = readdirSync(join(here, 'internal', 'resolver', dir)).filter((f) => f.endsWith('.go') && !f.endsWith('_test.go'));
   for (const f of files) {
@@ -627,8 +594,10 @@ for (const id of listedDebrid) {
 }
 
 const regenerate = 'run node scripts/hosterlist/gen.mjs';
-if (read(...HOSTER_OUT.page.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList)) {
-  fail(`${HOSTER_OUT.page} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+for (const [lang, path] of Object.entries(HOSTER_OUT.pages)) {
+  if (read(...path.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList, lang)) {
+    fail(`${path} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+  }
 }
 if (hosterReadmeBlock(README.replace(/\r\n/g, '\n')) !== hosterReadmeList(hosterList)) {
   fail(`README.md's hoster list is not what scripts/hosterlist/clients.json gives; ${regenerate}`);

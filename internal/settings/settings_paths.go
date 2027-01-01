@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -52,19 +53,23 @@ func relative(dir string, template bool) bool {
 
 // PathProblem is why a folder cannot be used. Code is what the interface
 // translates: "notAbsolute", "cannotCreate", "cannotWrite", "dataFolder" or
-// "holdsDataFolder".
+// "holdsDataFolder", or "watchOverlap" for a watch folder that overlaps Dir.
 type PathProblem struct {
-	// Field is the folder's key in the settings document, set by CheckFolders
-	// and empty for a folder that is not a top-level setting.
+	// Field is the folder's key or dotted path in the settings document, empty
+	// for a folder outside it.
 	Field string
 	What  string
 	Code  string
 	Dir   string
+	// Watch is the watch folder of a "watchOverlap".
+	Watch string
 	Err   error
 }
 
 func (p *PathProblem) Error() string {
 	switch p.Code {
+	case "watchOverlap":
+		return fmt.Sprintf("the watch folder %s and %s overlap, so a downloaded job file would start by itself; choose folders that lie apart", p.Watch, p.Dir)
 	case "cannotCreate":
 		return fmt.Sprintf("cannot create %s: %v", p.Dir, p.Err)
 	case "cannotWrite":
@@ -168,7 +173,7 @@ func fixedPrefix(dir string) string {
 		return out
 	}
 	// Everything after the root is a placeholder, so the root is what is left,
-	// and only when there was one. "<jd:packagename>/unpacked" has no fixed
+	// and only when there was one. "<packagename>/unpacked" has no fixed
 	// part and stays relative.
 	//
 	// Returning the bare separator for that case makes the answer depend on the
@@ -185,12 +190,43 @@ func fixedPrefix(dir string) string {
 // of a configured folder that is a real path rather than a placeholder.
 //
 // Anything that measures a configured folder needs it. Stat-ing
-// "/downloads/<jd:date>" asks about a directory that never exists, and the
+// "/downloads/<date>" asks about a directory that never exists, and the
 // answer comes from whatever the walk up lands on, which on a fresh install is
 // the volume root reported as the download disk. Exported rather than copied,
 // and internal/api's splitTemplate takes the folder chooser's fixed part from
 // here too.
 func FixedPrefix(dir string) string { return fixedPrefix(dir) }
+
+var placeholder = regexp.MustCompile(`<[^<>]*>`)
+
+// InsideTemplate reports whether dir is a folder the template root can stand
+// for, or one below it. A placeholder stands for part of one path segment, in
+// dir as well, so dir may be the template itself.
+func InsideTemplate(root, dir string) bool {
+	split := func(p string) []string {
+		return strings.FieldsFunc(filepath.Clean(p), func(r rune) bool { return r == '/' || r == filepath.Separator })
+	}
+	want, got := split(root), split(dir)
+	if len(got) < len(want) {
+		return false
+	}
+	for i, seg := range want {
+		pattern := ""
+		for j, literal := range placeholder.Split(seg, -1) {
+			if j > 0 {
+				pattern += ".*"
+			}
+			pattern += regexp.QuoteMeta(literal)
+		}
+		if runtime.GOOS == "windows" {
+			pattern = "(?i)" + pattern
+		}
+		if !regexp.MustCompile("^(?s:" + pattern + ")$").MatchString(got[i]) {
+			return false
+		}
+	}
+	return true
+}
 
 // WriteProbeName is the throwaway file this package drops into a folder to find
 // out whether it can be written to, and removes again immediately. With a
@@ -217,13 +253,11 @@ const WriteProbeName = ".knightloader-write-test"
 //
 // what names the field being checked in the words the person typing into it
 // sees ("the download folder", "the working folder"). It is a parameter because
-// five fields go through this one function: the download folder, the working
-// folder, a category's folder, a batch's folder and a single task's folder.
-// With a fixed label all five reported "the download folder must be an absolute
-// path", so the field that failed was the one the message did not name. Passing
-// it in means a sixth caller cannot compile without answering the question.
-// dataDir is the data folder, which no folder may lie in or hold (see
-// OverlapsData).
+// six fields go through this one function: the download folder, the working
+// folder, a category's folder, a batch's folder and a single task's folders for
+// the download and for what it unpacks. A fixed label would name the wrong one
+// in most refusals. dataDir is the data folder, which no folder may lie in or
+// hold (see OverlapsData).
 func Validate(dataDir, what, dir string) error {
 	if dir == "" {
 		return nil // the built-in default is always usable
@@ -234,7 +268,7 @@ func Validate(dataDir, what, dir string) error {
 	if err := dataFolderProblem(dataDir, what, dir); err != nil {
 		return err
 	}
-	// A folder may be a template like /downloads/<jd:date>/<jd:packagename>.
+	// A folder may be a template like /downloads/<date>/<packagename>.
 	// Only the part before the first placeholder is a real path: checking the
 	// rest would test a path that never exists at download time.
 	fixed := fixedPrefix(dir)

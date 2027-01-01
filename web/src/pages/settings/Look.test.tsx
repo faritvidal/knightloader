@@ -67,6 +67,11 @@ const accent = () => document.documentElement.style.getPropertyValue('--accent')
 const accentCircle = (name: string) =>
   host.querySelector<HTMLButtonElement>(`[aria-label="Accent colour"] button[aria-label="${name}"]`);
 
+it('has no card for the window and the tray icon in a browser tab', () => {
+  renderLook();
+  expect(host.textContent).not.toContain('Window and tray icon');
+});
+
 it('offers the wand only where the device has a colour', () => {
   renderLook();
   expect(button('System colour')).toBeNull();
@@ -101,7 +106,7 @@ it('offers the presets as fixed colours and Sunflower as the way back', () => {
   expect(host.querySelector('[aria-label="Accent colour"] [aria-checked="true"]')).toBeNull();
   act(() => accentCircle('Sunflower')!.click());
   expect(patch).toHaveBeenCalledWith({ accent: '#FCC419' });
-  expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(0);
+  expect(line('Accent colour').querySelector('[aria-label="Default"]')).toBeNull();
 });
 
 const tone = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="Ground tone"] button[aria-label="${name}"]`)!;
@@ -218,22 +223,30 @@ it('saves the lighting, the icons and the layout with the instance', () => {
   expect(patch).toHaveBeenCalledWith({ layout: 'flat' });
 });
 
-const lineSwatch = (name: string) => host.querySelector<HTMLButtonElement>(`button.glim-color-choice-swatch[aria-label^="${name}, "]`);
-const lineRow = (name: string) => lineSwatch(name)!.closest<HTMLElement>('[data-glim="ColorChoice"]')!;
+const line = (name: string) => host.querySelector<HTMLElement>(`[role="radiogroup"][aria-label="${name}"]`)!;
+const disc = (name: string, colour: string) => line(name).querySelector<HTMLButtonElement>(`[role="radio"][aria-label="${colour}"]`)!;
 
-it('draws each speed line as one swatch on its default, with no way back while it is the default', () => {
+it('offers each speed line the colours of the accent row after its default', () => {
   renderLook({ accent: '#1D99F3', downloadLine: '', seedingLine: '' });
-  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #1d99f3');
-  expect(lineSwatch('Upload graph')).not.toBeNull();
-  expect(lineRow('Download graph').textContent).not.toContain('Reset colour');
+  const colours = (name: string) => [...line(name).querySelectorAll('[role="radio"]')].map((d) => d.getAttribute('aria-label'));
+  expect(colours('Download graph')).toEqual(['Default colour', ...colours('Accent colour')]);
+  expect(colours('Upload graph')).toEqual(colours('Download graph'));
+  expect(disc('Download graph', 'Default colour').getAttribute('aria-checked')).toBe('true');
 });
 
-it('offers Reset colour beside a line drawn in a colour of its own, which stores the default again', () => {
+it('stores the colour picked for a speed line, and nothing for its default', () => {
   const patch = renderLook({ accent: '#1D99F3', downloadLine: '#E0383E' });
-  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #e0383e');
-  const reset = [...lineRow('Download graph').querySelectorAll('button')].find((b) => b.textContent?.includes('Reset colour'))!;
-  act(() => reset.click());
+  expect(disc('Download graph', 'Default colour').getAttribute('aria-checked')).toBe('false');
+  act(() => disc('Download graph', 'Green').click());
+  expect(patch).toHaveBeenCalledWith({ downloadLine: expect.stringMatching(/^#[0-9a-f]{6}$/i) });
+  act(() => disc('Download graph', 'Default colour').click());
   expect(patch).toHaveBeenCalledWith({ downloadLine: '' });
+});
+
+it('lays the speed lines out as rows of the colours card', () => {
+  renderLook();
+  expect(line('Accent colour').closest('.glim-card')).toBe(line('Upload graph').closest('.glim-card'));
+  expect(line('Upload graph').closest('.glim-subcard')).toBeNull();
 });
 
 it('offers the language as GlimStone\'s picker, each language beside its flag', () => {
@@ -241,6 +254,15 @@ it('offers the language as GlimStone\'s picker, each language beside its flag', 
   const picker = host.querySelector('[data-glim="LanguagePicker"]')!;
   expect(picker.textContent).toContain('English');
   expect(picker.querySelector('.glim-flag[data-flag="gb"]')).not.toBeNull();
+});
+
+it('shows speeds in MB/s until the instance is told to show them in Mbit/s', () => {
+  const patch = renderLook();
+  const choice = host.querySelector('[data-glim="SpeedUnitChoice"]')!;
+  expect(choice.querySelector('[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]')?.textContent).toBe('MB/s');
+  const bits = [...choice.querySelectorAll('button')].find((b) => b.textContent === 'Mbit/s')!;
+  act(() => bits.click());
+  expect(patch).toHaveBeenCalledWith({ speedUnit: 'bits' });
 });
 
 it('names the country dates follow, the browser\'s until one is picked', () => {
@@ -265,4 +287,28 @@ it('offers to show hidden notices again while one is hidden, and brings them bac
   act(() => showHidden()!.click());
   expect(dismissedNoticeCount()).toBe(0);
   expect(showHidden()).toBeUndefined();
+});
+
+it('sets the labels of the buttons, the sidebar and the tabs, and leaves the bottom bar to its glyphs', () => {
+  renderLook();
+  const card = host.querySelector('[data-new="button-labels"]')!;
+  const rows = [...card.querySelectorAll('[role="tablist"], [role="group"]')].map((s) => s.getAttribute('aria-label'));
+  expect(rows).toEqual(['Buttons', 'Sidebar', 'Tabs']);
+});
+
+it('says in the app\'s language what a restart does, not in the words of the server', async () => {
+  const deployment = { deployment: 'container', canQuit: true, canRestart: true, note: 'the server\'s own words' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => (url === '/api/system/deployment' ? Response.json(deployment) : new Response('', { status: 500 }))),
+  );
+  renderLook({}, 'general');
+  const restart = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Restart');
+  await vi.waitFor(() => expect(restart()).toBeDefined());
+  act(() => restart()!.click());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  act(() => void dialog.querySelector('[role="note"]')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+  const asked = document.querySelector('[role="tooltip"]')!.textContent;
+  expect(asked).toContain('This is a container build.');
+  expect(asked).not.toContain('the server\'s own words');
 });

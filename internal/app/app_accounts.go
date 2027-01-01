@@ -30,38 +30,48 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
-	"github.com/junkerderprovinz/knightloader/internal/jre"
 	"github.com/junkerderprovinz/knightloader/internal/mediatools"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/buzzheavier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dropbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filemail"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filesfm"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fourshared"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fuckingfast"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/googledrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/icloud"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kvs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mixdrop"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/moddb"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/nexusmods"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onedrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/pcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendspace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/smash"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/streamtape"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/swisstransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/transferit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/transfernow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhaven"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wetransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/xfsapp"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
 )
 
@@ -79,7 +89,6 @@ func (a *App) rewireBackends() {
 	a.rewireMu.Lock()
 	defer a.rewireMu.Unlock()
 	eng := engineHandoff{a.Engine, a}
-	a.spawn(a.syncJDSolvers)
 
 	// The first routed TorBox key is used to ask which hosts TorBox supports.
 	// The list is the same for every key, so it is fetched once.
@@ -94,7 +103,6 @@ func (a *App) rewireBackends() {
 	if len(torboxAccounts) > 0 {
 		torboxKey = torboxAccounts[0].cred.APIKey
 	}
-	jdBase := os.Getenv("KL_JD")
 
 	// hosterSet is every host a hoster backend claims, TorBox's streaming
 	// sites included, since TorBox can fetch those too.
@@ -106,7 +114,7 @@ func (a *App) rewireBackends() {
 	// torboxFileHosts stays exactly TorBox's own file hosters; it decides what
 	// the TorBox resolver claims while yt-dlp is running.
 	var torboxFileHosts map[string]bool
-	if torboxKey != "" || jdBase != "" {
+	if torboxKey != "" {
 		hosterSet = a.fetchTorboxHosters(torboxKey)
 		ytdlpExclude = a.fetchTorboxHosterOnlyHosts(torboxKey)
 		torboxFileHosts = a.fetchTorboxHosterOnlyHosts(torboxKey)
@@ -141,16 +149,20 @@ func (a *App) rewireBackends() {
 		svc     debrid.Service
 		account string
 		prio    int
+		cred    accounts.Credential
 	}
 	var configured []debridSetup
 	for _, s := range debridServices {
 		for _, acct := range a.routedAccounts(s.id) {
 			if svc := s.build(acct.cred); svc != nil {
-				configured = append(configured, debridSetup{svc: svc, account: acct.account, prio: s.prio})
+				configured = append(configured, debridSetup{svc: svc, account: acct.account, prio: s.prio, cred: acct.cred})
 			}
 		}
 	}
 	newDebrid := map[string]backend{}
+	// ready are the resolvers whose backends are swapped in at the end. A
+	// download may start at any moment, so none is registered before then.
+	var ready []resolver.Resolver
 	// Every slot wired in this pass, for the sweep at the end.
 	wired := map[string]bool{}
 	// claimed is every file hoster a wired account fetches, which the direct
@@ -173,15 +185,15 @@ func (a *App) rewireBackends() {
 			hostsByService[serviceID] = hosts
 		}
 		slot := resolver.SlotID(serviceID, d.account)
-		var be backend = a.linkBackend(slot, d.svc, eng)
+		var be backend = a.linkBackend(slot, d.svc, eng, a.updateHiding(d.cred))
 		ts, torrents := d.svc.(debrid.TorrentService)
 		if torrents {
-			be = a.torrentsVia(slot, ts, be, eng)
+			be = a.torrentsVia(slot, ts, be, eng, a.updateHiding(d.cred))
 		}
 		newDebrid[slot] = be
 		wired[slot] = true
 		// Svc lets the resolver also check whether a link is still available.
-		a.Registry.Register(debrid.Resolver{ServiceID: serviceID, Account: d.account, Prio: d.prio, Hosts: hosts, Svc: d.svc, Torrents: torrents})
+		ready = append(ready, debrid.Resolver{ServiceID: serviceID, Account: d.account, Prio: d.prio, Hosts: hosts, Svc: d.svc, Torrents: torrents})
 		for h := range hosts {
 			if hosterSet == nil {
 				hosterSet = map[string]bool{}
@@ -201,10 +213,7 @@ func (a *App) rewireBackends() {
 	// credentials only decide which https:// hosts it claims and which login
 	// each server gets. The logins are a plain map because Match runs with
 	// the app's lock held and must not read the encrypted store.
-	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath()}
-	remoteLogins := a.remotefsLogins()
-	a.Registry.Register(remotefs.Resolver{Accounts: remoteLogins, Dialer: remoteDialer})
-	a.remotefsBackend(eng).SetLogins(remoteLogins, remoteDialer)
+	a.wireOwnServers(eng)
 
 	// MEGA's public links, which need no account.
 	a.Registry.Register(mega.Resolver{Client: a.megaBackend().Client()})
@@ -227,14 +236,11 @@ func (a *App) rewireBackends() {
 	// for free otherwise.
 	for _, site := range xfsSites {
 		b := a.xfsBackend(site, eng)
-		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
+		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Look: b.Look, Premium: b.Premium})
 	}
 
-	// Pixeldrain, Gofile, Mediafire, Krakenfiles, Workupload, ExtMatrix and
-	// VikingFile, for free or with the key a stored Pixeldrain, Gofile or
-	// ExtMatrix login holds, and the shares of Google Drive, Dropbox,
-	// OneDrive, WeTransfer, SwissTransfer and Yandex Disk, and the videos of
-	// the Kernel Video Sharing sites.
+	// The hosters and file shares with a client of their own, for free or with
+	// the key a stored login holds.
 	for _, h := range a.hosterClients(eng) {
 		a.Registry.Register(h.res)
 	}
@@ -249,7 +255,7 @@ func (a *App) rewireBackends() {
 	var newYtdlp backend
 	if ytdlpRunning {
 		newYtdlp = yb
-		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
+		ready = append(ready, ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
 		// The source explains why this binary was chosen over the others.
 		log.Printf("yt-dlp backend enabled: %s (%s)", ytbin, ytsource)
 		if ytdetail != "" {
@@ -274,48 +280,27 @@ func (a *App) rewireBackends() {
 		for _, acct := range torboxAccounts {
 			c := torbox.NewClient(acct.cred.APIKey)
 			slot := resolver.SlotID("torbox", acct.account)
-			links := torbox.NewBackend(c, eng, a.torboxHandovers.of(slot, torbox.NewHandovers), a.onUpdate)
-			be := a.torrentsVia(slot, torbox.NewTorrents(c), links, eng)
+			links := torbox.NewBackend(c, eng, a.torboxHandovers.of(slot, torbox.NewHandovers), a.updateHiding(acct.cred))
+			be := a.torrentsVia(slot, torbox.NewTorrents(c), links, eng, a.updateHiding(acct.cred))
 			newDebrid[slot] = be
 			wired[slot] = true
 			if acct.account == "" {
 				newTorbox = be
 			}
-			a.Registry.Register(torbox.Resolver{Account: acct.account, Hosts: torboxHosts, Torrents: true})
+			ready = append(ready, torbox.Resolver{Account: acct.account, Hosts: torboxHosts, Torrents: true})
 			log.Printf("TorBox%s debrid backend enabled (%d supported hosts)", accountSuffix(acct.account), len(torboxHosts))
 		}
 	}
 
-	// While yt-dlp runs, JD, the direct download and the HTTP fallback leave it
-	// the video sites (see jd.SetMediaHosts and hostClaims).
+	// While yt-dlp runs, the direct download and the HTTP fallback leave it the
+	// video sites (see hostClaims).
 	var media map[string]bool
 	if newYtdlp != nil {
 		media = mediaSites
 	}
-	jd.SetMediaHosts(media)
 	a.claims.setMedia(media)
 	a.claims.hosters.SetServices(claimed)
 	a.claims.setClients(a.Registry.List())
-
-	// Optional headless-JD backend: the lowest-priority catch-all for hoster
-	// links nothing else claims.
-	var newJD backend
-	if jdBase != "" {
-		jb := a.jdBackend(jdBase)
-		if err := jb.Reachable(); err != nil {
-			log.Printf("KL_JD set but JD unreachable (%v); skipping JD backend", err)
-		} else {
-			// JD with an unwritable download folder silently downloads nothing.
-			// A failure is only logged, since a JD run by someone else may
-			// refuse the change and is still useful for containers.
-			if err := jb.SetDownloadFolder(a.defaultDir()); err != nil {
-				log.Printf("could not set JD's download folder to %s (%v); JD downloads may fail", a.defaultDir(), err)
-			}
-			newJD = jb
-			a.Registry.Register(jd.Resolver{})
-			log.Printf("headless JD backend enabled: %s (downloads to %s)", jdBase, a.defaultDir())
-		}
-	}
 
 	// Slots whose credential is gone or switched off stop claiming links. The
 	// sweep walks what is registered, since a single deleted second account is
@@ -326,16 +311,16 @@ func (a *App) rewireBackends() {
 			a.Registry.Unregister(id)
 		}
 	}
-	if newJD == nil {
-		a.Registry.Unregister("jd")
-	}
 	if newYtdlp == nil {
 		a.Registry.Unregister("ytdlp")
 	}
 
 	a.bmu.Lock()
-	a.debrid, a.ytdlp, a.torbox, a.jd = newDebrid, newYtdlp, newTorbox, newJD
+	a.debrid, a.ytdlp, a.torbox = newDebrid, newYtdlp, newTorbox
 	a.bmu.Unlock()
+	for _, res := range ready {
+		a.Registry.Register(res)
+	}
 	a.rewireUsenet()
 
 	// Starts the account-health ticker on the first call (New always calls
@@ -352,20 +337,6 @@ func (a *App) rewireBackends() {
 	a.refreshPremiumHolds()
 }
 
-// jdBackend returns the app's one JD backend for base. Only another address
-// gets a new one.
-func (a *App) jdBackend(base string) *jd.Backend {
-	a.bmu.Lock()
-	defer a.bmu.Unlock()
-	if a.jdRuns == nil || a.jdRunsBase != base {
-		jb := jd.NewBackend(base, a.onUpdate)
-		jb.Dir = a.taskDir
-		jb.FreeName = a.freeName
-		a.jdRuns, a.jdRunsBase = jb, base
-	}
-	return a.jdRuns
-}
-
 // ytdlpBackend returns the app's one yt-dlp backend, set to start bin from
 // now on.
 func (a *App) ytdlpBackend(bin string) *ytdlp.Backend {
@@ -376,7 +347,8 @@ func (a *App) ytdlpBackend(bin string) *ytdlp.Backend {
 		// yt-dlp meters itself, so it gets its share of the budget
 		// (app_budget.go), read live so schedule windows apply.
 		yb.RateLimit = a.budget.ytdlpLimit
-		yb.Proxy = a.ytdlpProxy
+		yb.Way = a.ytdlpWay
+		yb.Confine = a.ytdlpReach
 		yb.Dir = a.taskDir
 		// Read on every spawn so settings changes apply without a restart. The
 		// instance defaults are combined with the task's own Variant (see
@@ -721,6 +693,7 @@ func (a *App) remotefsBackend(eng remotefs.Downloader) *remotefs.Backend {
 		// These bytes bypass the metering proxy, so the backend reads the
 		// limit in force itself.
 		b.RateLimit = a.Throttle.Limit
+		b.Confine = func(ctx context.Context, taskID string) context.Context { return a.confined(ctx, taskID, "") }
 		a.remotefs = b
 	}
 	return a.remotefs
@@ -731,8 +704,8 @@ func (a *App) megaBackend() *mega.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.mega == nil {
-		api := httpx.New(httpx.Options{Class: httpx.ClassHosters})
-		transfer := httpx.New(httpx.Options{Class: httpx.ClassHosters, Timeout: httpx.NoTimeout})
+		api := httpx.New(httpx.Options{Class: httpx.ClassHosters, Internet: true})
+		transfer := httpx.New(httpx.Options{Class: httpx.ClassHosters, Timeout: httpx.NoTimeout, Internet: true})
 		b := mega.NewBackend(mega.NewClient(mega.DefaultAPI, api), transfer, a.dlDir, a.onUpdate)
 		b.Dir = a.taskDir
 		b.RateLimit = a.Throttle.Limit
@@ -746,7 +719,7 @@ func (a *App) fichierBackend(eng onefichier.Downloader) *onefichier.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.fichier == nil {
-		c := onefichier.NewClient(onefichier.DefaultSite, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
+		c := onefichier.NewClient(onefichier.DefaultSite, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true}))
 		b := onefichier.NewBackend(c, eng, a.onUpdate)
 		b.Password = a.downloadPassword
 		a.fichier = b
@@ -765,11 +738,8 @@ type hosterClient struct {
 	be *hoster.Backend
 }
 
-// hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
-// Krakenfiles, Workupload, Jumploads, ExtMatrix, VikingFile, Mixdrop,
-// Streamtape, Sendspace, Google Drive, Dropbox, OneDrive, WeTransfer,
-// SwissTransfer, Yandex Disk, iCloud Drive and the video sites built on
-// Kernel Video Sharing, made on first use.
+// hosterClients returns the clients for hosters, file shares and video sites
+// that share one backend, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
@@ -786,15 +756,28 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		em.Key = func() string { return a.hosterSecret("extmatrix.com") }
 		vf := vikingfile.NewClient(vikingfile.DefaultSite, hc)
 		jl := jumploads.NewClient(jumploads.DefaultSite, hc)
+		mdb := moddb.NewClient(moddb.DefaultSite, hc)
 		md := mixdrop.NewClient(mixdrop.DefaultSite, hc)
 		stp := streamtape.NewClient(streamtape.DefaultSite, hc)
 		ss := sendspace.NewClient(sendspace.DefaultSite, hc)
+		fs := fourshared.NewClient(fourshared.DefaultSite, hc)
+		ff := filesfm.NewClient(filesfm.DefaultSite, filesfm.DefaultAPI, hc)
+		nm := nexusmods.NewClient(nexusmods.DefaultAPI, hc)
+		nm.Key = func() string { return a.hosterSecret(nexusmods.Site) }
+		bh := buzzheavier.NewClient(buzzheavier.DefaultSite, hc)
+		fast := fuckingfast.NewClient(fuckingfast.DefaultSite, hc)
+		uh := uploadhaven.NewClient(uploadhaven.DefaultSite, hc)
 		gd := googledrive.NewClient(googledrive.DefaultSites, hc)
 		db := dropbox.NewClient(dropbox.DefaultSite, hc)
 		od := onedrive.NewClient("", hc)
 		wt := wetransfer.NewClient(wetransfer.DefaultSite, hc)
 		st := swisstransfer.NewClient(swisstransfer.DefaultSite, hc)
+		ti := transferit.NewClient(transferit.DefaultAPI, hc)
+		tn := transfernow.NewClient(transfernow.DefaultSite, hc)
+		fm := filemail.NewClient(filemail.DefaultAPI, hc)
+		sm := smash.NewClient(smash.DefaultSites, hc)
 		yd := yandexdisk.NewClient(yandexdisk.DefaultAPI, hc)
+		pc := pcloud.NewClient(pcloud.DefaultAPI, pcloud.DefaultEUAPI, hc)
 		ic := icloud.NewClient(icloud.DefaultAPI, hc)
 		kv := kvs.NewClient(kvs.Sites, hc)
 		a.hosters = map[string]hosterClient{
@@ -806,21 +789,29 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 			extmatrix.ResolverID:     {extmatrix.Resolver{Client: em}, a.hosterBackend("ExtMatrix", "extmatrix.com", em, eng)},
 			vikingfile.ResolverID:    {vikingfile.Resolver{Client: vf}, a.hosterBackend("VikingFile", "vikingfile.com", vf, eng)},
 			jumploads.ResolverID:     {jumploads.Resolver{Client: jl}, a.hosterBackend("Jumploads", "jumploads.com", jl, eng)},
+			moddb.ResolverID:         {moddb.Resolver{Client: mdb}, a.hosterBackend("ModDB", moddb.Host, mdb, eng)},
 			mixdrop.ResolverID:       {mixdrop.Resolver{Client: md}, a.hosterBackend("Mixdrop", "mixdrop.ag", md, eng)},
 			streamtape.ResolverID:    {streamtape.Resolver{Client: stp}, a.hosterBackend("Streamtape", "streamtape.com", stp, eng)},
 			sendspace.ResolverID:     {sendspace.Resolver{Client: ss}, a.hosterBackend("Sendspace", "sendspace.com", ss, eng)},
+			fourshared.ResolverID:    {fourshared.Resolver{Client: fs}, a.hosterBackend("4shared", fourshared.Site, fs, eng)},
+			filesfm.ResolverID:       {filesfm.Resolver{Client: ff}, a.hosterBackend("Files.fm", "files.fm", ff, eng)},
+			nexusmods.ResolverID:     {nexusmods.Resolver{Client: nm}, a.hosterBackend("Nexus Mods", nexusmods.Site, nm, eng)},
+			buzzheavier.ResolverID:   {buzzheavier.Resolver{Client: bh}, a.hosterBackend("BuzzHeavier", buzzheavier.Site, bh, eng)},
+			fuckingfast.ResolverID:   {fuckingfast.Resolver{Client: fast}, a.hosterBackend("FuckingFast", fuckingfast.Site, fast, eng)},
+			uploadhaven.ResolverID:   {uploadhaven.Resolver{Client: uh}, a.hosterBackend("UploadHaven", uploadhaven.Site, uh, eng)},
 			googledrive.ResolverID:   {googledrive.Resolver{Client: gd}, a.hosterBackend("Google Drive", "drive.google.com", gd, eng)},
 			dropbox.ResolverID:       {dropbox.Resolver{Client: db}, a.hosterBackend("Dropbox", "dropbox.com", db, eng)},
 			onedrive.ResolverID:      {onedrive.Resolver{Client: od}, a.hosterBackend("OneDrive", "onedrive.live.com", od, eng)},
 			wetransfer.ResolverID:    {wetransfer.Resolver{Client: wt}, a.hosterBackend("WeTransfer", "wetransfer.com", wt, eng)},
 			swisstransfer.ResolverID: {swisstransfer.Resolver{Client: st}, a.hosterBackend("SwissTransfer", "swisstransfer.com", st, eng)},
+			transferit.ResolverID:    {transferit.Resolver{Client: ti}, a.hosterBackend("transfer.it", transferit.Site, ti, eng)},
+			transfernow.ResolverID:   {transfernow.Resolver{Client: tn}, a.hosterBackend("TransferNow", "transfernow.net", tn, eng)},
+			filemail.ResolverID:      {filemail.Resolver{Client: fm}, a.hosterBackend("Filemail", "filemail.com", fm, eng)},
+			smash.ResolverID:         {smash.Resolver{Client: sm}, a.hosterBackend("Smash", smash.Site, sm, eng)},
 			yandexdisk.ResolverID:    {yandexdisk.Resolver{Client: yd}, a.hosterBackend("Yandex Disk", yandexdisk.Site, yd, eng)},
+			pcloud.ResolverID:        {pcloud.Resolver{Client: pc}, a.hosterBackend("pCloud", pcloud.Site, pc, eng)},
 			icloud.ResolverID:        {icloud.Resolver{Client: ic}, a.hosterBackend("iCloud Drive", icloud.Site, ic, eng)},
 			kvs.ResolverID:           {kvs.Resolver{Client: kv}, a.hosterBackend("Kernel Video Sharing", "kvs-demo.com", kv, eng)},
-		}
-		for _, s := range xfsapp.Sites {
-			c := xfsapp.NewClient(s, s.Origin(), hc)
-			a.hosters[s.ID] = hosterClient{xfsapp.Resolver{Client: c}, a.hosterBackend(s.Name, s.Host, c, eng)}
 		}
 	}
 	return a.hosters
@@ -830,16 +821,13 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 var hosterClientIDs = map[string]bool{
 	pixeldrain.ResolverID: true, gofile.ResolverID: true, mediafire.ResolverID: true,
 	krakenfiles.ResolverID: true, workupload.ResolverID: true, jumploads.ResolverID: true, extmatrix.ResolverID: true, vikingfile.ResolverID: true,
-	mixdrop.ResolverID: true, streamtape.ResolverID: true, sendspace.ResolverID: true,
+	mixdrop.ResolverID: true, streamtape.ResolverID: true, sendspace.ResolverID: true, filesfm.ResolverID: true, nexusmods.ResolverID: true,
+	buzzheavier.ResolverID: true, fuckingfast.ResolverID: true, uploadhaven.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
 	wetransfer.ResolverID: true, swisstransfer.ResolverID: true, yandexdisk.ResolverID: true, icloud.ResolverID: true,
+	pcloud.ResolverID: true, transferit.ResolverID: true, fourshared.ResolverID: true,
+	transfernow.ResolverID: true, moddb.ResolverID: true, filemail.ResolverID: true, smash.ResolverID: true,
 	kvs.ResolverID: true,
-}
-
-func init() {
-	for _, s := range xfsapp.Sites {
-		hosterClientIDs[s.ID] = true
-	}
 }
 
 // hosterClientID reports whether id is the resolver id of one of hosterClients.
@@ -856,7 +844,7 @@ func (a *App) hosterBackend(name, host string, u hoster.Unlocker, eng hoster.Dow
 
 // hosterSecret is the password of the switched-on hoster login stored for
 // host or one of its other domains, "" for none. Pixeldrain and Gofile take
-// an API key there, as JDownloader does.
+// an API key there.
 func (a *App) hosterSecret(host string) string {
 	store := hosterauth.NewStore(a.Accounts)
 	for _, h := range store.Hosts() {
@@ -881,38 +869,7 @@ func (a *App) downloadPassword(taskID string) string {
 	return ""
 }
 
-// remotefsLogins returns the host-to-login snapshot for the remote-server
-// resolver and backend. Accounts of the "remotefs" service are keyed by host
-// name, lower-cased here since host names are case-insensitive. Disabled
-// accounts are skipped, which also stops their https:// links being claimed.
-func (a *App) remotefsLogins() remotefs.Logins {
-	out := remotefs.Logins{}
-	svc := "remotefs"
-	for _, host := range a.Accounts.AccountIDs(svc) {
-		if !a.accountEnabled(svc, host) {
-			continue
-		}
-		cred, err := a.Accounts.GetCredential(svc, host)
-		if err != nil || cred.IsZero() {
-			continue
-		}
-		out[strings.ToLower(strings.TrimSpace(host))] = remotefs.Login{
-			Username: cred.Username,
-			Password: cred.Password,
-		}
-	}
-	return out
-}
-
-// knownHostsPath is where accepted SSH host keys are kept, beside
-// accounts.json. It is not ~/.ssh/known_hosts: the container user has no
-// useful home, and the app should not edit a person's ssh configuration.
-func (a *App) knownHostsPath() string {
-	return filepath.Join(filepath.Dir(a.dlDir), "known_hosts")
-}
-
-// Routing host lists are cached in host_cache.json beside accounts.json. They
-// are public information, so the file is plain JSON.
+// Routing host lists are cached in host_cache.json beside accounts.json.
 
 // hostCacheEntry is one service's last good routing host set, as stored.
 type hostCacheEntry struct {
@@ -931,7 +888,7 @@ func (a *App) hostCachePath() string {
 
 func (a *App) loadHostCacheFileLocked() map[string]hostCacheEntry {
 	m := map[string]hostCacheEntry{}
-	if b, err := os.ReadFile(a.hostCachePath()); err == nil {
+	if b, err := sealed.ReadFile(a.hostCachePath()); err == nil {
 		_ = json.Unmarshal(b, &m)
 	}
 	return m
@@ -942,7 +899,7 @@ func (a *App) saveHostCacheFileLocked(m map[string]hostCacheEntry) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(a.hostCachePath(), b, 0o600)
+	_ = sealed.Replace(a.hostCachePath(), b, 0o600)
 }
 
 // loadHostCacheEntry is a HostCache Load hook: the last successfully fetched
@@ -1037,7 +994,7 @@ func (a *App) acctMetaPath() string {
 
 func (a *App) loadAcctMetaLocked() map[string]acctMeta {
 	m := map[string]acctMeta{}
-	if b, err := os.ReadFile(a.acctMetaPath()); err == nil {
+	if b, err := sealed.ReadFile(a.acctMetaPath()); err == nil {
 		_ = json.Unmarshal(b, &m)
 	}
 	return m
@@ -1048,7 +1005,7 @@ func (a *App) saveAcctMetaLocked(m map[string]acctMeta) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(a.acctMetaPath(), b, 0o600)
+	_ = sealed.Replace(a.acctMetaPath(), b, 0o600)
 }
 
 // metaKey mirrors accounts.Store's key shape (service, or service+NUL+account)
@@ -1428,6 +1385,9 @@ type AccountState struct {
 
 	// Paused is every bench running on the account (see accountPauses).
 	Paused []AccountPause `json:"paused,omitempty"`
+
+	// Server is what a login to an own server is for, absent on the others.
+	Server *OwnServer `json:"server,omitempty"`
 }
 
 // AccountStates lists every configured account, stored or from the
@@ -1473,6 +1433,9 @@ func (a *App) accountRow(svc accounts.Service, account string) (AccountState, bo
 	a.fillHealth(&st)
 	st.HostsFetchedAt = a.hostsFetchedAtField(svc.ID)
 	st.Paused = a.accountPauses(svc.ID, account)
+	if svc.Group == accounts.GroupRemoteServer {
+		st.Server = a.ownServer(account)
+	}
 	return st, true
 }
 
@@ -1490,8 +1453,19 @@ func (a *App) hostsFetchedAtField(serviceID string) string {
 // secret and rewires the backends at once. Clearing also drops the account's
 // metadata.
 func (a *App) SetAccountCredential(service, account string, cred accounts.Credential) error {
+	account, err := accountID(service, account)
+	if err != nil {
+		return err
+	}
+	// An entry that does not open has no session to forget.
+	before, _ := a.Accounts.GetCredential(service, account)
+	// A new password leaves the login on the service it is tied to.
+	cred.Protocol, cred.Port = before.Protocol, before.Port
 	if err := a.Accounts.SetCredential(service, account, cred); err != nil {
 		return err
+	}
+	if service == "linksnappy" && before.Username != "" && (before.Username != cred.Username || before.Password != cred.Password) {
+		linksnappySessions.KeepSession(before.Username, before.Password, "")
 	}
 	if cred.IsZero() {
 		a.deleteAccountMeta(service, account)
@@ -1657,74 +1631,29 @@ func (a *App) accountPauses(service, account string) []AccountPause {
 	return out
 }
 
-// JDStatus is what the interface shows for the headless-JD sidecar. JD is not
-// an account: KL_JD is a URL, not a secret.
-type JDStatus struct {
-	Configured bool `json:"configured"`
-	Reachable  bool `json:"reachable"`
-	// Version is JDownloader's revision number (see jd.Client.Version), 0 when
-	// not reachable.
-	Version int64  `json:"version,omitempty"`
-	Detail  string `json:"detail,omitempty"`
-	// Setup is one of the JDSetup values while the desktop build's own JD is
-	// not configured, "" when nothing is known. SetupDone and SetupTotal count
-	// the Java runtime's download meanwhile.
-	Setup      string `json:"setup,omitempty"`
-	SetupDone  int64  `json:"setupDone,omitempty"`
-	SetupTotal int64  `json:"setupTotal,omitempty"`
-	// Runtime is the Java runtime the desktop build fetched for JD, nil where
-	// JD runs on a Java of its own.
-	Runtime *jre.Record `json:"runtime,omitempty"`
-	// RuntimeUpdate is the newer Java runtime the weekly question found and
-	// JD does not run on yet (see App.autoUpdateJava).
-	RuntimeUpdate string `json:"runtimeUpdate,omitempty"`
-	// UpdateWaits is whether the automatic question found an update JD has
-	// not installed yet (see App.autoUpdateJD).
-	UpdateWaits bool `json:"updateWaits,omitempty"`
-}
-
-// UseJD points everything that talks to JDownloader at base and wires the
-// backend for it. It is for a JD that answered only after New, such as the
-// desktop app's own, which starts in the background.
-func (a *App) UseJD(base string) {
-	_ = os.Setenv("KL_JD", base)
-	a.clearJDSetup()
-	a.rewireBackends()
-}
-
-// JDStatus asks the sidecar live, so an unreachable JD shows up at once. It
-// uses a fresh jd.Client because the backend interface has no Version method.
-func (a *App) JDStatus() JDStatus {
-	var st JDStatus
-	st.Runtime, _ = jre.Load(a.DataDir)
-	st.RuntimeUpdate = a.javaUpdateWaits()
-	base := os.Getenv("KL_JD")
-	if base == "" {
-		a.jdSetupStatus(&st)
-		return st
-	}
-	st.Configured = true
-	c := jd.NewClient(base)
-	if err := c.Ping(); err != nil {
-		st.Detail = err.Error()
-		return st
-	}
-	st.Reachable = true
-	st.UpdateWaits = a.jdUpdateWaits.Load()
-	v, err := c.Version()
-	if err != nil {
-		st.Detail = err.Error()
-		return st
-	}
-	st.Version = v
-	return st
-}
-
 // linkBackend builds the backend that unlocks svc's hoster links for the
 // account in slot and hands them to eng. It carries on with the links the
 // slot's previous backend handed on.
-func (a *App) linkBackend(slot string, svc debrid.Service, eng debrid.Downloader) *debrid.Backend {
-	return debrid.NewBackend(svc, eng, a.debridHandovers.of(slot, debrid.NewHandovers), a.onUpdate)
+func (a *App) linkBackend(slot string, svc debrid.Service, eng debrid.Downloader, onUpdate func(string, core.Update)) *debrid.Backend {
+	return debrid.NewBackend(svc, eng, a.debridHandovers.of(slot, debrid.NewHandovers), onUpdate)
+}
+
+// updateHiding is onUpdate for the backends of an account, with the account's
+// key and password taken out of a failure. A service can quote them back, and
+// whoever sees the task sees its error.
+func (a *App) updateHiding(c accounts.Credential) func(string, core.Update) {
+	var pairs []string
+	for _, secret := range []string{c.APIKey, c.Password} {
+		// A very short one would take ordinary words apart.
+		if len(secret) >= 6 {
+			pairs = append(pairs, secret, "********")
+		}
+	}
+	hide := strings.NewReplacer(pairs...)
+	return func(taskID string, u core.Update) {
+		u.Err = hide.Replace(u.Err)
+		a.onUpdate(taskID, u)
+	}
 }
 
 // perSlot keeps one *T for every account slot, made on first use, so the

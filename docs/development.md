@@ -36,10 +36,42 @@ English values already in a catalogue that neither list names.
 `prune-untranslated.mjs` drops the owed entries that have since been
 translated, and the `identical` entries that got a word of their own.
 
-The desktop app and the container image are built as described under
-[Installing](installing.md).
+## Build it yourself {#build}
 
-## This manual
+### From a checkout {#checkout}
+
+```sh
+go run ./cmd/knightloader      # then go to http://localhost:8749
+```
+
+### The desktop app {#desktop}
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+node scripts/desktop.mjs
+```
+
+The bundle lands in `desktop/build/bin`. `--installer` adds the installer for
+Windows or Linux in `desktop/build/installer`. A build made this way never
+updates itself, see `desktop/README.md`.
+
+Linux needs `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`, and the CLI installed
+with `go install -tags gtk3 ...`. Without the tag it looks for GTK 4, and the
+error names a missing package.
+
+Every release tag builds `windows/amd64`, `windows/arm64`, `darwin/universal`,
+`linux/amd64` and `linux/arm64`, and attaches them to the release.
+
+### The container image {#image}
+
+```sh
+docker build --build-arg VERSION=preview --build-arg COMMIT="$(git rev-parse HEAD)" -t knightloader:preview .
+```
+
+Pass both arguments. The build has no access to the repository, so without
+`COMMIT` the program cannot tell which revision it is.
+
+## This manual {#this-manual}
 
 ```sh
 pip install -r docs-requirements.txt
@@ -49,13 +81,26 @@ mkdocs serve                  # then open http://127.0.0.1:8000
 CI builds it with `mkdocs build --strict`, so a link to a page that does not
 exist fails the build.
 
-## Screenshots
+Every page comes in English and German: `rules.md` and `rules.de.md`, with
+`rules-list.png` and `rules-list.de.png` as their pictures. Change both. The
+hoster pages come from `node scripts/hosterlist/gen.mjs`.
 
-`scripts/screenshots/shoot.mjs` draws the README's screenshots from made-up
-sample data, in both themes. Run `npm install` and
-`npx playwright install chromium` in that folder once, then `node shoot.mjs`.
+## Screenshots {#screenshots}
 
-## Hoster logos
+`scripts/screenshots/shoot.mjs` takes the README's pictures from the built web
+interface in `web/dist`, filled with made-up sample data, and
+`scripts/frame_screenshots.py` sets them into a window or a row of phones, for
+GitHub's dark and light page. The phone screens in `scripts/screenshots/phone`
+are taken by hand. Run `npm install` and `npx playwright install chromium` in
+`scripts/screenshots` once, then `node shoot.mjs`, or `node shoot.mjs rules` for
+a single picture. The framing needs [uv](https://docs.astral.sh/uv/), which
+fetches Blender on the first run.
+
+`node manual.mjs` in the same folder draws the pictures of this manual into
+`docs/assets/screenshots`, and `node manual.mjs rules-list` draws one of them.
+With `--lang de` in front of the name it draws the German ones.
+
+## Hoster logos {#hoster-logos}
 
 The page ships a logo for most hosters in `web/public/hosters`, and an
 instance fetches an icon from the site only for a hoster without one. To

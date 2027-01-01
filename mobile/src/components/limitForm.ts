@@ -4,25 +4,34 @@
 //
 // It imports nothing at run time, so check-narrowing.mjs can load it in node.
 
+import type { SpeedUnit } from '../api/sizeText';
+
 export interface RateUnit {
-  label: 'kB/s' | 'MB/s' | 'GB/s';
+  label: 'KB/s' | 'MB/s' | 'GB/s' | 'Mbit/s';
   factor: number;
 }
 
 /** Steps of 1024, as the speed graph prints rates. Untranslated symbols. */
-export const RATE_UNITS: RateUnit[] = [
-  { label: 'kB/s', factor: 1024 },
+const RATE_UNITS: RateUnit[] = [
+  { label: 'KB/s', factor: 1024 },
   { label: 'MB/s', factor: 1024 ** 2 },
   { label: 'GB/s', factor: 1024 ** 3 },
 ];
 
+/** Speeds shown in bits have the one unit, as the web's field does. */
+const BIT_UNITS: RateUnit[] = [{ label: 'Mbit/s', factor: 1_000_000 / 8 }];
+
+/** rateUnits are the units a limit can be written in. */
+export const rateUnits = (speed: SpeedUnit): RateUnit[] => (speed === 'bits' ? BIT_UNITS : RATE_UNITS);
+
 /** The settings page's own bounds for how many downloads run at once. */
 export const MAX_CONCURRENT = { min: 1, max: 64 };
 
-/** unitFor is the largest unit the value fills at least once, kB/s for nothing. */
-export function unitFor(bytes: number): RateUnit {
-  let found = RATE_UNITS[0];
-  for (const u of RATE_UNITS) if (u.factor <= bytes) found = u;
+/** unitFor is the largest unit the value fills at least once, the smallest for nothing. */
+export function unitFor(bytes: number, speed: SpeedUnit = 'bytes'): RateUnit {
+  const units = rateUnits(speed);
+  let found = units[0];
+  for (const u of units) if (u.factor <= bytes) found = u;
   return found;
 }
 
@@ -50,4 +59,15 @@ export function stepCount(n: number, by: 1 | -1): number {
 export function countOf(text: string): number | null {
   if (!/^\s*\d+\s*$/.test(text)) return null;
   return Math.min(MAX_CONCURRENT.max, Math.max(MAX_CONCURRENT.min, Number(text)));
+}
+
+/** fitsAmount says whether an amount field may hold `text` while it is typed:
+ *  digits with one decimal point or comma, or nothing yet. */
+export function fitsAmount(text: string): boolean {
+  return /^\d*(?:[.,]\d*)?$/.test(text);
+}
+
+/** fitsCount says whether a count field may hold `text` while it is typed. */
+export function fitsCount(text: string): boolean {
+  return /^\d*$/.test(text);
 }

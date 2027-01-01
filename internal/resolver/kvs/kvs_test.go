@@ -3,13 +3,16 @@ package kvs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
@@ -358,10 +361,10 @@ func TestInspectNamesTheVideosAndMarksTheGoneOnes(t *testing.T) {
 func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 	r := Resolver{Client: NewClient(Sites, nil)}
 	for _, raw := range []string{
-		"https://www.kvs-demo.com/video/105/sample-clip/",
-		"https://kvs-demo.com/embed/105",
-		"http://www.kvs-demo.com/videos/105/sample-clip/?utm=x",
-		"https://de.kvs-demo.com/video/105/sample-clip/",
+		"https://www.boundhub.com/video/105/sample-clip/",
+		"https://boundhub.com/embed/105",
+		"http://www.boundhub.com/videos/105/sample-clip/?utm=x",
+		"https://de.boundhub.com/video/105/sample-clip/",
 		"https://4kporn.xxx/videos/1226999/professor-s-pet-project-a/",
 		"https://love4porn.com/videos/309/slender-18-year-old-meets-up-with-dude-from-the-internet/",
 		"https://pisshamster.com/129930-finished-and-pissed-in-her-mouth/",
@@ -374,14 +377,14 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{
-		"https://www.kvs-demo.com/",
-		"https://www.kvs-demo.com/categories/music/",
-		"https://www.kvs-demo.com/videos/",
-		"https://www.kvs-demo.com/videos/latest-updates/",
-		"https://www.kvs-demo.com/login-required/",
-		"https://www.kvs-demo.com/get_file/1/73673bb9751a0a0a3db24910c53c7b2a/2000/2188/2188.mp4/",
+		"https://www.boundhub.com/",
+		"https://www.boundhub.com/categories/music/",
+		"https://www.boundhub.com/videos/",
+		"https://www.boundhub.com/videos/latest-updates/",
+		"https://www.boundhub.com/login-required/",
+		"https://www.boundhub.com/get_file/1/73673bb9751a0a0a3db24910c53c7b2a/2000/2188/2188.mp4/",
 		"https://example.com/video/105/sample-clip/",
-		"ftp://www.kvs-demo.com/video/105/sample-clip/",
+		"ftp://www.boundhub.com/video/105/sample-clip/",
 		"https://pisshamster.com/latest-updates/",
 	} {
 		if r.Match(raw) {
@@ -431,15 +434,15 @@ func TestEverySiteHasDomainsAndNoDomainIsClaimedTwice(t *testing.T) {
 
 func TestResolvingAsksNothing(t *testing.T) {
 	r := Resolver{Client: NewClient(Sites, nil)}
-	res, err := r.Resolve(context.Background(), resolver.Request{URL: "http://www.kvs-demo.com/video/105/sample-clip/#top"})
-	if err != nil || res.DirectURL != "https://www.kvs-demo.com/video/105/sample-clip/" {
+	res, err := r.Resolve(context.Background(), resolver.Request{URL: "http://www.boundhub.com/video/105/sample-clip/#top"})
+	if err != nil || res.DirectURL != "https://www.boundhub.com/video/105/sample-clip/" {
 		t.Errorf("Resolve = %+v, %v", res, err)
 	}
 }
 
 func TestTwoSpellingsOfOnePageAreOneLink(t *testing.T) {
-	a, okA := Normalize("http://www.kvs-demo.com/video/105/sample-clip/?utm=x")
-	b, okB := Normalize("https://kvs-demo.com/video/105/sample-clip")
+	a, okA := Normalize("http://www.boundhub.com/video/105/sample-clip/?utm=x")
+	b, okB := Normalize("https://boundhub.com/video/105/sample-clip")
 	if !okA || !okB || a != b {
 		t.Errorf("Normalize = %q, %q", a, b)
 	}
@@ -504,5 +507,31 @@ func TestTheRelayedPagesSessionKeyOpensAsThePlayerOpensIt(t *testing.T) {
 	}
 	if call.videos != "16914660862385,16914660862386" {
 		t.Errorf("videos = %q", call.videos)
+	}
+}
+
+func TestALicenceCodeTooLongForAKeyUnscramblesNothing(t *testing.T) {
+	const link = "function/0/https://example.com/get_file/1/8ca9144ebbaa3228f2465e54deeeaf97/15000/15264/15264.mp4/"
+	if got := unscramble(link, "0000000000011111215722797129538249119"); got != "" {
+		t.Errorf("unscramble = %s, want nothing", got)
+	}
+}
+
+func TestAPageThatNeverClosesItsObjectsIsReadInReasonableTime(t *testing.T) {
+	start := time.Now()
+	flashvars(strings.Repeat("({a:", 200_000))
+	if took := time.Since(start); took > 15*time.Second {
+		t.Errorf("the page took %s to read", took)
+	}
+}
+
+func TestOnlySoManyLinksOfAPageAreKept(t *testing.T) {
+	var body strings.Builder
+	for i := range 500 {
+		fmt.Fprintf(&body, `<a href="/get_file/1/%d/clip.mp4/">`, i)
+	}
+	page, _ := url.Parse("https://example.com/videos/1/")
+	if got := len(readVideo(body.String(), page).streams); got != 20 {
+		t.Errorf("%d links kept, want 20", got)
 	}
 }

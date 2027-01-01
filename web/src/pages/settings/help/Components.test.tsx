@@ -40,7 +40,9 @@ const QBIT = '/api/components/qbittorrent';
 
 const CONTAINER: DeploymentInfo = { deployment: 'container', kind: 'container', canQuit: false, canRestart: false, note: '', engines: [] };
 const DESKTOP: DeploymentInfo = { ...CONTAINER, deployment: 'desktop', kind: 'desktop', installer: '1.2.5' };
+const LINUX: DeploymentInfo = { ...DESKTOP, systemPrograms: true };
 const FLATPAK: DeploymentInfo = { ...DESKTOP, updatesFromStore: true };
+const PACKAGE: DeploymentInfo = { ...DESKTOP, updatesFromStore: true, packaged: true };
 
 /** The qBittorrent row's answer, with the version table the server ships. */
 const qbit = (over: Record<string, unknown>) => ({
@@ -62,7 +64,6 @@ beforeEach(() => {
       ffprobe: { found: true, version: '8.1.2' },
       deno: { found: true, version: '2.9.8' },
     },
-    '/api/resolvers/jd': { configured: true, reachable: true, version: 50123 },
     [QBIT]: qbit({ state: 'running', version: '4.5.5' }),
     '/api/system/update-check': { checked: true, available: false, current: 'v1.8.4' },
     '/api/system/update-install': { state: '' },
@@ -73,7 +74,6 @@ beforeEach(() => {
         'yt-dlp': { state: 'current', version: '2026.08.19' },
         ffmpeg: { state: 'skipped' },
         deno: { state: 'skipped' },
-        jdownloader: { state: 'current' },
       },
     },
   };
@@ -158,6 +158,7 @@ const row = (name: string) =>
 const names = () => [...host.querySelectorAll('.glim-version-row .glim-version-part')].map((n) => n.textContent);
 /** The short status of a row and the sentence behind its (i). */
 const status = (name: string) => row(name).querySelector('.glim-version-status')?.textContent ?? '';
+const tone = (name: string) => row(name).querySelector('.glim-version-status')?.getAttribute('data-tone') ?? null;
 const detail = (name: string) =>
   row(name).querySelector('.glim-version-status [role="note"]')?.getAttribute('aria-label') ?? '';
 /** What the (i) beside a row's name says. */
@@ -252,6 +253,15 @@ describe('the Version card', () => {
     expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedContainer']);
     await act(async () => toggle.click());
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('leaves a Linux package to the package manager and leads to how it is updated', async () => {
+    answers['/api/system/update-check'] = { checked: true, available: true, current: 'v1.8.4', latest: 'v1.9.0' };
+    await draw({ autoUpdate: true }, PACKAGE);
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedPackage']);
+    await checkNow();
+    await act(async () => button(card('Version'), 'How to update').click());
+    expect(open.urls).toEqual(['https://junkerderprovinz.github.io/knightloader/installing/#the-arch-linux-package']);
   });
 
   it('leaves a Flatpak to Flatpak and leads to how it is updated', async () => {
@@ -366,42 +376,60 @@ describe('updating the desktop build from the Version card', () => {
 describe('the Components card', () => {
   it('lists the programs by name, then GlimStone', async () => {
     await draw();
-    expect(names()).toEqual(['Deno', 'FFmpeg', 'JDownloader backend', 'qBittorrent', 'yt-dlp', 'GlimStone']);
+    expect(names()).toEqual(['Deno', 'FFmpeg', 'qBittorrent', 'yt-dlp', 'GlimStone']);
     expect(version('yt-dlp').textContent).toBe('2026.08.19');
     expect(version('FFmpeg').textContent).toBe('8.1.2');
     expect(version('Deno').textContent).toBe('2.9.8');
-    expect(version('JDownloader backend').textContent).toBe('50123');
   });
 
-  it('lists Yggdrasil and age from what the build carries, with what each does behind the (i)', async () => {
+  it('lists Yggdrasil, age and Adiantum from what the build carries, with what each does behind the (i)', async () => {
     answers['/api/components/kit'] = [
       {
         name: 'Yggdrasil',
         version: 'v0.5.15',
-        build: 'v0.5.16-0.20261204003708-324425816798',
         repoUrl: 'https://github.com/yggdrasil-network/yggdrasil-go',
-        license: 'LGPL-3.0 with a linking exception',
-        licenseUrl: 'https://github.com/junkerderprovinz/parleyport/blob/main/kit/ygg/LICENSE.yggdrasil-go',
-        hint: { en: 'kit text', de: 'Kit-Text' },
       },
       {
         name: 'age',
         version: 'v1.4.0',
-        build: 'v1.4.0',
         repoUrl: 'https://github.com/FiloSottile/age',
-        license: 'BSD-3-Clause',
-        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
-        hint: { en: 'kit text', de: 'Kit-Text' },
+      },
+      {
+        name: 'Adiantum',
+        version: 'v1.1.1',
+        repoUrl: 'https://github.com/lukechampine/adiantum',
       },
     ];
     await draw();
-    expect(names()).toEqual(['age', 'Deno', 'FFmpeg', 'JDownloader backend', 'qBittorrent', 'Yggdrasil', 'yt-dlp', 'GlimStone']);
+    expect(names()).toEqual(['Adiantum', 'age', 'Deno', 'FFmpeg', 'qBittorrent', 'Yggdrasil', 'yt-dlp', 'GlimStone']);
     expect(version('age').textContent).toBe('1.4.0');
     expect(href('age')).toBe('https://github.com/FiloSottile/age/releases/latest');
-    expect(about('age')).toBe('Seals calls for the device they are meant for, with post-quantum keys.');
+    expect(about('age')).toBe(en['componentsCard.about.age']);
     expect(version('Yggdrasil').textContent).toBe('0.5.15');
     expect(href('Yggdrasil')).toBe('https://github.com/yggdrasil-network/yggdrasil-go/releases/latest');
-    expect(about('Yggdrasil')).toBe('Used when devices connect directly, through the project relay or your own.');
+    expect(about('Yggdrasil')).toBe(en['componentsCard.about.yggdrasil']);
+    expect(version('Adiantum').textContent).toBe('1.1.1');
+    expect(about('Adiantum')).toBe(en['componentsCard.about.adiantum']);
+  });
+
+  it('links Adiantum to its tags, since it publishes no releases', async () => {
+    answers['/api/components/kit'] = [
+      { name: 'Adiantum', version: 'v1.1.1', repoUrl: 'https://github.com/lukechampine/adiantum' },
+    ];
+    await draw();
+    expect(href('Adiantum')).toBe('https://github.com/lukechampine/adiantum/tags');
+  });
+
+  it('puts ParleyPort directly above GlimStone', async () => {
+    answers['/api/components/kit'] = [
+      { name: 'ParleyPort', version: 'v1.6.7', repoUrl: 'https://github.com/junkerderprovinz/parleyport' },
+      { name: 'age', version: 'v1.4.0', repoUrl: 'https://github.com/FiloSottile/age' },
+    ];
+    await draw({}, DESKTOP);
+    expect(names().slice(-3)).toEqual(['PommelPorter', 'ParleyPort', 'GlimStone']);
+    expect(version('ParleyPort').textContent).toBe('1.6.7');
+    expect(about('ParleyPort')).toBe(en['componentsCard.about.parleyport']);
+    expect(href('ParleyPort')).toBe('https://github.com/junkerderprovinz/parleyport/releases/latest');
   });
 
   it('leaves Yggdrasil and age out of a build that carries neither', async () => {
@@ -414,15 +442,37 @@ describe('the Components card', () => {
   it('puts the installer of the desktop build after its programs and before GlimStone', async () => {
     await draw({}, DESKTOP);
     expect(names().slice(-2)).toEqual(['PommelPorter', 'GlimStone']);
-    expect(about('PommelPorter')).toBe('Installer.');
+    expect(about('PommelPorter')).toBe(en['componentsCard.about.installer']);
     expect(version('PommelPorter').textContent).toBe('1.2.5');
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
   });
 
+  it('lists the UnRAR and the Chromium the image brings along', async () => {
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      unrar: { found: true, version: '7.30', source: 'path' },
+      chromium: { found: true, version: '159.0.8154.58', source: 'env' },
+    };
+    await draw();
+    expect(names().slice(0, 6)).toEqual(['Chromium', 'Deno', 'FFmpeg', 'qBittorrent', 'UnRAR', 'yt-dlp']);
+    expect(version('UnRAR').textContent).toBe('7.30');
+    expect(about('UnRAR')).toBe(en['componentsCard.about.unrar']);
+    expect(version('Chromium').textContent).toBe('159.0.8154.58');
+    expect(about('Chromium')).toBe(en['componentsCard.about.chromium']);
+    expect(href('Chromium')).toBe('https://chromiumdash.appspot.com/releases?platform=Linux');
+  });
+
+  it('leaves UnRAR and Chromium out of a build that has neither', async () => {
+    answers['/api/mediatools'] = { ...(answers['/api/mediatools'] as object), unrar: { found: false } };
+    await draw({}, DESKTOP);
+    expect(names()).not.toContain('UnRAR');
+    expect(names()).not.toContain('Chromium');
+  });
+
   it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
-    expect(about('yt-dlp')).toBe(`${en['componentsCard.about.ytdlp']}.`);
-    expect(about('GlimStone')).toBe('Design system.');
+    expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);
+    expect(about('GlimStone')).toBe(en['componentsCard.about.design']);
     expect(card('Components').querySelector('.glim-version-name .glim-version-sub')).toBeNull();
   });
 
@@ -432,57 +482,25 @@ describe('the Components card', () => {
     expect(href('yt-dlp')).toBe('https://github.com/yt-dlp/yt-dlp/releases/latest');
     expect(href('FFmpeg')).toBe('https://ffmpeg.org/download.html');
     expect(href('Deno')).toBe('https://github.com/denoland/deno/releases/latest');
-    expect(href('JDownloader backend')).toBe('https://jdownloader.org/');
     expect(href('qBittorrent')).toBe('https://www.qbittorrent.org/news');
   });
 
-  it("names each component's licence between its status and its number, opening the licence text", async () => {
+  it('says on every row in a sentence of its own what the part does, never in a single word', async () => {
     answers['/api/components/kit'] = [
-      {
-        name: 'age',
-        version: 'v1.4.0',
-        build: 'v1.4.0',
-        repoUrl: 'https://github.com/FiloSottile/age',
-        license: 'BSD-3-Clause',
-        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
-      },
+      { name: 'Yggdrasil', version: 'v0.5.15', repoUrl: 'https://github.com/yggdrasil-network/yggdrasil-go' },
+      { name: 'age', version: 'v1.4.0', repoUrl: 'https://github.com/FiloSottile/age' },
     ];
     await draw({}, DESKTOP);
-    const licence = (name: string) => row(name).querySelector('.glim-version-license')!;
-    const shown = Object.fromEntries(names().map((n) => [n, licence(n!)?.textContent]));
-    expect(shown).toEqual({
-      age: 'BSD-3-Clause',
-      Deno: 'MIT',
-      FFmpeg: undefined,
-      'JDownloader backend': 'GPL-3.0-or-later',
-      qBittorrent: 'GPL-3.0-or-later',
-      'yt-dlp': 'Unlicense',
-      PommelPorter: 'AGPL-3.0',
-      GlimStone: 'AGPL-3.0',
-    });
-    expect(licence('age').getAttribute('href')).toBe('https://github.com/FiloSottile/age/blob/main/LICENSE');
-    const tail = row('yt-dlp').querySelector('.glim-version-tail')!;
-    expect(tail.lastElementChild!.classList.contains('glim-version-number')).toBe(true);
-    expect(tail.lastElementChild!.previousElementSibling!.classList.contains('glim-version-license')).toBe(true);
-    await act(async () => (licence('yt-dlp') as HTMLElement).click());
-    expect(open.urls).toEqual(['https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE']);
+    const short = names()
+      .map((name) => [name, about(name!)])
+      .filter(([, text]) => text!.split(/\s+/).length < 5 || !text!.endsWith('.'));
+    expect(short).toEqual([]);
   });
 
-  it("names the licence of the FFmpeg build that runs: the fetched one's, or the container's own", async () => {
-    answers['/api/mediatools'] = {
-      ...(answers['/api/mediatools'] as object),
-      ffmpeg: { found: true, version: '8.1.2', source: 'managed' },
-    };
-    await draw();
-    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('LGPL-2.1-or-later');
-    act(() => root.unmount());
-    root = createRoot(host);
-    answers['/api/mediatools'] = {
-      ...(answers['/api/mediatools'] as object),
-      ffmpeg: { found: true, version: '6.1.2', source: 'path' },
-    };
-    await draw();
-    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('GPL-2.0-or-later');
+  it('names no licence on any row', async () => {
+    await draw({}, DESKTOP);
+    expect(card('Components').querySelector('.glim-version-license')).toBeNull();
+    expect(card('Components').textContent).not.toMatch(/GPL|MIT|Unlicense|BSD/);
   });
 
   it('gives the components one switch and writes it to their setting', async () => {
@@ -494,12 +512,56 @@ describe('the Components card', () => {
     expect(patch.mock.calls).toEqual([[{ componentsAutoUpdate: false }]]);
   });
 
+  it("offers the system's programs in the Linux desktop app alone", async () => {
+    await draw({}, DESKTOP);
+    expect(switches(card('Components'))).toEqual(['Update components automatically']);
+  });
+
+  it("saves the switch for the system's programs at once and reads the programs anew", async () => {
+    const patch = await draw({}, LINUX);
+    expect(switches(card('Components'))).toEqual(["Use the system's programs", 'Update components automatically']);
+    asked.length = 0;
+    await act(async () => card('Components').querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+    expect(patch.mock.calls).toEqual([[{ systemPrograms: true }]]);
+    expect(asked).toContain('GET /api/mediatools');
+  });
+
+  it("leaves the updates to the package manager while the system's programs run", async () => {
+    answers['/api/mediatools'] = {
+      system: true,
+      ytdlp: { found: true, version: '2026.08.19', source: 'path' },
+      ffmpeg: { found: false },
+      ffprobe: { found: false },
+      deno: { found: true, version: '2.9.8' },
+      unrar: { found: false },
+    };
+    await draw({ componentsAutoUpdate: true }, LINUX);
+    const [system, auto] = card('Components').querySelectorAll<HTMLButtonElement>('[role="switch"]');
+    expect(system.getAttribute('aria-checked')).toBe('true');
+    expect(auto.getAttribute('aria-checked')).toBe('false');
+    expect(card('Components').textContent).toContain('Your package manager updates these programs.');
+    expect([...card('Components').querySelectorAll('button')].find((b) => b.textContent === 'Update components')?.disabled).toBe(true);
+    expect(status('FFmpeg')).toContain('Not found');
+    expect(tone('FFmpeg')).toBe('fail');
+    expect(detail('FFmpeg')).toBe('Install FFmpeg with your package manager.');
+    expect(status('UnRAR')).toContain('Not found');
+    expect(tone('UnRAR')).toBeNull();
+  });
+
+  it('says that qBittorrent rests while torrents are switched off', async () => {
+    answers[QBIT] = qbit({ state: 'torrentsOff' });
+    await draw();
+    expect(status('qBittorrent')).toBe('Off');
+    expect(detail('qBittorrent')).toBe('Torrents are switched off, so qBittorrent is not running.');
+    expect(tone('qBittorrent')).toBeNull();
+  });
+
   it('updates every component with the one button at its foot, and leaves KnightLoader to its own card', async () => {
     await draw();
     await updateComponents();
     expect(asked).toContain(`POST ${UPDATE}`);
     expect(asked).not.toContain('GET /api/system/update-check');
-    for (const name of ['yt-dlp', 'FFmpeg', 'Deno', 'JDownloader backend']) expect(status(name)).toBe('');
+    for (const name of ['yt-dlp', 'FFmpeg', 'Deno']) expect(status(name)).toBe('');
   });
 
   it('says on each row what its update came to', async () => {
@@ -509,7 +571,6 @@ describe('the Components card', () => {
         'yt-dlp': { state: 'updated', version: '2026.09.30' },
         ffmpeg: { state: 'failed', detail: 'the archive holds no bin/ffprobe' },
         deno: { state: 'current', version: '2.9.8' },
-        jdownloader: { state: 'waits' },
       },
     };
     await draw();
@@ -519,8 +580,6 @@ describe('the Components card', () => {
     expect(detail('FFmpeg')).toBe('Nothing was replaced. the archive holds no bin/ffprobe');
     expect(row('FFmpeg').querySelector('.glim-version-status')!.getAttribute('data-tone')).toBe('fail');
     expect(status('Deno')).toBe('');
-    expect(status('JDownloader backend')).toBe(en['settings.info.statusWaits']);
-    expect(detail('JDownloader backend')).toBe(en['settings.info.statusWaitsHint']);
   });
 
   it('follows an update until every component has come to something', async () => {
@@ -554,32 +613,6 @@ describe('the Components card', () => {
     expect(card('Components').querySelector('.glim-version-state')!.textContent).toBe('Failed');
   });
 
-  it('waits for JDownloader to come back after its update and shows its new revision', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
-    answers[`POST ${UPDATE}`] = { running: false, results: { jdownloader: { state: 'updated' } } };
-    answers['/api/resolvers/jd'] = { configured: true, reachable: false };
-    await draw();
-    await updateComponents();
-    expect(status('JDownloader backend')).toBe('Done');
-
-    answers['/api/resolvers/jd'] = { configured: true, reachable: true, version: 50200 };
-    await act(async () => vi.advanceTimersByTimeAsync(2_000));
-    expect(version('JDownloader backend').textContent).toBe('50200');
-  });
-
-  it('says where a JDownloader backend that is not set up stands, with nothing to press', async () => {
-    answers['/api/resolvers/jd'] = { configured: false, reachable: false };
-    await draw();
-    expect(status('JDownloader backend')).toBe('Not set up');
-    expect(row('JDownloader backend').querySelector('button')).toBeNull();
-  });
-
-  it('shows an update the server found for JDownloader on its own', async () => {
-    answers['/api/resolvers/jd'] = { configured: true, reachable: true, version: 50123, updateWaits: true };
-    await draw();
-    expect(status('JDownloader backend')).toBe('Updates: 1');
-  });
-
   it('says a tool that is nowhere to be found', async () => {
     answers['/api/mediatools'] = {
       ytdlp: { found: true, version: '2026.08.19', source: 'path' },
@@ -604,51 +637,6 @@ describe('the Components card', () => {
     expect(status('yt-dlp')).toBe(en['settings.resolvers.toolsFellBack']);
     expect(detail('yt-dlp')).toContain('/config/bin/yt-dlp');
     expect(row('yt-dlp').querySelector('button')).toBeNull();
-  });
-});
-
-describe('the JDownloader backend the desktop build sets up', () => {
-  it('shows in the status how far the Java runtime has come while JDownloader is being set up', async () => {
-    answers['/api/resolvers/jd'] = { configured: false, reachable: false, setup: 'starting', setupDone: 30, setupTotal: 120 };
-    await draw();
-    expect(status('JDownloader backend')).toBe('Being set up · 25%');
-    answers['/api/resolvers/jd'] = { configured: false, reachable: false, setup: 'starting', setupDone: 90, setupTotal: 120 };
-    await wait(1100);
-    expect(status('JDownloader backend')).toBe('Being set up · 75%');
-  });
-
-  it('says why the setup failed and tries again on request', async () => {
-    answers['/api/resolvers/jd'] = { configured: false, reachable: false, setup: 'failed', detail: 'downloading the Java runtime: no network' };
-    await draw();
-    expect(status('JDownloader backend')).toBe('Setup failed');
-    expect(detail('JDownloader backend')).toBe('KnightLoader could not set up its JDownloader: downloading the Java runtime: no network');
-    answers['POST /api/resolvers/jd/setup'] = { configured: false, reachable: false, setup: 'starting' };
-    answers['/api/resolvers/jd'] = { configured: true, reachable: true, version: 50123 };
-    await act(async () => button(row('JDownloader backend'), 'Try again').click());
-    expect(asked).toContain('POST /api/resolvers/jd/setup');
-    expect(status('JDownloader backend')).toBe('Being set up');
-    await wait(1100);
-    expect(version('JDownloader backend').textContent).toBe('50123');
-  });
-
-  it('shows the Java runtime it fetched, with a newer one that waits', async () => {
-    answers['/api/resolvers/jd'] = {
-      configured: true,
-      reachable: true,
-      version: 50123,
-      runtime: { vendor: 'Eclipse Temurin', version: '21.0.13+9' },
-      runtimeUpdate: '21.0.14+7',
-    };
-    await draw();
-    expect(names()).toContain('Java');
-    expect(version('Java').textContent).toBe('21.0.13+9');
-    expect(href('Java')).toBe('https://adoptium.net/temurin/releases/');
-    expect(status('Java')).toBe('21.0.14+7 is available');
-  });
-
-  it('leaves Java off the card where KnightLoader runs no JDownloader of its own', async () => {
-    await draw();
-    expect(names()).not.toContain('Java');
   });
 });
 

@@ -27,9 +27,8 @@ import (
 // FreeResolverID is the routing id of the free client and its backend.
 const FreeResolverID = "rapidgator-free"
 
-// freePrio puts the free client below every debrid service (43 and up),
-// which downloads without the captcha and the wait, and above JDownloader's
-// own free mode (41).
+// freePrio puts the free client below every debrid service (43 and up), which
+// downloads without the captcha and the wait.
 const freePrio = 42
 
 // answerLife is how long a captcha's answer is sure to be taken. A countdown
@@ -44,11 +43,11 @@ const maxAnswers = 3
 // The free page's script and the captcha page, as JDownloader's plugin reads
 // them.
 var (
-	startTimerPattern = regexp.MustCompile(`var startTimerUrl = '([^']+)';`)
+	startTimerPattern = regexp.MustCompile(`var startTimerUrl = '(/[^']*)';`)
 	fidPattern        = regexp.MustCompile(`var fid = (\d+);`)
 	secsPattern       = regexp.MustCompile(`var secs = (\d+);`)
 	captchaForm       = regexp.MustCompile(`(?is)<form\b[^>]*\bid="captchaform"[^>]*>(.*?)</form>`)
-	formAction        = regexp.MustCompile(`(?i)\baction="([^"]*)"`)
+	formAction        = regexp.MustCompile(`(?i)\baction="(/[^"]*)"`)
 	hiddenInput       = regexp.MustCompile(`(?is)<input\b[^>]*\btype="hidden"[^>]*>`)
 	inputName         = regexp.MustCompile(`(?i)\bname="([^"]*)"`)
 	inputValue        = regexp.MustCompile(`(?i)\bvalue="([^"]*)"`)
@@ -61,13 +60,13 @@ var (
 	scriptCall        = regexp.MustCompile(`'(/download/[A-Za-z]+)'`)
 	pageName          = regexp.MustCompile(`^[A-Za-z]{1,24}$`)
 	// Each is a way the page after the answer carries the link, as
-	// JDownloader's plugin and other clients read it. The last takes a link
-	// to the file anywhere on the page, such as on the download button.
+	// JDownloader's plugin and other clients read it. The last takes any
+	// link on the page that leads to the file, such as the download button.
 	freeLinks = []*regexp.Regexp{
 		regexp.MustCompile(`'(https?://[A-Za-z0-9\-_]+\.[^/]+//\?r=download/index&session_id=[A-Za-z0-9]+)'`),
 		regexp.MustCompile(`location\.href\s*=\s*'(https?://[^']+)'`),
 		regexp.MustCompile(`var download_link\s*=\s*'(https?://[^']+)'`),
-		regexp.MustCompile(`(https?://[^/'"<>\s]+/download/[^'"<>\s]+)`),
+		regexp.MustCompile(`href\s*=\s*["'](https?://[^/'"<>\s]+/download/[^'"<>\s]+)["']`),
 	}
 	// stepLink is a link back into the steps before the download rather
 	// than to the file.
@@ -223,7 +222,7 @@ func (b *FreeBackend) unlock(ctx context.Context, taskID, link string, ask func(
 		}
 	}
 	action := "/download/captcha"
-	if a := formAction.FindStringSubmatch(form[0]); a != nil && a[1] != "" {
+	if a := formAction.FindStringSubmatch(form[0]); a != nil {
 		action = html.UnescapeString(a[1])
 	}
 	// The form takes another answer after one it turned down, also when its
@@ -244,7 +243,8 @@ func (b *FreeBackend) unlock(ctx context.Context, taskID, link string, ask func(
 		}
 		if !captchaWrong.MatchString(body) {
 			direct, err := freeLink(body)
-			if err == nil && resp.StatusCode != http.StatusOK {
+			var none *ownlogin.NoLinkError
+			if resp.StatusCode != http.StatusOK && (err == nil || errors.As(err, &none)) {
 				err = &APIError{Status: resp.StatusCode, Details: action + " answered " + http.StatusText(resp.StatusCode)}
 			}
 			if err != nil {
@@ -376,7 +376,7 @@ func freeLink(body string) (string, error) {
 	if err := freeRefusal(body); err != nil {
 		return "", err
 	}
-	return "", errors.New("rapidgator: the page after the captcha holds no download link")
+	return "", &ownlogin.NoLinkError{Msg: "rapidgator: the page after the captcha holds no download link"}
 }
 
 // freeRefusal reads why a page lets no free download through, nil for no

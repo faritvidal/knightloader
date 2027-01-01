@@ -26,6 +26,7 @@ const server = vi.hoisted(() => ({
   throttled: false,
   calls: [] as string[],
   openRefusal: '',
+  stepOutRefusal: '',
   left: [{ app: '', device: 'Cellar' }] as { app: string; device: string }[],
 }));
 
@@ -50,12 +51,6 @@ vi.mock('../../../lib/api', async (importOriginal) => {
       if (server.view.passwordSet && password !== 'hunter2') throw wrong();
       return { phrase: NEW_PHRASE, left: server.left };
     },
-    setFortressDevice: async (device: string) => {
-      server.calls.push(`device ${device}`);
-      if (device.length > 64) throw new actual.ApiError('the name must be one line of at most 64 characters', 'fortress.deviceName', undefined, 400);
-      server.view = { ...server.view, device: device || server.view.defaultDevice };
-      return server.view;
-    },
     openFortressMember: async (id: string) => {
       server.calls.push(`open ${id}`);
       if (server.openRefusal) throw new actual.ApiError('refused', server.openRefusal, undefined, 403);
@@ -78,6 +73,17 @@ vi.mock('../../../lib/api', async (importOriginal) => {
       server.view = { ...server.view, joined: false, phrase: false };
       return server.view;
     },
+    stepOutOfFortress: async () => {
+      server.calls.push('step-out');
+      if (server.stepOutRefusal) throw new actual.ApiError(server.stepOutRefusal);
+      server.view = { ...server.view, joined: false, steppedOut: true };
+      return server.view;
+    },
+    rejoinFortress: async () => {
+      server.calls.push('rejoin');
+      server.view = { ...server.view, joined: true, steppedOut: false };
+      return server.view;
+    },
   };
 });
 
@@ -87,9 +93,9 @@ vi.mock('../../../lib/toast', () => ({ useToast: () => ({ toast: (m: string) => 
 function state(over: Partial<FortressState> = {}): FortressState {
   return {
     joined: false,
+    steppedOut: false,
     phrase: false,
     device: 'nas',
-    defaultDevice: 'nas',
     passwordSet: true,
     members: [],
     permissions: [],
@@ -103,7 +109,9 @@ function state(over: Partial<FortressState> = {}): FortressState {
   };
 }
 const joined = (over: Partial<FortressState> = {}) => state({ joined: true, phrase: true, ...over });
-const GROUP = { relayMode: 'project', relayUrl: '', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as ConnectInfo;
+/** In the fortress the pairing's own phrase puts every paired instance in. */
+const byPairing = (over: Partial<FortressState> = {}) => state({ joined: true, ...over });
+const GROUP = { id: '00b7ff0a'.repeat(5), relayMode: 'project', relayUrl: '', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as ConnectInfo;
 
 /** The section with the page's state around it, so an answer reaches it, and
  *  the phrase row the group's card holds in a fortress. */
@@ -144,6 +152,7 @@ beforeEach(() => {
   server.join = null;
   server.throttled = false;
   server.openRefusal = '';
+  server.stepOutRefusal = '';
   server.left = [{ app: '', device: 'Cellar' }];
   server.calls.length = 0;
   toasts.length = 0;
@@ -396,6 +405,15 @@ describe('FortressSection', () => {
 
   const arrowLoop = { id: 'm1', app: 'arrowloop', name: 'ArrowLoop', version: '3.0.0', device: 'Tower', deployment: 'container', kind: 'instance', online: true, relay: false, open: true };
 
+  it('says at which app an import has to be switched on', async () => {
+    const bombVault = { ...arrowLoop, id: 'm2', app: 'bombvault', name: 'BombVault' };
+    await draw(joined({ members: [arrowLoop, bombVault], permissions: [{ from: 'bombvault', to: 'arrowloop', action: 'backup.import', on: false }] }));
+    await press('others');
+    const row = document.querySelector<HTMLElement>(`[data-permission='["bombvault","arrowloop","backup.import"]']`)!;
+    expect(row.textContent).toContain(fortressText('en').permissionElsewhere.replace('{app}', 'ArrowLoop'));
+    expect(row.querySelector(':is(button, input)')).toBeNull();
+  });
+
   it("opens another app's pages in a new tab through the fortress, below the base", async () => {
     const opened = vi.fn();
     vi.stubGlobal('open', opened);
@@ -436,37 +454,54 @@ describe('FortressSection', () => {
     expect(page()).toContain('The array was checked');
   });
 
-  it('saves the name of this server a moment after the typing stops', async () => {
-    await draw(joined());
-    const field = document.querySelector<HTMLInputElement>('#fortress-device')!;
-    expect(field.value).toBe('nas');
-    expect(field.placeholder).toBe('nas');
-    await typeInto(field, 'Towe');
-    await typeInto(field, 'Tower');
+  it('offers neither showing nor changing a phrase KnightLoader does not keep', async () => {
+    await draw(byPairing());
+    expect(hook('show')).toBeNull();
+    expect(hook('open-change')).toBeNull();
+  });
+
+  it('steps out of the fortress of the pairing on the second press of Leave fortress', async () => {
+    await draw(byPairing());
+    const card = document.querySelector('[data-glim="FortressPairing"]')!;
+    expect(card.textContent).toContain('Your fortress');
+    expect(card.textContent).toContain('In');
+    expect(hook('open-leave')).toBeNull();
+    await press('stepOut');
     expect(server.calls).toEqual([]);
-    await act(async () => new Promise((done) => setTimeout(done, 1000)));
-    expect(server.calls).toEqual(['device Tower']);
-    expect(field.value).toBe('Tower');
-    expect(toasts).toEqual([en['settings.saved']]);
-  });
-
-  it('says why a name that is too long is not kept', async () => {
-    await draw(joined());
-    await typeInto(document.querySelector<HTMLInputElement>('#fortress-device')!, 'x'.repeat(65));
-    await act(async () => new Promise((done) => setTimeout(done, 1000)));
-    expect(toasts).toEqual([en['pairing.fortressDeviceTooLong']]);
-  });
-
-  it('asks for the name of this server only inside a fortress', async () => {
-    await draw(state());
+    expect(hook('stepOut')!.textContent).toContain('Really leave?');
+    await press('stepOut');
+    expect(server.calls).toEqual(['step-out', 'refresh']);
+    expect(card.textContent).toContain('Stepped out');
+    expect(hook('stepOut')).toBeNull();
     expect(document.querySelector('#fortress-device')).toBeNull();
   });
 
-  it('offers neither showing nor changing a phrase KnightLoader does not keep', async () => {
-    await draw(joined({ phrase: false }));
-    expect(hook('show')).toBeNull();
-    expect(hook('open-change')).toBeNull();
-    expect(hook('open-leave')).toBeTruthy();
+  it('rejoins from the pairing card without the phrase', async () => {
+    await draw(byPairing({ joined: false, steppedOut: true }));
+    const card = document.querySelector('[data-glim="FortressPairing"]')!;
+    expect(card.textContent).toContain('Stepped out');
+    expect(document.querySelector('[data-glim="Fortress"]')!.textContent).toContain('Stepped out of the fortress');
+    await act(async () => card.querySelector<HTMLElement>('[data-fortress="rejoin"]')!.click());
+    await settle();
+    expect(server.calls).toEqual(['rejoin', 'refresh']);
+    expect(hook('stepOut')).toBeTruthy();
+  });
+
+  it('rejoins from the Fortress card that says KnightLoader stepped out', async () => {
+    await draw(byPairing({ joined: false, steppedOut: true }));
+    expect(hook('open-join')).toBeNull();
+    await act(async () => hook('out')!.querySelector<HTMLElement>('[data-fortress="rejoin"]')!.click());
+    await settle();
+    expect(server.calls).toEqual(['rejoin', 'refresh']);
+  });
+
+  it('says why stepping out failed and stays in', async () => {
+    server.stepOutRefusal = 'the fortress is busy';
+    await draw(byPairing());
+    await press('stepOut');
+    await press('stepOut');
+    expect(alertText()).toBe('the fortress is busy');
+    expect(hook('stepOut')).toBeTruthy();
   });
 
   it('asks before another app goes, then offers the new phrase behind the password', async () => {

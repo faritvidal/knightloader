@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/protector"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
@@ -60,13 +60,14 @@ func (a *App) protector() *protector.Opener {
 
 // openProtected opens a Filecrypt or Keeplinks page in the background, since
 // a captcha on it can wait minutes for an answer, and stages the links behind
-// it as a paste of them would be.
-func (a *App) openProtected(u, pkg, password string) {
+// it as those a page points at: none may lead further inside the network than
+// the page, or than batch allows.
+func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 	a.spawn(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, protectorBudget)
 		defer cancel()
 		done := a.startActivityRun(ActivityCrawl, cancel)
-		f, err := a.protector().Open(ctx, u, password)
+		f, err := a.protector().Open(ctx, u, batch.DownloadPassword)
 		done()
 		if err == nil {
 			if pkg == "" {
@@ -76,7 +77,15 @@ func (a *App) openProtected(u, pkg, password string) {
 			if f.Password != "" {
 				passwords = []string{f.Password}
 			}
-			created := a.AddLinksWithPasswords(f.Links, pkg, passwords, OriginCrawl)
+			limit := limitOf(u, batch.Within)
+			links, magnets := folderLinks(f.Links, batch.unasked())
+			if magnets > 0 {
+				a.recordSkippedCode(u, "protector", "protectorMagnets", map[string]string{"n": strconv.Itoa(magnets)},
+					fmt.Sprintf("its magnet links (%d) were left out, because a website or the clipboard watch sent the address", magnets))
+			}
+			links = a.capped(u, links, maxFolderLinks)
+			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.unasked()})
+			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
 			return
 		}
@@ -84,36 +93,29 @@ func (a *App) openProtected(u, pkg, password string) {
 			return
 		}
 		log.Printf("%s: %v", core.RedactURL(u), err)
-		if a.handProtectorToJD(u, pkg, err) {
-			return
-		}
 		code, reason := protectorRefusal(err)
 		a.recordSkippedCode(u, "protector", code, map[string]string{"host": protector.Host(u)}, reason)
 	})
 }
 
-// handProtectorToJD gives the JDownloader backend, when one is set up, a page
-// KnightLoader reached but could not read, even from the browser, and reports
-// whether JD took it. A page that needs a browser where there is none stays
-// here, so the person learns why.
-func (a *App) handProtectorToJD(u, pkg string, err error) bool {
-	if protectorAnswered(err) || errors.Is(err, protector.ErrNoBrowser) || !a.ContainerBackendConfigured() {
-		return false
-	}
-	return a.HandContainerToJD(u, u, pkg) == nil
-}
+// maxFolderLinks is how many links one protected page brings in.
+const maxFolderLinks = 2000
 
-// protectorAnswered reports whether err is the page's own answer, which JD
-// would get as well, an address KnightLoader may not fetch, or the person
-// calling the open off, rather than KnightLoader failing to read or reach the
-// page.
-func protectorAnswered(err error) bool {
-	for _, answer := range []error{protector.ErrOffline, protector.ErrPassword, protector.ErrCaptcha, protector.ErrEmpty, httpx.ErrRefused, context.DeadlineExceeded, context.Canceled} {
-		if errors.Is(err, answer) {
-			return true
+// folderLinks are the links of a protected page which are added, and how many
+// magnets were left out. A page listing protected pages could have them opened
+// without end, and one nobody was asked about, from a website or the clipboard,
+// brings no torrents.
+func folderLinks(links []string, unasked bool) (kept []string, magnets int) {
+	for _, l := range links {
+		switch {
+		case protector.Match(l):
+		case unasked && isMagnet(l):
+			magnets++
+		default:
+			kept = append(kept, l)
 		}
 	}
-	return false
+	return kept, magnets
 }
 
 // protectorRefusal is the code and the English sentence the list of links

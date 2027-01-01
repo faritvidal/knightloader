@@ -140,7 +140,7 @@ func (d *Deepbrid) TorrentStatus(ctx context.Context, id string) (TorrentJob, er
 		Name:     t.Filename,
 		Progress: loosePercent(t.Progress) / 100,
 		Speed:    deepbridBytes(strings.TrimSuffix(strings.TrimSpace(t.Speed), "/s")),
-		Seeds:    int(looseInt(t.Seeders)),
+		Seeds:    looseCount(t.Seeders),
 	}
 	if reason, ok := deepbridFinal[t.Status]; ok {
 		if msg := deepbridPlain(t.Message); msg != "" && msg != "OK" {
@@ -242,6 +242,7 @@ func (d *Deepbrid) follow(ctx context.Context, link string, size int64) (Direct,
 		return Direct{}, fmt.Errorf("%s: %w", what, err)
 	}
 	for range deepbridMaxHops {
+		at = httpx.KeepTLS(home, at)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, at.String(), nil)
 		if err != nil {
 			return Direct{}, fmt.Errorf("%s: %w", what, httpx.StripURL(err))

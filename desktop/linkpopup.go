@@ -1,17 +1,20 @@
 package main
 
 import (
+	"log"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 )
 
 // popupName is the small window that pops up in a corner of the screen when
-// the clipboard watch takes links into the collector, as JDownloader's link
-// grabber does. Its page passes the same name to HubBridge; see
+// the clipboard watch takes links into the collector. Its page passes the same name to HubBridge; see
 // web/src/lib/desktop.ts.
 const popupName = "linkpopup"
 
@@ -25,7 +28,7 @@ const showPageEvent = "showPage"
 // for its shadow and for the spring as it pops up.
 const (
 	popupWidth  = 360
-	popupHeight = 140
+	popupHeight = 176
 )
 
 // Where on the work area the popup sits, as the page's position picker names
@@ -77,20 +80,22 @@ func (s clipSettings) popupPlace() string {
 // appeared added, and the host they all came from where there is one. Seq
 // counts take-ins and From is the Seq the batch began with, so the page can
 // tell a new note from one that grew. Seconds and Place are the settings the
-// note appeared with, which hold while it is up.
+// note appeared with, which hold while it is up. Held are the links the note
+// asks about, one per line, and N counts them then.
 type popupBatch struct {
 	Seq     int    `json:"seq"`
 	From    int    `json:"from"`
 	N       int    `json:"n"`
 	Host    string `json:"host,omitempty"`
+	Held    string `json:"held,omitempty"`
 	Seconds int    `json:"seconds"`
 	Place   string `json:"place"`
 }
 
 // LinkPopup decides when the note shows and folds take-ins that arrive while
-// it is up into the one on screen. The page calls Current, Dismiss and Open as
-// main.LinkPopup.Current and so on; the clipboard watch's goroutine calls
-// offer.
+// it is up into the one on screen. The page calls Current, Dismiss, Open and
+// Add as main.LinkPopup.Current and so on; the clipboard watch's goroutine
+// calls offer.
 type LinkPopup struct {
 	settings func() clipSettings
 	// tell hands the page a batch, and show and hide put the window on the
@@ -100,10 +105,14 @@ type LinkPopup struct {
 	hide func()
 	// openCollector shows the main window on the collector.
 	openCollector func()
+	// add takes in the links somebody said yes to, where target says.
+	add func(target string, links []string)
 
 	mu    sync.Mutex
 	batch popupBatch
 	open  bool
+	// target is where the links the note asks about go.
+	target string
 }
 
 func newLinkPopup(a *app.App, t *Tray) *LinkPopup {
@@ -118,16 +127,26 @@ func newLinkPopup(a *app.App, t *Tray) *LinkPopup {
 }
 
 // offer shows what the clipboard watch did, if it added links to this
-// instance's collector, which is what a click on the popup opens.
+// instance's collector, which is what a click on the popup opens, or holds
+// links that wait for an answer.
 func (p *LinkPopup) offer(o clipOutcome) {
-	if o.Kind != "staged" || o.N <= 0 {
+	s := p.settings()
+	if !s.popup() {
 		return
 	}
-	s := p.settings()
-	if !s.popup() || s.Target != "" {
+	if o.Kind == "held" {
+		p.ask(o.Links, s)
+		return
+	}
+	if o.Kind != "staged" || o.N <= 0 || s.Target != "" {
 		return
 	}
 	p.mu.Lock()
+	// The question on screen is worth more than the news of a catch.
+	if p.open && p.batch.Held != "" {
+		p.mu.Unlock()
+		return
+	}
 	fresh := !p.open
 	seq := p.batch.Seq + 1
 	if fresh {
@@ -146,6 +165,77 @@ func (p *LinkPopup) offer(o clipOutcome) {
 	if fresh {
 		p.show(b.Place)
 	}
+}
+
+// joined is the links of a question once more have arrived, each of them once.
+// A page can fill the clipboard again and again while the question is up, so it
+// takes no more links than a Click'n'Load submission and no more text than one
+// copy, and the rest is left out.
+func joined(waiting, more []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	size := 0
+	for _, l := range slices.Concat(waiting, more) {
+		if seen[l] {
+			continue
+		}
+		if len(out) == cnl.MaxLinks || size+len(l) > clipTextMax {
+			log.Printf("desktop: clipboard watch: too many links wait for an answer, leaving the others out")
+			break
+		}
+		seen[l] = true
+		size += len(l) + 1
+		out = append(out, l)
+	}
+	return out
+}
+
+// ask puts the question about links on the screen, in place of the news of a
+// catch. Links that arrive while it is up join it.
+func (p *LinkPopup) ask(links []string, s clipSettings) {
+	p.mu.Lock()
+	seq := p.batch.Seq + 1
+	visible := p.open
+	if p.open && p.batch.Held != "" && p.target == s.Target {
+		links = joined(strings.Split(p.batch.Held, "\n"), links)
+		if len(links) == p.batch.N {
+			// A new number would void the yes to the question on screen.
+			p.mu.Unlock()
+			return
+		}
+	} else {
+		links = joined(nil, links)
+		p.batch = popupBatch{From: seq, Place: s.popupPlace()}
+	}
+	p.batch.Seq, p.batch.N, p.batch.Held = seq, len(links), strings.Join(links, "\n")
+	p.open, p.target = true, s.Target
+	b := p.batch
+	p.mu.Unlock()
+
+	p.tell(b)
+	if !visible {
+		p.show(b.Place)
+	}
+}
+
+// Add takes in the links the note asks about. When more have joined them since
+// the page saw seq, it asks again.
+func (p *LinkPopup) Add(seq int) {
+	p.mu.Lock()
+	if !p.open || p.batch.Held == "" {
+		p.mu.Unlock()
+		return
+	}
+	b, target := p.batch, p.target
+	if seq != b.Seq {
+		p.mu.Unlock()
+		p.tell(b)
+		return
+	}
+	p.open = false
+	p.mu.Unlock()
+	p.hide()
+	p.add(target, strings.Split(b.Held, "\n"))
 }
 
 // Current is the batch on screen, or a zero one, for a page that loaded after

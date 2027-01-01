@@ -1,13 +1,13 @@
 package api
 
-// The group an instance left at a password reset. Its phones, browsers and
-// other instances still hold the old words and would only see this instance
-// go quiet. For retiredFor after the reset the instance stays on the old
-// group's relay key, under the id it had there, and answers every call that
-// opens under the old frame key with a sealed 410 "reset", which the app and
-// the extension turn into "pair again with the new words". It keeps the two
-// derived keys and its old member key, never the old phrase, and the answer
-// runs no route.
+// The group an instance left at a password reset, or the pairing it had in the
+// fortress until then. Its phones, browsers and other instances still hold the
+// old words and would only see this instance go quiet. For retiredFor after the
+// reset the instance stays on the old group's relay key, under the id it had
+// there, and answers every call that opens under the old frame key with a
+// sealed 410 "reset", which the app and the extension turn into "pair again
+// with the new words". It keeps the two derived keys and its old member key,
+// never the old phrase, and the answer runs no route.
 
 import (
 	"context"
@@ -59,11 +59,10 @@ func (g retiredGroup) identity() *member.Identity {
 	return &id
 }
 
-// retireGroup keeps the keys of the group this instance dials now, before a
-// reset leaves it.
-func retireGroup(a *app.App, now time.Time) error {
+// retireGroup keeps the keys of the group on secret, which a reset at now
+// leaves behind.
+func retireGroup(a *app.App, secret []byte, now time.Time) error {
 	_, url := relayOf(a)
-	secret := groupSecret(a)
 	if url == "" || secret == nil {
 		return nil
 	}

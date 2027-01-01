@@ -2,8 +2,10 @@ package debrid
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -207,5 +209,35 @@ func TestLinksnappyDoesNotSignInAfreshWhileTheServiceIsOutOfReach(t *testing.T) 
 	}
 	if got := kept.Session("u", "p"); got != "lslogin=s1" {
 		t.Errorf("kept %q, want the session kept through the outage", got)
+	}
+}
+
+func TestLinksnappysKeptSessionIsNotSentUnencrypted(t *testing.T) {
+	l := NewLinksnappy("user", "pass")
+	l.setCookies("Auth=abc")
+	if got := l.cookies(); got != "Auth=abc" {
+		t.Errorf("the session is %q over https", got)
+	}
+	plain := *l.site()
+	plain.Scheme = "http"
+	if got := l.hc.Jar.Cookies(&plain); len(got) > 0 {
+		t.Errorf("an unencrypted request carries %v", got)
+	}
+}
+
+func TestLooseCountStopsAtTheLargestInt32(t *testing.T) {
+	for raw, want := range map[string]int{
+		`8`:                     8,
+		`"16"`:                  16,
+		`-1`:                    -1,
+		`null`:                  0,
+		`"many"`:                0,
+		`2147483647`:            math.MaxInt32,
+		`4294967297`:            math.MaxInt32,
+		`"9223372036854775807"`: math.MaxInt32,
+	} {
+		if got := looseCount(json.RawMessage(raw)); got != want {
+			t.Errorf("looseCount(%s) = %d, want %d", raw, got, want)
+		}
 	}
 }

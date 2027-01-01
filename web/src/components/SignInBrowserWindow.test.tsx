@@ -201,6 +201,14 @@ it('keeps Done shut until the site reports the sign-in, then says so over the pa
   expect(document.querySelector('.kl-signed-in')).toBeNull();
 });
 
+it('names a blank page in front instead of the site it was opened for', async () => {
+  await open(patreon);
+  await hear({ type: 'page', host: '' });
+  expect(document.body.textContent).toContain('about:blank');
+  await hear({ type: 'page', host: 'www.patreon.com' });
+  expect(document.body.textContent).not.toContain('about:blank');
+});
+
 it('keeps the sign-in note when a blocked page has its say', async () => {
   await open(patreon);
   await hear({ type: 'login', login: { ...patreon, state: 'signedIn' } });

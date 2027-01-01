@@ -91,7 +91,7 @@ func TestLogDescribesEveryEvent(t *testing.T) {
 		{script.Firing{Trigger: script.TriggerReconnectDone, Reconnect: &script.ReconnectView{OK: true, Changed: true}}, status.SeverityInfo, "reconnect.done", "Reconnected with a new IP address"},
 		{script.Firing{Trigger: script.TriggerReconnectDone, Reconnect: &script.ReconnectView{OK: true}}, status.SeverityInfo, "reconnect.done", "Reconnected, the IP address stayed the same"},
 		{script.Firing{Trigger: script.TriggerReconnectDone, Reconnect: &script.ReconnectView{}}, status.SeverityWarn, "reconnect.failed", "The reconnect failed"},
-		{script.Firing{Trigger: script.TriggerAccountExpired, Account: &script.AccountView{Service: "realdebrid", Label: "Home"}}, status.SeverityWarn, "account.expired", "The Home account has expired"},
+		{script.Firing{Trigger: script.TriggerAccountExpired, Account: &script.AccountView{Service: "realdebrid", Label: "Home"}}, status.SeverityWarn, "account.expired", "The Real-Debrid account has expired"},
 		{script.Firing{Trigger: script.TriggerCaptchaPending, Captcha: &script.CaptchaView{Host: "rapidgator.net"}}, status.SeverityWarn, "captcha.waiting", "A captcha for rapidgator.net is waiting"},
 	}
 	for _, c := range cases {

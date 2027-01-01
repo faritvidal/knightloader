@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -447,6 +448,23 @@ func TestASitesOwnPlayerReaderAsksTheSiteWithThePlayerAsReferer(t *testing.T) {
 	}
 }
 
+func TestASitesOwnPlayerReaderGivesAWebAddressOrNothing(t *testing.T) {
+	for _, address := range []string{"--config-locations=/tmp/master.m3u8", "file:///etc/passwd", "//cdn.examplevideo.net/v.mp4", "https:///v.mp4"} {
+		site := *videoSite
+		site.Play = func(context.Context, string, string, xfs.Fetch) (xfs.Stream, error) {
+			return xfs.Stream{URL: address, HLS: true}, nil
+		}
+		srv := httptest.NewServer(&videoPages{pages: map[string]string{"/abcdefghijkl": `<title>Isle of Dogs</title><a href="/d/abcdefghijkl">Download</a>`}})
+		t.Cleanup(srv.Close)
+		c := xfs.NewClient(&site, srv.URL, srv.Client())
+
+		p, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+		if !errors.Is(err, xfs.ErrNoPlayer) || p != nil && p.Stream != nil {
+			t.Errorf("%q opened as %+v with %v, want no player", address, p, err)
+		}
+	}
+}
+
 func TestARedirectAwayFromTheCodeIsNoPlayer(t *testing.T) {
 	b, _, h, v, _ := videoBackend(t, nil)
 	v.moved = map[string]string{"/abcdefghijkl": "https://ads.example.org/landing"}
@@ -568,5 +586,52 @@ func TestThePlayerIsPlayedRatherThanTheVideoDownloadWhereItPlaysTheVideo(t *test
 	defer v.mu.Unlock()
 	if _, asked := v.referers["/d/abcdefghijkl_n"]; asked {
 		t.Error("the video download was opened, which on most sites asks for a captcha")
+	}
+}
+
+// openVideo opens the player page of a video whose page holds extra beside a
+// player that plays clip.mp4.
+func openVideo(t *testing.T, extra string) *xfs.Page {
+	t.Helper()
+	v := &videoPages{pages: map[string]string{
+		"/abcdefghijkl": `<h1>abcdefghijkl</h1><script>setup({sources:[{file:"https://cdn.example.net/clip.mp4"}]})</script>` + extra,
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(videoSite, srv.URL, srv.Client())
+	p, err := c.Open(t.Context(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "https://cdn.example.net/clip.mp4" {
+		t.Errorf("Open found %q, want the player's video", p.Direct)
+	}
+	return p
+}
+
+func TestAPackedWordNumberBeyondTheListIsNoWord(t *testing.T) {
+	openVideo(t, `<script>eval(function(p){}('x 9223372036854775808',10,1,'a'.split('|')))</script>`)
+}
+
+func TestAPackedScriptUnpacksToALimitedSize(t *testing.T) {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	openVideo(t, `<script>eval(function(p){}('`+strings.Repeat("0 ", 3000)+`',10,1,'`+strings.Repeat("w", 100_000)+`'.split('|')))</script>`)
+	runtime.ReadMemStats(&after)
+	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 200 {
+		t.Errorf("reading the page allocated %d MB", used)
+	}
+}
+
+func TestALongTitleIsCutBeforeTheSiteNameIsLookedFor(t *testing.T) {
+	start := time.Now()
+	p := openVideo(t, "<title>Clip"+strings.Repeat(" - x", 60_000)+"</title>")
+	// The race detector on a busy machine needs a few seconds for a page this
+	// long. Uncut, the title alone takes about a minute.
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("the page took %s to read", took)
+	}
+	if !strings.HasPrefix(p.Name, "Clip - x") {
+		t.Errorf("Name = %.40q, want it to start with the title", p.Name)
 	}
 }

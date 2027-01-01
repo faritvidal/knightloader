@@ -58,7 +58,7 @@ export function useQueueControl(base: string, instance: string) {
     setQ(await setQueue({ halted: !queue.halted }, base));
   }, [queue, base]);
 
-  // For separate Play and Pause buttons, as JD draws them.
+  // For separate Play and Pause buttons.
   const setHalted = useCallback(
     async (halted: boolean) => {
       setQ(await setQueue({ halted }, base));
@@ -149,14 +149,22 @@ export function QueueBar() {
 
       {stopCost && (
         <Modal
+          art="stop"
           title={t('queue.hardStopConfirmTitle')}
+          sub={[
+            stopCost.losing.length > 0
+              ? t('queue.hardStopConfirmLoss', { bytes: fmtBytes(stopCost.bytes) })
+              : t('queue.hardStopConfirmSafe'),
+            stopCost.unknown > 0 && t('queue.hardStopConfirmUnknown', { n: stopCost.unknown }),
+          ]
+            .filter(Boolean)
+            .join(' ')}
           mute="hardStop"
           onClose={() => (stopping ? undefined : setStopCost(null))}
           footer={
             // Both neutral, so the sentence decides; `secondary` so they stay
             // visible while disabled.
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -170,20 +178,7 @@ export function QueueBar() {
               </Button>
             </>
           }
-        >
-          <p className="text-sm text-stone-text">
-            {t('queue.hardStopConfirmBody', {
-              n: stopCost.running,
-              detail:
-                stopCost.losing.length > 0
-                  ? t('queue.hardStopConfirmLoss', { bytes: fmtBytes(stopCost.bytes) })
-                  : t('queue.hardStopConfirmSafe'),
-            })}
-          </p>
-          {stopCost.unknown > 0 && (
-            <p className="mt-2 text-xs text-stone-textMuted">{t('queue.hardStopConfirmUnknown', { n: stopCost.unknown })}</p>
-          )}
-        </Modal>
+        />
       )}
     </>
   );

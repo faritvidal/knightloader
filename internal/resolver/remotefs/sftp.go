@@ -5,21 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/knownhosts"
 )
 
 // sftpTimeout bounds the TCP dial and the SSH handshake, never the transfer
 // that follows.
 const sftpTimeout = 30 * time.Second
+
+// sftpAnswer is how long one look at a file or folder may take.
+const sftpAnswer = 2 * time.Minute
 
 // sftpFS is one authenticated SSH connection with the SFTP subsystem open on
 // it. Both handles are kept because closing only the SFTP client leaves the
@@ -35,18 +35,16 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 		// suggesting a wrong password.
 		return nil, fmt.Errorf("remotefs: sftp %s: %w", t.Host, ErrNoAccount)
 	}
-	cb, err := d.hostKeys()
+	cb, err := d.hostKeys(t, login)
 	if err != nil {
 		return nil, err
 	}
-	// DialContext so a cancelled request stops the dial; ssh.Dial only knows
-	// a timeout.
-	conn, err := (&net.Dialer{Timeout: sftpTimeout}).DialContext(ctx, "tcp", t.Addr())
+	conn, err := d.connect(ctx, t.Addr(), sftpTimeout)
 	if err != nil {
 		return nil, DialError("sftp", t.Addr(), err)
 	}
-	// The deadline bounds the handshake and is cleared afterwards so it does
-	// not cut off the transfer.
+	// The deadline bounds the handshake and is cleared once the session is
+	// open, so it does not cut off the transfer.
 	_ = conn.SetDeadline(time.Now().Add(sftpTimeout))
 	cfg := &ssh.ClientConfig{
 		User:            login.Username,
@@ -59,7 +57,6 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 		_ = conn.Close()
 		return nil, sftpDialError(t, err)
 	}
-	_ = conn.SetDeadline(time.Time{})
 	client := ssh.NewClient(sc, chans, reqs)
 	fs, err := sftp.NewClient(client)
 	if err != nil {
@@ -67,6 +64,7 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 		// The login worked but the server has no SFTP subsystem enabled.
 		return nil, fmt.Errorf("remotefs: sftp %s: the server accepted the login but would not open an SFTP session: %w", t.Host, err)
 	}
+	_ = conn.SetDeadline(time.Time{})
 	return &sftpFS{ssh: client, c: fs}, nil
 }
 
@@ -78,7 +76,14 @@ func (f *sftpFS) Close() error {
 	return err
 }
 
+// patience closes the connection when an answer takes longer than sftpAnswer,
+// which pkg/sftp waits for without end. The caller stops it.
+func (f *sftpFS) patience() *time.Timer {
+	return time.AfterFunc(sftpAnswer, func() { _ = f.ssh.Close() })
+}
+
 func (f *sftpFS) Stat(_ context.Context, p string) (Entry, error) {
+	defer f.patience().Stop()
 	fi, err := f.c.Stat(p)
 	if err != nil {
 		return Entry{}, sftpError(p, err)
@@ -87,6 +92,7 @@ func (f *sftpFS) Stat(_ context.Context, p string) (Entry, error) {
 }
 
 func (f *sftpFS) List(_ context.Context, p string) ([]Entry, error) {
+	defer f.patience().Stop()
 	fis, err := f.c.ReadDir(p)
 	if err != nil {
 		return nil, sftpError(p, err)
@@ -102,6 +108,7 @@ func (f *sftpFS) List(_ context.Context, p string) ([]Entry, error) {
 // by offset, so resuming is exact. A seek past the end yields EOF at once,
 // which Backend.transfer reports as a short transfer.
 func (f *sftpFS) Open(_ context.Context, p string, offset int64) (io.ReadCloser, error) {
+	defer f.patience().Stop()
 	file, err := f.c.Open(p)
 	if err != nil {
 		return nil, sftpError(p, err)
@@ -138,72 +145,4 @@ func sftpDialError(t Target, err error) error {
 		return fmt.Errorf("remotefs: sftp %s: %w", t.Host, ErrAuth)
 	}
 	return DialError("sftp", t.Addr(), err)
-}
-
-// knownHostsMu serialises the read-append cycle in hostKeys, so two tasks
-// meeting the same new host do not both append it.
-var knownHostsMu sync.Mutex
-
-// hostKeys returns a trust-on-first-use host key check: an unknown host's key
-// is recorded, and afterwards it must match, as with ssh(1) after answering
-// "yes". Accepting any key would allow a machine in the middle, and refusing
-// unknown hosts would lock out a headless app that cannot prompt. A machine in
-// the middle on the very first connection remains undetected.
-func (d Dialer) hostKeys() (ssh.HostKeyCallback, error) {
-	path := d.KnownHostsFile
-	if path == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("remotefs: sftp: no known-hosts file is configured and this machine has no home directory: %w", err)
-		}
-		path = filepath.Join(home, ".ssh", "known_hosts")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, fmt.Errorf("remotefs: sftp: %w", err)
-	}
-	// knownhosts.New refuses a missing file, which is normal on a fresh
-	// install.
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return nil, fmt.Errorf("remotefs: sftp: %w", err)
-	}
-	_ = f.Close()
-
-	return func(hostport string, remote net.Addr, key ssh.PublicKey) error {
-		knownHostsMu.Lock()
-		defer knownHostsMu.Unlock()
-		verify, err := knownhosts.New(path)
-		if err != nil {
-			return fmt.Errorf("remotefs: sftp: %s is unreadable: %w", path, err)
-		}
-		err = verify(hostport, remote, key)
-		if err == nil {
-			return nil
-		}
-		var ke *knownhosts.KeyError
-		if !errors.As(err, &ke) || len(ke.Want) > 0 {
-			// A known host offered a different key: a rebuilt server or a
-			// machine in the middle, which cannot be told apart.
-			return fmt.Errorf("remotefs: sftp %s: the server's host key changed since it was first accepted; "+
-				"if the server really was rebuilt, remove its line from %s: %w", hostport, path, err)
-		}
-		// The file is read again on every dial, so a line removed by hand
-		// takes effect without a restart.
-		return appendKnownHost(path, hostport, key)
-	}, nil
-}
-
-// appendKnownHost writes one host's key in the format ssh(1) reads, with the
-// address normalised ("[host]:port" for a non-standard port).
-func appendKnownHost(path, hostport string, key ssh.PublicKey) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("remotefs: sftp: %w", err)
-	}
-	defer f.Close()
-	line := knownhosts.Line([]string{knownhosts.Normalize(hostport)}, key)
-	if _, err := f.WriteString(line + "\n"); err != nil {
-		return fmt.Errorf("remotefs: sftp: %w", err)
-	}
-	return nil
 }

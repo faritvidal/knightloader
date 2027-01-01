@@ -217,7 +217,7 @@ func TestDeletingACopySavedUnderACountedNameKeepsTheOtherDownload(t *testing.T) 
 	}
 	second := taskNamed(t, a, "film (2).bin", core.StatusDone)
 
-	a.RemoveTasks([]string{second.ID}, true)
+	a.RemoveTasks([]string{second.ID}, app.EraseFiles)
 	dir := a.Settings.Get().DownloadDir
 	if _, err := os.Stat(filepath.Join(dir, "film (2).bin")); err == nil {
 		t.Error("the deleted download's own file is still there")
@@ -262,7 +262,7 @@ func TestDeletingAfterARestartTakesTheFilesAndTheirPartFiles(t *testing.T) {
 
 	b := open()
 	t.Cleanup(func() { b.Close() })
-	b.RemoveTasks([]string{done.ID, failed.ID}, true)
+	b.RemoveTasks([]string{done.ID, failed.ID}, app.EraseFiles)
 	for _, name := range []string{"whole.bin", part, part + ".segments"} {
 		if _, err := os.Stat(filepath.Join(downloads, name)); err == nil {
 			t.Errorf("%s is still on disk", name)

@@ -15,6 +15,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
@@ -74,7 +75,8 @@ const (
 	// maxRedirects bounds the redirect chain.
 	maxRedirects = 5
 
-	// maxTitleRunes caps the page title, which is copied onto every result.
+	// maxTitleRunes caps the page title, which is copied onto every result, and
+	// each link's text, which nested links all share.
 	// It counts runes so the cut does not split a character.
 	maxTitleRunes = 200
 
@@ -338,21 +340,39 @@ func attr(n *html.Node, key string) string {
 	return ""
 }
 
-// text collects the visible text under a node with its whitespace collapsed,
-// so a listing's table layout does not end up in the task name.
+// text collects the visible text under a node, up to maxTitleRunes, with its
+// whitespace collapsed so a listing's table layout does not end up in the task
+// name.
 func text(n *html.Node) string {
-	var sb strings.Builder
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	var out []rune
+	space := false
+	var walk func(*html.Node) bool
+	walk = func(n *html.Node) bool {
 		if n.Type == html.TextNode {
-			sb.WriteString(n.Data)
+			for _, r := range n.Data {
+				if unicode.IsSpace(r) {
+					space = len(out) > 0
+					continue
+				}
+				if space {
+					out = append(out, ' ')
+					space = false
+				}
+				if len(out) >= maxTitleRunes {
+					return false
+				}
+				out = append(out, r)
+			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+			if !walk(c) {
+				return false
+			}
 		}
+		return true
 	}
 	walk(n)
-	return strings.Join(strings.Fields(sb.String()), " ")
+	return strings.TrimSpace(string(out))
 }
 
 // pageTitle returns the document's <title>, whitespace collapsed and capped.
@@ -380,9 +400,6 @@ func pageTitle(doc *html.Node) string {
 		return false
 	}
 	walk(doc)
-	if r := []rune(found); len(r) > maxTitleRunes {
-		found = strings.TrimSpace(string(r[:maxTitleRunes]))
-	}
 	return found
 }
 

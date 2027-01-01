@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -16,6 +17,7 @@ type chanTransport struct {
 	in   chan []byte
 	out  chan []byte
 	done chan struct{}
+	once sync.Once
 }
 
 func newChanTransport() *chanTransport {
@@ -41,11 +43,7 @@ func (c *chanTransport) write(b []byte) error {
 }
 
 func (c *chanTransport) close() error {
-	select {
-	case <-c.done:
-	default:
-		close(c.done)
-	}
+	c.once.Do(func() { close(c.done) })
 	return nil
 }
 
@@ -175,4 +173,21 @@ func TestASentCommandGoesOutWithoutWaitingForItsAnswer(t *testing.T) {
 	}
 	// Its answer, when it comes, is dropped.
 	tr.in <- []byte(`{"id":` + jsonInt(m.ID) + `,"result":{}}`)
+}
+
+func TestThePipeGivesUpOnAMessageWithoutEnd(t *testing.T) {
+	p := newPipe(io.LimitReader(zeroless{}, maxMessage+4<<20), nopCloser{io.Discard}, nil)
+	if _, err := p.read(); !errors.Is(err, errTooLong) {
+		t.Errorf("read = %v, want errTooLong", err)
+	}
+}
+
+// zeroless is a message that never ends.
+type zeroless struct{}
+
+func (zeroless) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 'A'
+	}
+	return len(p), nil
 }

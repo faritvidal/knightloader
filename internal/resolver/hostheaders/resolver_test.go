@@ -2,10 +2,13 @@ package hostheaders
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 )
 
@@ -177,3 +180,33 @@ func (f fixed) Covers(rawurl string) bool { _, ok := f[OriginOf(rawurl)]; return
 func (f fixed) ForURL(rawurl string) (string, Set) { return f[OriginOf(rawurl)], Set{} }
 
 func (f fixed) Get(string) Set { return Set{} }
+
+func TestALinkWhoseServerMayNotBeReachedIsNotHandedOn(t *testing.T) {
+	inside := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(inside.Close)
+	set, _ := Normalize(Set{Origin: inside.URL, Headers: []Header{{Name: "X-A", Value: "v"}}})
+	store := NewStore(mustAccounts(t))
+	if err := store.Save("inside", set); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolver{Profiles: store}.Resolve(httpx.Confine(t.Context(), httpx.ScopePublic), resolver.Request{URL: inside.URL + "/x.zip"})
+	if !errors.Is(err, httpx.ErrRefused) || got.DirectURL != "" {
+		t.Errorf("Resolve = %+v, %v; want it refused", got, err)
+	}
+}
+
+func TestALinkThatFailsAwayFromItsOriginIsNotHandedOnWithTheHeaders(t *testing.T) {
+	away := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	t.Cleanup(away.Close)
+	home := httptest.NewServer(http.RedirectHandler(away.URL, http.StatusFound))
+	t.Cleanup(home.Close)
+	set, _ := Normalize(Set{Origin: home.URL, Headers: []Header{{Name: "X-A", Value: "v"}}})
+	store := NewStore(mustAccounts(t))
+	if err := store.Save("home", set); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolver{Profiles: store}.Resolve(t.Context(), resolver.Request{URL: home.URL + "/x.zip"})
+	if err == nil || len(got.Headers) != 0 {
+		t.Errorf("Resolve = %+v, %v; want it to fail without the headers", got, err)
+	}
+}

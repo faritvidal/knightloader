@@ -7,6 +7,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -33,12 +35,21 @@ import (
 // route on neither this list nor groupRoutes fails
 // TestEveryRouteIsDecidedForTheGroup, so whoever adds one decides.
 var groupRefused = []string{
-	// What the Security page says beside the sign-in, and the MCP clients
-	// and their tokens.
+	// What the Security page says beside the sign-in, the names it answers
+	// to, and the MCP clients and their tokens.
 	"GET /api/system/access",
+	"GET /api/hosts",
+	"POST /api/hosts",
+	"POST /api/hosts/dismiss",
+	"DELETE /api/hosts/{host}",
 	"GET /api/mcp",
 	"POST /api/mcp/clients",
 	"DELETE /api/mcp/clients/{id}",
+
+	// The key of the data folder and what opens it.
+	"GET /api/key",
+	"PUT /api/key/password",
+	"POST /api/key/codes",
 
 	// The phrase, the group and the relay.
 	"DELETE /api/connect",
@@ -47,6 +58,7 @@ var groupRefused = []string{
 	"POST /api/connect/join",
 	"POST /api/connect/reveal",
 	"DELETE /api/connect/dropped-instances",
+	"DELETE /api/connect/open-words",
 	"/api/instances/{name}/{rest...}",
 	"GET /api/relay/config",
 	"PUT /api/relay/config",
@@ -56,6 +68,7 @@ var groupRefused = []string{
 	"POST /api/accounts",
 	"GET /api/accounts/catalogue",
 	"POST /api/accounts/enabled",
+	"POST /api/accounts/forget-key",
 	"POST /api/accounts/label",
 	"POST /api/accounts/test",
 	"POST /api/accounts/verify",
@@ -82,6 +95,10 @@ var groupRefused = []string{
 	"POST /api/vpn/disconnect",
 	"PUT /api/vpn/routes",
 	"DELETE /api/vpn/{id}",
+	"POST /api/vpn/{id}/configs",
+	"PUT /api/vpn/{id}/configs/{config}",
+	"POST /api/vpn/{id}/configs/{config}/use",
+	"DELETE /api/vpn/{id}/configs/{config}",
 	"GET /api/sitelogins",
 	"POST /api/sitelogins/{id}/add",
 	"POST /api/sitelogins/{id}/begin",
@@ -108,8 +125,6 @@ var groupRefused = []string{
 	"POST /api/folders",
 	"GET /api/fileowner",
 	"POST /api/fileowner/check",
-	"GET /api/jd/update",
-	"POST /api/jd/update",
 	"POST /api/jdimport/apply",
 	"POST /api/jdimport/read",
 	"GET /api/options",
@@ -117,8 +132,6 @@ var groupRefused = []string{
 	"POST /api/reconnect",
 	"POST /api/reconnect/import",
 	"GET /api/reconnect/router",
-	"GET /api/resolvers/jd",
-	"POST /api/resolvers/jd/setup",
 	"GET /api/resolvers/priority",
 	"POST /api/resolvers/priority",
 	"GET /api/rules/grammar",
@@ -157,9 +170,10 @@ var groupRefused = []string{
 	"POST /api/fortress/join",
 	"POST /api/fortress/phrase/show",
 	"POST /api/fortress/phrase",
-	"PUT /api/fortress/device",
 	"PUT /api/fortress/permissions",
 	"DELETE /api/fortress",
+	"POST /api/fortress/step-out",
+	"POST /api/fortress/rejoin",
 	"POST /api/fortress/open/{id}",
 	"GET /api/fortress/members/{id}/status",
 	"DELETE /api/fortress/members/{id}",
@@ -226,10 +240,9 @@ var groupRefused = []string{
 
 	// Work the phone and the extension do not do: uploads, the history, the
 	// holding area served apart from the task list, cleanup by class,
-	// starting or stopping an unpacking, weighing a removal with files, which a
-	// member may not make, and the web interface's own captcha calls.
+	// starting or stopping an unpacking, and the web interface's own captcha
+	// calls.
 	"POST /api/containers",
-	"GET /api/containers/relay/{token}",
 	"POST /api/torrents/parse",
 	"DELETE /api/history",
 	"GET /api/history",
@@ -238,7 +251,6 @@ var groupRefused = []string{
 	"POST /api/cleanup/{class}",
 	"POST /api/extract/start",
 	"POST /api/extract/{id}/abort",
-	"POST /api/tasks/unpacked-weight",
 	"POST /api/activity/{kind}/abort",
 	"POST /api/captcha/test",
 	"POST /api/captcha/{id}/unanswerable",
@@ -491,6 +503,12 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 			t.Errorf("a member adding links into %s = %d (%s), want ownLoginNeeded", dir, status, body)
 		}
 	}
+	if status, body := member(http.MethodPost, "/api/links", strings.TrimSuffix(links(elsewhere), "}")+`,"dir":null}`); !refusedForGroup(status, body) {
+		t.Errorf("a member naming the folder twice, the second time as null = %d (%s), want ownLoginNeeded", status, body)
+	}
+	if status, body := member(http.MethodPost, "/api/links", strings.TrimSuffix(links(elsewhere), "}")+`,"extractDir":5}`); !refusedForGroup(status, body) {
+		t.Errorf("a member naming the folder beside a number for the unpack folder = %d (%s), want ownLoginNeeded", status, body)
+	}
 	if status, body := owner(http.MethodPost, "/api/links", links(elsewhere)); status != http.StatusOK {
 		t.Fatalf("the owner adding links into %s = %d (%s), want 200", elsewhere, status, body)
 	}
@@ -505,6 +523,21 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 	}
 	if status, body := member(http.MethodPost, "/api/tasks/options", options(category)); status != http.StatusNoContent {
 		t.Errorf("a member moving a task to the category folder = %d (%s), want 204", status, body)
+	}
+	unpack := func(dir string) string {
+		b, _ := json.Marshal(map[string]any{"ids": []string{id}, "dir": category, "extractDir": dir})
+		return string(b)
+	}
+	if status, body := member(http.MethodPost, "/api/tasks/options", unpack(elsewhere)); !refusedForGroup(status, body) {
+		t.Errorf("a member unpacking into %s = %d (%s), want ownLoginNeeded", elsewhere, status, body)
+	}
+	if status, body := member(http.MethodPost, "/api/tasks/options", strings.TrimSuffix(unpack(elsewhere), "}")+`,"extractDir":null}`); !refusedForGroup(status, body) {
+		t.Errorf("a member naming the unpack folder twice, the second time as null = %d (%s), want ownLoginNeeded", status, body)
+	}
+	for _, dir := range []string{category, ""} {
+		if status, body := member(http.MethodPost, "/api/tasks/options", unpack(dir)); status != http.StatusNoContent {
+			t.Errorf("a member unpacking into %q = %d (%s), want 204", dir, status, body)
+		}
 	}
 	if status, body := member(http.MethodPost, "/api/tasks/options", `{"ids":["`+id+`"],"comment":"from the phone"}`); status != http.StatusNoContent {
 		t.Errorf("a member changing a task without a folder = %d (%s), want 204", status, body)
@@ -530,21 +563,86 @@ func TestAMemberRetriesAFailedDownloadButCannotRestartAFinishedOne(t *testing.T)
 	}
 }
 
-func TestAMemberCannotEraseWhatWasDownloaded(t *testing.T) {
+func TestAnApprovedPhoneWeighsAndErasesWhatWasDownloaded(t *testing.T) {
+	t.Parallel()
+	film, show := downloadedFile(t, "film.mkv"), downloadedFile(t, "show.mkv")
+	_, _, _, phone, _ := groupServer(t, film, show)
+
+	if status, body := phone(http.MethodPost, "/api/tasks/disk-weight", `{"ids":["film.mkv"]}`); status != http.StatusOK || strings.TrimSpace(string(body)) != `{"files":1,"bytes":6,"archives":0,"archiveBytes":0}` {
+		t.Errorf("a phone weighing a removal = %d (%s), want one file of 6 bytes", status, body)
+	}
+	if status, body := phone(http.MethodPost, "/api/tasks/delete", `{"ids":["film.mkv"],"files":true}`); status != http.StatusOK {
+		t.Errorf("a phone deleting with files = %d (%s), want 200", status, body)
+	}
+	if status, body := phone(http.MethodDelete, "/api/tasks/show.mkv?files=1", ""); status >= http.StatusBadRequest {
+		t.Errorf("a phone deleting one task with files = %d (%s), want it done", status, body)
+	}
+	for _, task := range []*core.Task{film, show} {
+		if _, err := os.Stat(task.File); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s is still there: %v", task.Name, err)
+		}
+	}
+}
+
+// downloadedFile is a finished download of six bytes whose file is on disk.
+// Its id is its name.
+func downloadedFile(t *testing.T, name string) *core.Task {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(file, []byte("frames"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return &core.Task{ID: name, URL: "https://host.example/" + name, Name: name, Dir: filepath.Dir(file), File: file,
+		Size: 6, Loaded: 6, Status: core.StatusDone, CreatedAt: time.Now()}
+}
+
+func TestAnApprovedPhoneErasesOnlyTheArchivesAlreadyUnpacked(t *testing.T) {
+	t.Parallel()
+	archive, film := downloadedFile(t, "release.zip"), downloadedFile(t, "film.mkv")
+	archive.Unpack = core.UnpackDone
+	_, _, _, phone, _ := groupServer(t, archive, film)
+
+	if status, body := phone(http.MethodPost, "/api/tasks/disk-weight", `{"ids":["release.zip","film.mkv"]}`); status != http.StatusOK || strings.TrimSpace(string(body)) != `{"files":2,"bytes":12,"archives":1,"archiveBytes":6}` {
+		t.Errorf("a phone weighing a removal = %d (%s), want two files, one of them an unpacked archive", status, body)
+	}
+	if status, body := phone(http.MethodPost, "/api/tasks/delete", `{"ids":["release.zip","film.mkv"],"archives":true}`); status != http.StatusOK {
+		t.Errorf("a phone deleting with archives = %d (%s), want 200", status, body)
+	}
+	if _, err := os.Stat(archive.File); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the archive is still there: %v", err)
+	}
+	if _, err := os.Stat(film.File); err != nil {
+		t.Errorf("the film went with the archive: %v", err)
+	}
+}
+
+func TestOnlyAPhoneOfTheGroupErasesWhatWasDownloaded(t *testing.T) {
+	t.Parallel()
+	film := downloadedFile(t, "film.mkv")
+	a, _, _, _, _ := groupServer(t, film)
+	for _, kind := range []member.Kind{member.KindInstance, member.KindExtension} {
+		call := signedBody(t, a, "other-"+string(kind), kind)
+		if status, body := call(http.MethodPost, "/api/tasks/delete", []byte(`{"ids":["film.mkv"],"files":true}`)); !refusedForGroup(status, body) {
+			t.Errorf("%s deleting with files = %d (%s), want ownLoginNeeded", kind, status, body)
+		}
+		if status, body := call(http.MethodPost, "/api/tasks/delete", []byte(`{"ids":["film.mkv"],"archives":true}`)); !refusedForGroup(status, body) {
+			t.Errorf("%s deleting with archives = %d (%s), want ownLoginNeeded", kind, status, body)
+		}
+		if status, body := call(http.MethodDelete, "/api/tasks/film.mkv?files=1", nil); !refusedForGroup(status, body) {
+			t.Errorf("%s deleting one task with files = %d (%s), want ownLoginNeeded", kind, status, body)
+		}
+	}
+	if _, err := os.Stat(film.File); err != nil {
+		t.Errorf("the file is gone after the refusals: %v", err)
+	}
+}
+
+func TestRemovingARowKeepsItsFileUnlessTheOwnerSaysSo(t *testing.T) {
 	t.Parallel()
 	a, downloads, _, member, _ := groupServer(t)
 	id := putFile(t, a, downloads, "film.mkv", []byte("frames"))
 	file := filepath.Join(downloads, "film.mkv")
 
-	if status, body := member(http.MethodPost, "/api/tasks/delete", `{"ids":["`+id+`"],"files":true}`); !refusedForGroup(status, body) {
-		t.Errorf("a member deleting with files = %d (%s), want ownLoginNeeded", status, body)
-	}
-	if status, body := member(http.MethodDelete, "/api/tasks/"+id+"?files=1", ""); !refusedForGroup(status, body) {
-		t.Errorf("a member deleting one task with files = %d (%s), want ownLoginNeeded", status, body)
-	}
-	if _, err := os.Stat(file); err != nil {
-		t.Fatalf("the file is gone after the refusals: %v", err)
-	}
 	if status, body := member(http.MethodPost, "/api/tasks/delete", `{"ids":["`+id+`"],"files":false}`); status != http.StatusOK {
 		t.Fatalf("a member removing the row = %d (%s), want 200", status, body)
 	}
@@ -1083,7 +1181,7 @@ func TestAPhoneRowNamesTheVersionToUpdateTo(t *testing.T) {
 	// of its own.
 	row := func() map[string]any {
 		w := httptest.NewRecorder()
-		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/apps", nil))
+		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/group/apps", nil))
 		var got struct {
 			Apps []map[string]any `json:"apps"`
 		}
@@ -1099,9 +1197,12 @@ func TestAPhoneRowNamesTheVersionToUpdateTo(t *testing.T) {
 		t.Errorf("the row of a 2.9.10 phone = %v, want its version and %s to update to", r, app.MinPhoneApp)
 	}
 
-	readAsPhone(t, a, "/api/tasks?appVersion="+app.MinPhoneApp+"&appCan=turnstile", &tasks)
+	readAsPhone(t, a, "/api/tasks?appVersion="+app.MinPhoneApp+"&appSystem=Android+16&appCan=turnstile", &tasks)
 	if r := row(); r["version"] != app.MinPhoneApp || r["update"] != nil {
 		t.Errorf("the row of a current phone = %v, want no update", r)
+	}
+	if r := row(); r["system"] != "Android 16" {
+		t.Errorf("the row of a phone on Android 16 = %v, want its system", r)
 	}
 	if seen, ok := a.AppSeen(caller); !ok || !seen.Turnstile {
 		t.Errorf("the phone's Turnstile was not kept: %+v", seen)

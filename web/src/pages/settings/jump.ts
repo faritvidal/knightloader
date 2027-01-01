@@ -95,6 +95,32 @@ export function useSearchFocusAskedAt(): number {
   return useSyncExternalStore(subscribeSearchFocus, searchFocusAskedAt, searchFocusAskedAt);
 }
 
+// The third store tells the rail's search button whether the bar is on screen,
+// and gives it the way to put the bar away.
+
+let closeSearch: (() => void) | null = null;
+const openListeners = new Set<() => void>();
+
+/** announceSearch is called by the bar: with its way to close when it appears, with null when it goes. */
+export function announceSearch(close: (() => void) | null): void {
+  closeSearch = close;
+  for (const fn of openListeners) fn();
+}
+
+function openSearch(): (() => void) | null {
+  return closeSearch;
+}
+
+function subscribeOpenSearch(fn: () => void): () => void {
+  openListeners.add(fn);
+  return () => openListeners.delete(fn);
+}
+
+/** useOpenSearch returns what closes the search bar, or null while it is out of sight. */
+export function useOpenSearch(): (() => void) | null {
+  return useSyncExternalStore(subscribeOpenSearch, openSearch, openSearch);
+}
+
 /**
  * How long to keep looking: the sub-page mounts a render after navigate(), and
  * some cards appear only once a fetch resolves.

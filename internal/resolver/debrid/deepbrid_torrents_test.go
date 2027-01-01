@@ -386,3 +386,20 @@ func TestDeepbridDeletingATorrentThatIsGoneSucceeds(t *testing.T) {
 		t.Errorf("DeleteTorrent = %v; a torrent already gone is deleted", err)
 	}
 }
+
+func TestDeepbridsKeyTravelsEncryptedToItsOwnHost(t *testing.T) {
+	d := NewDeepbrid(deepbridTestKey)
+	var asked []string
+	d.hc = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = append(asked, r.URL.String()+" "+r.Header.Get("Authorization"))
+		return &http.Response{StatusCode: http.StatusNotFound, Status: "404 Not Found", Body: http.NoBody}, nil
+	})}
+	_, _ = d.follow(t.Context(), "http://www.deepbrid.com/mytorrents?file=Kx7mPq", 1)
+	if want := []string{"https://www.deepbrid.com/mytorrents?file=Kx7mPq Bearer " + deepbridTestKey}; !slices.Equal(asked, want) {
+		t.Errorf("asked %q, want %q", asked, want)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

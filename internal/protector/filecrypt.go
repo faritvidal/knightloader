@@ -41,8 +41,7 @@ var (
 )
 
 func (filecrypt) match(u *url.URL) bool {
-	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	return filecryptHosts[host] && filecryptPath.MatchString(u.Path)
+	return filecryptHosts[siteHost(u)] && filecryptPath.MatchString(u.Path)
 }
 
 // fcPasswordFields are the names Filecrypt has given the password field.
@@ -58,6 +57,7 @@ const maxLinks = 200
 // fcPage is the folder's own address for u.
 func fcPage(u *url.URL) string {
 	page := *u
+	page.Scheme = "https"
 	if !strings.HasSuffix(page.Path, ".html") {
 		page.Path += ".html"
 	}
@@ -270,7 +270,7 @@ func fcOpenDLC(ctx context.Context, s *session, base *url.URL, id string) ([]str
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.hc.Do(req.WithContext(ctx))
+	resp, err := s.send(ctx, s.hc, req)
 	if err != nil {
 		return nil, err
 	}
@@ -320,8 +320,7 @@ func fcFollow(ctx context.Context, s *session, base *url.URL, id string) (string
 		if err != nil {
 			return "", nil
 		}
-		host := strings.TrimPrefix(strings.ToLower(to.Hostname()), "www.")
-		if !filecryptHosts[host] {
+		if !filecryptHosts[siteHost(to)] {
 			return to.String(), nil
 		}
 		if strings.Contains(to.Path, "usenet") {

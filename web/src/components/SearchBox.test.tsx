@@ -159,6 +159,10 @@ const FIELD_FIRST = [
 // a list's heads, the way in on a touch screen, where nobody types in a list.
 const SEARCH_IN_MENU = ['/TaskList.tsx'];
 
+// The rail's own button for the settings bar, which is drawn on another part of
+// the screen, so the button cannot turn into it.
+const SEARCH_ELSEWHERE = ['/SettingsSearchButton.tsx'];
+
 describe('the one search field', () => {
   it('is the only search input the interface draws', () => {
     const own = others.filter(([, text]) => /type="search"/.test(text)).map(([path]) => path);
@@ -180,9 +184,9 @@ describe('the one search field', () => {
     expect(bare).toEqual([]);
   });
 
-  it('has one Search button, the one SearchToggle draws', () => {
+  it('has one Search button, the one SearchToggle draws, apart from the one in the rail', () => {
     const own = others
-      .filter(([path]) => !path.endsWith('/SearchToggle.tsx') && !SEARCH_IN_MENU.some((end) => path.endsWith(end)))
+      .filter(([path]) => !['/SearchToggle.tsx', ...SEARCH_IN_MENU, ...SEARCH_ELSEWHERE].some((end) => path.endsWith(end)))
       .filter(
         ([, text]) =>
           /'search\.toggle'/.test(text) ||

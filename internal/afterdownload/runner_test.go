@@ -1,7 +1,10 @@
 package afterdownload
 
 import (
+	"bytes"
+	"log"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -177,5 +180,17 @@ func TestWithoutAFortressTheHandOverSaysSo(t *testing.T) {
 	r.Enqueue(photos, "Holiday")
 	if res := waitForLast(t, r, photos); res.Error != CodeNoFortress {
 		t.Errorf("the hand-over reads %+v", res)
+	}
+}
+
+func TestAPackageNameCannotStartALogLineOfItsOwn(t *testing.T) {
+	var out bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	(&Runner{}).Enqueue(Target{Job: "photos"}, "Holiday\nsign-in from 203.0.113.1")
+	if strings.Count(out.String(), "\n") != 1 {
+		t.Errorf("one hand-over logged %q", out.String())
 	}
 }

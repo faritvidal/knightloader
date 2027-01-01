@@ -154,6 +154,7 @@ func registerQueue(reg *Registry, a *app.App) {
 			if !decodeJSON(w, r, &body) || !requireSelection(w, body.Selection) {
 				return
 			}
+			ownClipboardLinks(a, r, body.Selection, nil)
 			bulkDone(w, a.ForceDownload(body.Selection))
 		})
 

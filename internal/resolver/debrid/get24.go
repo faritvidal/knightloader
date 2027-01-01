@@ -42,7 +42,7 @@ func NewGeT24(user, pass string) *GeT24 {
 		user:      user,
 		passHash:  hash,
 		base:      "https://get24.org",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 		chunkCaps: map[string]int{},
 	}
 }
@@ -158,8 +158,7 @@ func (g *GeT24) Hosts(ctx context.Context) (map[string]bool, error) {
 }
 
 // HostLimit satisfies HostLimiter with the max_chunks of the host's last
-// unlock. Before the first one a host gets one connection, JDownloader's
-// default here.
+// unlock. Before the first one a host gets one connection.
 func (g *GeT24) HostLimit(host string) int {
 	g.capMu.Lock()
 	defer g.capMu.Unlock()
@@ -184,7 +183,7 @@ func (g *GeT24) Unlock(ctx context.Context, link string) (Direct, error) {
 		return Direct{}, errors.New("get24 /api/debrid/geturl: no direct link returned")
 	}
 	if u, err := url.Parse(link); err == nil {
-		if n := int(looseInt(got.MaxChunks)); n > 0 {
+		if n := looseCount(got.MaxChunks); n > 0 {
 			g.capMu.Lock()
 			g.chunkCaps[NormalizeHost(u.Hostname())] = n
 			g.capMu.Unlock()

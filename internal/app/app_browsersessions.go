@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/browsercookies"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
@@ -218,6 +219,17 @@ func (a *App) maySignIn(taskID string) bool {
 	defer a.mu.Unlock()
 	t := a.tasks[taskID]
 	return t != nil && t.AddedByAdmin
+}
+
+// OwnClipboardLinks makes the clipboard links among sel the owner's own, for a
+// start by somebody with every right. keep narrows sel as in pickLocked.
+func (a *App) OwnClipboardLinks(sel Selection, keep func(*core.Task) bool) {
+	a.mu.Lock()
+	ids := idsOf(a.pickLocked(sel, func(t *core.Task) bool {
+		return t.FromClipboard && !t.AddedByAdmin && (keep == nil || keep(t))
+	}))
+	a.mu.Unlock()
+	a.editAll(ids, func(t *core.Task) { t.AddedByAdmin = true })
 }
 
 // linkAddedByAdmin reports whether a row of the link was added by somebody

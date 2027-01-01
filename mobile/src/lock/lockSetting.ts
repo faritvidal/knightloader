@@ -24,6 +24,9 @@ export function setAppLock(on: boolean): void {
   void AsyncStorage.setItem(KEY, on ? 'on' : 'off').catch(() => {});
 }
 
+/** appLockOn is the switch for code outside a screen. */
+export const appLockOn = (): boolean => enabled;
+
 /** useAppLockSetting reads the switch, which is not known until the stored value is in. */
 export function useAppLockSetting(): { ready: boolean; enabled: boolean } {
   const [, tick] = useState(0);

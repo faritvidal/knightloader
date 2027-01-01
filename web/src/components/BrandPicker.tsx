@@ -7,9 +7,10 @@
 // several hundred hosters would each pay for their own. Under the pointer a
 // tile lights up in its brand's colour, never the accent ("Brand tiles").
 import { keepReadmeFit } from '@glimstone/core';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { pickFirstTile, pickTileKey } from '../lib/picker';
-import { HosterIcon, hostPaint, monogramPaint, type Paint } from './HosterIcon';
+import { useBrandColours } from './brandColours';
+import { HosterIcon, type Paint } from './HosterIcon';
 import { InfoBubble } from './ui';
 
 export interface Brand {
@@ -79,18 +80,12 @@ export function BrandPicker({
   );
 }
 
-/**
- * BrandTile is one brand's tile. A logo the instance fetched for its host
- * tells its colours only once it has been read, so the tile keeps them.
- */
 function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boolean; onPick: (id: string) => void }) {
-  const [read, setRead] = useState<Paint>();
+  const [colours, setRead] = useBrandColours(b);
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (current) button.current?.focus();
   }, [current]);
-  const paint = b.tile ? undefined : (b.paint ?? read ?? (b.host ? hostPaint(b.host) : monogramPaint(b.name)));
-  const colours = paint && ({ '--tile': paint.tile, '--tile-ink': paint.ink } as CSSProperties);
   const face = (
     <>
       <span className={`glim-readme-btn-mark ${b.wordmark ? 'glim-readme-btn-mark--wordmark' : ''}`} aria-hidden>

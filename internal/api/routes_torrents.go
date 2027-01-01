@@ -295,6 +295,10 @@ func stageTorrent(w http.ResponseWriter, r *http.Request, a *app.App) {
 		}
 	}
 
+	if a.LeavesOut(body.URI, reachOf(r)) {
+		writeJSON(w, nil)
+		return
+	}
 	task, err := a.AddTorrent(body.URI, files, body.Package, app.OriginPaste)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

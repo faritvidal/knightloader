@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -390,4 +391,49 @@ func TestAnExpressionRunsInThePageInFront(t *testing.T) {
 	if _, err := h.m.Evaluate(context.Background(), "youtube", "1"); !errors.Is(err, ErrNotOpen) {
 		t.Errorf("another site's window: err = %v, want ErrNotOpen", err)
 	}
+}
+
+func TestForgettingASiteHandsNothingOnAndDropsTheProfile(t *testing.T) {
+	h := newHarness(t)
+	f := h.open(t, "patreon")
+	f.setCookies(cookie(".patreon.com", "session_id", "S3"))
+	if err := h.m.Forget(context.Background(), "patreon"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-h.handed:
+		t.Errorf("a removed site's session was handed on: %+v", got)
+	default:
+	}
+	f.waitFor(t, "the browser closed", method("", "Browser.close"))
+	if _, err := os.Stat(h.m.cfg.Profile); !os.IsNotExist(err) {
+		t.Errorf("the profile is still there: %v", err)
+	}
+
+	f = h.open(t, "patreon")
+	f.setCookies(cookie(".patreon.com", "session_id", "S4"))
+	if err := h.m.Forget(context.Background(), "youtube"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-h.handed:
+		if got.site != "patreon" {
+			t.Errorf("handed on %+v, want Patreon's session", got)
+		}
+	default:
+		t.Error("another site's open window lost its session")
+	}
+}
+
+func TestAPageAfterTheLastOneWentIsLetGo(t *testing.T) {
+	h := newHarness(t)
+	f := h.open(t, "patreon")
+	s := h.m.current()
+	s.mu.Lock()
+	s.pages = nil
+	s.mu.Unlock()
+	f.attach("T3", "", "")
+	f.waitFor(t, "the page let go", method("S-T3", "Runtime.runIfWaitingForDebugger"))
+	f.emit("", "Fetch.requestPaused", paused("job-1.0", "https://www.patreon.com/", nil))
+	f.waitFor(t, "the event after it handled", method("", "Fetch.continueRequest"))
 }

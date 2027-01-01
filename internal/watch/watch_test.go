@@ -873,3 +873,13 @@ func TestAFolderThatIsNotThereIsWatchedWithoutBeingCreated(t *testing.T) {
 		t.Fatalf("consumed %d jobs from the folder once it appeared, want 1", n)
 	}
 }
+
+func TestACrawljobHoldsALimitedNumberOfEntries(t *testing.T) {
+	if _, err := Parse("many.crawljob", strings.NewReader(strings.Repeat("text=ftp://a.example/b\n\n", maxJobs+1))); err == nil {
+		t.Error("a file with too many entries was taken")
+	}
+	jobs := mustParse(t, "blank.crawljob", strings.Repeat("comment=x\n\n", maxJobs+1)+"text=ftp://a.example/b\n")
+	if len(jobs) != 1 {
+		t.Errorf("%d jobs, want the one entry with a link", len(jobs))
+	}
+}

@@ -13,7 +13,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "bg": [
       "addDownload.placeholder",
@@ -27,7 +28,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "ca": [
       "captcha.screenTitle",
@@ -53,7 +55,10 @@
       "subs.mtQuality.normal",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "settings.nav.look",
+      "settings.info.manual"
     ],
     "cs": [
       "addDownload.placeholder",
@@ -74,7 +79,10 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindServer",
+      "settings.nav.help"
     ],
     "da": [
       "downloads.start",
@@ -124,7 +132,14 @@
       "settings.hue.orange",
       "settings.hue.magenta",
       "settings.toneStrength.neutral",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.downloads",
+      "settings.nav.browsertools",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "el": [
       "addDownload.placeholder",
@@ -141,7 +156,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "es": [
       "captcha.screenTitle",
@@ -166,7 +182,11 @@
       "subs.sponsorBlockCard",
       "subs.sb.intro",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "settings.nav.look",
+      "settings.nav.browsertools",
+      "settings.info.manual"
     ],
     "et": [
       "addDownload.placeholder",
@@ -191,7 +211,10 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindServer",
+      "settings.nav.help"
     ],
     "eu": [
       "addDownload.placeholder",
@@ -208,7 +231,8 @@
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "fa": [
       "addDownload.placeholder",
@@ -220,7 +244,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "fi": [
       "addDownload.placeholder",
@@ -241,9 +266,11 @@
       "subs.sponsorBlockCard",
       "subs.sb.intro",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "fr": [
+      "instances.title",
       "edit.destination",
       "edit.options",
       "captcha.screenTitle",
@@ -280,7 +307,9 @@
       "subs.sb.intro",
       "settings.hue.orange",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "backup.minute"
     ],
     "gl": [
       "captcha.screenTitle",
@@ -302,7 +331,9 @@
       "subs.mtQuality.hd",
       "subs.mtQuality.normal",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "settings.info.manual"
     ],
     "he": [
       "addDownload.placeholder",
@@ -315,7 +346,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "hi": [
       "addDownload.placeholder",
@@ -328,7 +360,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "hr": [
       "addDownload.placeholder",
@@ -349,7 +382,8 @@
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "hu": [
       "addDownload.placeholder",
@@ -358,7 +392,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.filtered.origin.cnl",
       "search.url",
       "video.kbps",
@@ -368,7 +401,8 @@
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
       "subs.sb.intro",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "id": [
       "edit.folder",
@@ -381,7 +415,6 @@
       "speed.legend.seeding",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "search.host",
       "collector.facets.type.video",
       "collector.facets.type.audio",
@@ -400,7 +433,11 @@
       "subs.sb.sponsor",
       "subs.sb.intro",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindServer",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "is": [
       "addDownload.placeholder",
@@ -410,14 +447,14 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.filtered.origin.cnl",
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "it": [
       "addDownload.placeholder",
@@ -432,7 +469,6 @@
       "notify.watchOne",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "filter.online",
       "filter.offline",
       "search.host",
@@ -456,7 +492,12 @@
       "settings.layout",
       "settings.hue.magenta",
       "settings.picker.hex",
-      "backup.password"
+      "backup.password",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "ja": [
       "addDownload.placeholder",
@@ -469,7 +510,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "ko": [
       "addDownload.placeholder",
@@ -484,7 +526,8 @@
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
       "settings.picker.hex",
-      "indexerSearch.cat.tv"
+      "indexerSearch.cat.tv",
+      "instance.routeYggdrasil"
     ],
     "lt": [
       "addDownload.placeholder",
@@ -494,15 +537,16 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.filtered.origin.cnl",
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "lv": [
+      "instances.title",
       "addDownload.placeholder",
       "task.mode.premium",
       "settings.aboutPaypal",
@@ -510,7 +554,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.facets.type.audio",
       "collector.filtered.origin.cnl",
@@ -522,7 +565,8 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "ms": [
       "edit.folder",
@@ -535,7 +579,6 @@
       "speed.legend.seeding",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.facets.type.audio",
       "collector.filtered.origin.cnl",
@@ -554,7 +597,9 @@
       "settings.hue.magenta",
       "settings.toneStrength.neutral",
       "settings.picker.hex",
-      "backup.import"
+      "backup.import",
+      "instance.routeYggdrasil",
+      "settings.info.manual"
     ],
     "nl": [
       "downloads.tabDownloads",
@@ -576,7 +621,6 @@
       "notify.watchMany",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "filter.online",
       "filter.offline",
       "search.host",
@@ -599,7 +643,15 @@
       "subs.sb.sponsor",
       "subs.sb.intro",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeRelay",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.downloads",
+      "settings.nav.browsertools",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "no": [
       "downloads.start",
@@ -615,7 +667,6 @@
       "speed.legend.seeding",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "actions.pause",
       "filter.online",
       "filter.offline",
@@ -636,7 +687,13 @@
       "subs.sb.intro",
       "subs.test",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeRelay",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "pl": [
       "edit.folder",
@@ -648,7 +705,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.filtered.origin.cnl",
       "search.url",
       "video.audio",
@@ -660,7 +716,8 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "pt": [
       "captcha.screenTitle",
@@ -674,7 +731,6 @@
       "notify.channelCaptcha",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "filter.online",
       "filter.offline",
       "search.host",
@@ -688,7 +744,11 @@
       "subs.mtQuality.normal",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeRelay",
+      "instance.routeYggdrasil",
+      "settings.info.manual",
+      "downloads.startAsk.offline"
     ],
     "ro": [
       "downloads.queueActive",
@@ -702,7 +762,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.facets.type.audio",
       "collector.filtered.origin.cnl",
@@ -720,7 +779,13 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeDirect",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.look",
+      "settings.info.manual"
     ],
     "ru": [
       "addDownload.placeholder",
@@ -729,12 +794,12 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "sk": [
       "addDownload.placeholder",
@@ -745,7 +810,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.filtered.origin.cnl",
       "video.variant",
@@ -757,7 +821,10 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindServer",
+      "settings.nav.help"
     ],
     "sl": [
       "addDownload.placeholder",
@@ -767,7 +834,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.filtered.origin.cnl",
       "video.video",
@@ -778,7 +844,8 @@
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "sr": [
       "addDownload.placeholder",
@@ -792,7 +859,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "sv": [
       "addDownload.placeholder",
@@ -831,7 +899,12 @@
       "settings.hue.orange",
       "settings.hue.magenta",
       "settings.toneStrength.neutral",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindContainer",
+      "instance.kindServer",
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "th": [
       "addDownload.placeholder",
@@ -844,7 +917,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "tr": [
       "addDownload.placeholder",
@@ -865,7 +939,8 @@
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "uk": [
       "addDownload.placeholder",
@@ -878,7 +953,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ],
     "vi": [
       "addDownload.placeholder",
@@ -889,7 +965,6 @@
       "settings.aboutDiscord",
       "notify.watchSpeed",
       "settings.oled",
-      "relay.relayLabel",
       "collector.facets.type.video",
       "collector.filtered.origin.cnl",
       "video.video",
@@ -900,7 +975,9 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil",
+      "instance.kindContainer"
     ],
     "zh": [
       "addDownload.placeholder",
@@ -914,7 +991,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "instance.routeYggdrasil"
     ]
   }
 }

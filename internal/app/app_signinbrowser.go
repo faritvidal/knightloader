@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -19,9 +20,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // SourceSignInBrowser is the Source of a session the sign-in browser stored.
@@ -64,11 +68,40 @@ func (a *App) SignInBrowser() *signinbrowser.Manager {
 			Binary:    b.Path,
 			Profile:   a.signInBrowserProfile(b),
 			NoSandbox: buildinfo.InContainer(),
+			Host:      browserhost.Running(),
 			Session:   a.signInBrowserSession,
+			Route:     func(site sitelogin.Site) signinbrowser.Route { return a.windowRoute(signInTraffic(site)) },
 		})
 		signInBrowserByApp[a] = m
 	}
 	return m
+}
+
+// forgetInSignInBrowser signs the sign-in browser out of the site called id.
+// Chromium keeps the cookies of a site and of the provider it signs in through
+// in one profile, so the profile goes whole, in every browser used so far. The
+// sessions stored of other sites stay.
+func (a *App) forgetInSignInBrowser(id string) error {
+	ctx, cancel := context.WithTimeout(a.ctx, siteCheckTimeout)
+	defer cancel()
+	err := a.SignInBrowser().Forget(ctx, id)
+	profiles, _ := filepath.Glob(filepath.Join(a.signInBrowserDir(), "profile-*"))
+	for _, dir := range profiles {
+		err = errors.Join(err, os.RemoveAll(dir))
+	}
+	if err != nil {
+		return fmt.Errorf("the sign-in browser keeps its session: %w", err)
+	}
+	return nil
+}
+
+// signInTraffic is the VPN switch the sign-in window for site falls under: that
+// of the requests which use the session afterwards.
+func signInTraffic(site sitelogin.Site) vpnconn.Traffic {
+	if site.ID == protectorSite || xfsOwnLoginSite(site.ID) != nil {
+		return vpnconn.Hosters
+	}
+	return vpnconn.Ytdlp
 }
 
 // SignInBrowserAvailable reports whether a browser is there to sign in with.
@@ -164,7 +197,7 @@ func (a *App) signInBrowserSession(site sitelogin.Site, jar string) any {
 // jar, so a session stored any other way since reads as not its own.
 func (a *App) signInBrowserJars() map[string]string {
 	out := map[string]string{}
-	b, err := os.ReadFile(filepath.Join(a.signInBrowserDir(), "sessions.json"))
+	b, err := sealed.ReadFile(filepath.Join(a.signInBrowserDir(), "sessions.json"))
 	if err == nil {
 		_ = json.Unmarshal(b, &out)
 	}
@@ -184,7 +217,7 @@ func (a *App) noteSignInBrowserJar(id, jar string) {
 	b, _ := json.Marshal(jars)
 	err := os.MkdirAll(a.signInBrowserDir(), 0o700)
 	if err == nil {
-		err = os.WriteFile(filepath.Join(a.signInBrowserDir(), "sessions.json"), b, 0o600)
+		err = sealed.Replace(filepath.Join(a.signInBrowserDir(), "sessions.json"), b, 0o600)
 	}
 	if err != nil {
 		log.Printf("sign-in browser: could not note where the %s session came from: %v", id, err)

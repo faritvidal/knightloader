@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -69,7 +70,7 @@ func registerSignInBrowser(reg *Registry, a *app.App) {
 	reg.Add(http.MethodGet, "/api/signinbrowser/stream",
 		"WebSocket of the open sign-in browser: its frames and state down, the user's pointer and keys up",
 		func(w http.ResponseWriter, r *http.Request) {
-			streamSignInBrowser(a, w, r)
+			streamSignInBrowser(reg, a, w, r)
 		})
 
 	reg.Add(http.MethodPost, "/api/signinbrowser/close",
@@ -84,7 +85,39 @@ func registerSignInBrowser(reg *Registry, a *app.App) {
 		})
 }
 
-func streamSignInBrowser(a *app.App, w http.ResponseWriter, r *http.Request) {
+// streams are the open streams that end with the sign-ins that let them in.
+type streams struct {
+	mu   sync.Mutex
+	next int
+	open map[int]context.CancelFunc
+}
+
+// add keeps cancel for endAll until the returned function drops it.
+func (s *streams) add(cancel context.CancelFunc) (drop func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open == nil {
+		s.open = map[int]context.CancelFunc{}
+	}
+	id := s.next
+	s.next++
+	s.open[id] = cancel
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.open, id)
+	}
+}
+
+func (s *streams) endAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, cancel := range s.open {
+		cancel()
+	}
+}
+
+func streamSignInBrowser(reg *Registry, a *app.App, w http.ResponseWriter, r *http.Request) {
 	// No InsecureSkipVerify: the library then requires Origin to match Host,
 	// as serveWS does.
 	c, err := websocket.Accept(w, r, nil)
@@ -95,22 +128,17 @@ func streamSignInBrowser(a *app.App, w http.ResponseWriter, r *http.Request) {
 	c.SetReadLimit(64 << 10)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	// As with the live stream, a reset in between must not miss this one.
+	if err := admitted(a, r, func() error {
+		drop := reg.browserStreams.add(cancel)
+		context.AfterFunc(ctx, drop)
+		return nil
+	}); err != nil {
+		c.Close(websocket.StatusPolicyViolation, "unauthorized")
+		return
+	}
 
-	go func() {
-		t := time.NewTicker(streamRecheck)
-		defer t.Stop()
-		for {
-			select {
-			case <-t.C:
-				if !stillAdmitted(a, r) {
-					cancel()
-					return
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
+	go endUnless(ctx, cancel, func() bool { return stillAdmitted(a, r) })
 	go func() {
 		defer cancel()
 		for {
@@ -130,6 +158,24 @@ func streamSignInBrowser(a *app.App, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Close(websocket.StatusNormalClosure, "")
+}
+
+// endUnless calls cancel once still reports that whoever opened a stream would
+// not be let in again, and returns when ctx ends.
+func endUnless(ctx context.Context, cancel context.CancelFunc, still func() bool) {
+	t := time.NewTicker(streamRecheck)
+	defer t.Stop()
+	for {
+		select {
+		case <-t.C:
+			if !still() {
+				cancel()
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // wsViewer shows the sign-in browser over a WebSocket. A write that cannot get

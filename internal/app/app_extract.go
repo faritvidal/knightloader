@@ -6,6 +6,7 @@ package app
 // wrong password or a full disk does not mean fetching the set again.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,10 +16,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
+	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -109,12 +113,11 @@ type unpackState struct {
 	jobs  map[string]*extractJob
 	order []string
 	busy  bool
+	// steps are the job states not yet on the event bus, oldest first, and
+	// stepMu is held by whoever publishes them, so they arrive in order.
+	steps  []ExtractJob
+	stepMu sync.Mutex
 }
-
-// filesAreLocal reports whether t's bytes landed on this machine; JD downloads
-// live on the JD machine. Every place that opens or renames a finished file
-// asks this rather than checking the resolver itself.
-func filesAreLocal(t *core.Task) bool { return t.Resolver != "jd" }
 
 // extractWanted resolves the unpacking switch: the task's own setting (from a
 // rule or the user), then its category, then the global setting. A category's
@@ -320,7 +323,7 @@ func (a *App) extractionDueLocked(done *core.Task, cfg settings.Settings) (*core
 // them it starts nothing, since the job would open the old paths. Caller holds
 // a.mu.
 func (a *App) extractNowLocked(done *core.Task, cfg settings.Settings) *core.Task {
-	if done.Status != core.StatusDone || !filesAreLocal(done) || a.relocating[done.ID] || a.usenetHeldLocked(done) {
+	if done.Status != core.StatusDone || a.relocating[done.ID] || a.usenetHeldLocked(done) {
 		return nil
 	}
 	target, path := a.extractionDueLocked(done, cfg)
@@ -494,12 +497,46 @@ func (a *App) enqueueExtractLocked(target *core.Task, path string) *extractJob {
 	}
 	st.jobs[job.ID] = job
 	st.order = append(st.order, job.ID)
+	a.noteStepLocked(job.ExtractJob)
 	a.pruneJobsLocked(st)
 	if !st.busy {
 		st.busy = true
 		a.spawn(a.runExtractions)
 	}
 	return job
+}
+
+// noteStepLocked puts the state j is in on the event bus once a.mu is free.
+// Caller holds a.mu.
+func (a *App) noteStepLocked(j ExtractJob) {
+	st := a.unpackLocked()
+	st.steps = append(st.steps, j)
+	a.spawn(func() {
+		st.stepMu.Lock()
+		defer st.stepMu.Unlock()
+		a.mu.Lock()
+		steps := st.steps
+		st.steps = nil
+		a.mu.Unlock()
+		for _, step := range steps {
+			a.fireExtract(script.TriggerExtractEvent, step)
+		}
+	})
+}
+
+// unpacksAhead counts the archives being unpacked and those next in line. While
+// a stream holds the line, only the one already open counts.
+func (a *App) unpacksAhead() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	held := a.extractHeldLocked()
+	n := 0
+	for _, j := range a.unpackLocked().jobs {
+		if j.Status == ExtractRunning || (j.Status == ExtractQueued && !held) {
+			n++
+		}
+	}
+	return n
 }
 
 // pruneJobsLocked drops the oldest finished jobs beyond keptExtractJobs. Live
@@ -560,6 +597,7 @@ func (a *App) runExtractions() {
 			refused = inData
 		}
 		snap := job.ExtractJob
+		a.noteStepLocked(snap)
 		a.mu.Unlock()
 
 		a.publishTasks(parts)
@@ -571,16 +609,41 @@ func (a *App) runExtractions() {
 			a.settleExtraction(id, opts, siblings, nil, refused)
 			continue
 		}
+		into := cmp.Or(opts.Dest, filepath.Dir(path))
+		full := false
 		out, err := extract.Run(ctx, extract.Request{
 			Path:    path,
 			Options: opts,
 			OnProgress: func(p extract.Progress) {
 				a.publishExtractProgress(id, p)
+				if !full && a.belowReserve(into, 0) {
+					full = true
+					cancel()
+				}
 			},
 		})
 		cancel()
+		if full && err != nil {
+			err = errUnpackNoRoom
+		}
 		a.settleExtraction(id, opts, siblings, out, err)
 	}
+}
+
+// errUnpackNoRoom is an unpacking stopped before it used up the space the
+// settings keep free. How much an archive unpacks to is its maker's choice.
+var errUnpackNoRoom = fmt.Errorf("unpacking stopped to keep the reserved disk space free: %w", syscall.ENOSPC)
+
+// belowReserve reports whether dir's volume, with size more bytes on it, has
+// less free than the settings keep free.
+func (a *App) belowReserve(dir string, size int64) bool {
+	cfg := a.Settings.Get()
+	keep := max(cfg.DiskReserve, cfg.DiskCriticalSpace)
+	if keep <= 0 {
+		return false
+	}
+	free, ok := freeSpace(dir)
+	return ok && free < uint64(keep)+uint64(size)
 }
 
 // beginUnpackLocked readies the parts of a job about to run and returns the
@@ -777,8 +840,13 @@ func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []st
 	a.sweepWorkRoot()
 	// A cancelled extraction does not fire: the user just pressed the button.
 	if !cancelled {
-		a.fireExtractDone(snap, snap.Status == ExtractFailed)
+		a.fireExtract(script.TriggerExtractDone, snap)
 	}
+	// Last, so a script that waits for an archive's end finds its files where
+	// they belong.
+	a.mu.Lock()
+	a.noteStepLocked(snap)
+	a.mu.Unlock()
 }
 
 // extractionParts returns the tasks of every part of a job's set.
@@ -823,10 +891,6 @@ func (a *App) StartExtraction(ids []string) error {
 	for _, id := range ids {
 		t := a.tasks[id]
 		if t == nil {
-			continue
-		}
-		if !filesAreLocal(t) {
-			refused = append(refused, fmt.Sprintf("%s was downloaded on another machine", t.Name))
 			continue
 		}
 		if t.Status == core.StatusExtracting {
@@ -891,6 +955,7 @@ func (a *App) AbortExtraction(jobID string) error {
 		j.Status = ExtractCancelled
 		j.EndedAt = time.Now()
 		snap := j.ExtractJob
+		a.noteStepLocked(snap)
 		var settled *taskCopy
 		if t := a.tasks[j.TaskID]; t != nil && t.Status == core.StatusExtracting {
 			// Nothing ran, so only the row needs to go back to done.
@@ -927,6 +992,7 @@ func (a *App) cancelUnpackLocked(taskID string) (settled []ExtractJob) {
 			j.Status = ExtractCancelled
 			j.EndedAt = time.Now()
 			settled = append(settled, j.ExtractJob)
+			a.noteStepLocked(j.ExtractJob)
 		}
 	}
 	return settled

@@ -259,3 +259,12 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestReadingADocumentEndsWithTheLastEntryThatIsTaken(t *testing.T) {
+	// What follows does not parse, so it was not read.
+	full := strings.Repeat("<item><link>http://a.example/x</link></item>", maxItems) + "<item"
+	f, err := Parse("http://a.example/", strings.NewReader("<rss><channel><title>T</title>"+full))
+	if err != nil || len(f.Items) != maxItems || f.Title != "T" {
+		t.Errorf("%d entries of %q, %v, want %d", len(f.Items), f.Title, err, maxItems)
+	}
+}

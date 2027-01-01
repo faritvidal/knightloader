@@ -30,9 +30,8 @@ import (
 // ResolverID is the routing id of the resolver and its backend.
 const ResolverID = "onedrive"
 
-// prio puts the client below every debrid service (43 and up) and above
-// JDownloader's own free mode (41), as every free client of KnightLoader's
-// own.
+// prio puts the client below every debrid service (43 and up), as every free
+// client of KnightLoader's own.
 const prio = 42
 
 // A share link names the kind of item in its path: /f/ on 1drv.ms or /:f:/
@@ -147,13 +146,6 @@ func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInf
 	return out
 }
 
-// A folder is walked no deeper than this, and one link stages no more files
-// than a MEGA folder does.
-const (
-	maxDepth   = 16
-	maxListing = 2000
-)
-
 // List opens a folder share into every file under it, subfolders included.
 // A file share yields nothing.
 func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, error) {
@@ -184,17 +176,17 @@ func (r Resolver) walk(ctx context.Context, g *guest, share, dir, name string, d
 		return err
 	}
 	for _, file := range f.Files {
-		if len(*out) >= maxListing {
+		if len(*out) >= resolver.MaxListing {
 			return nil
 		}
 		rel := strings.TrimPrefix(file.Path, g.path+"/")
 		*out = append(*out, resolver.Listing{URL: row(share, rel), Name: file.Name, Size: file.size(), Folder: name})
 	}
-	if depth+1 >= maxDepth {
+	if depth+1 >= resolver.MaxDepth {
 		return nil
 	}
 	for _, sub := range f.Folders {
-		if err := r.walk(ctx, g, share, sub.Path, path.Join(name, sub.Name), depth+1, out); err != nil {
+		if err := r.walk(ctx, g, share, sub.Path, resolver.Subfolder(name, sub.Name), depth+1, out); err != nil {
 			return err
 		}
 	}

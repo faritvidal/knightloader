@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 const feedHead = `<?xml version="1.0" encoding="UTF-8"?>
@@ -288,5 +291,35 @@ func TestRememberedResultsAreFoundByIDUntilTheyExpire(t *testing.T) {
 	now = now.Add(61 * time.Minute)
 	if _, ok := hits.Find("c"); ok {
 		t.Fatal("a result outlived its hour")
+	}
+}
+
+func TestAPublicIndexersLinkIntoTheHomeNetworkIsNotFetched(t *testing.T) {
+	inside := newIndexer(t)
+	c := New(Indexer{Name: "x", URL: "https://203.0.113.5"}, nil)
+	_, err := c.FetchNZB(t.Context(), inside.URL+"/getnzb/a.nzb")
+	var e *Error
+	if !errors.As(err, &e) || !strings.Contains(e.Detail, httpx.ErrRefused.Error()) {
+		t.Errorf("err = %v, want the address refused", err)
+	}
+}
+
+func TestARefusalThatQuotesTheKeyIsShownWithoutIt(t *testing.T) {
+	const key = "a key/1"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `<error code="100" description="no user %s for ?%s"/>`, key, html.EscapeString(r.URL.RawQuery))
+	}))
+	defer srv.Close()
+	_, err := New(Indexer{Name: "x", URL: srv.URL, APIKey: key}, nil).Search(t.Context(), Query{Text: "a"})
+	if err == nil || strings.Contains(err.Error(), key) || strings.Contains(err.Error(), url.QueryEscape(key)) {
+		t.Errorf("err = %v, want a refusal without the key", err)
+	}
+}
+
+func TestOneAnswerGivesNoMoreResultsThanAnyIndexerSends(t *testing.T) {
+	ix := newIndexer(t, strings.Repeat(item("A", "a", 1, "", 0), maxResults+1))
+	rs, err := New(Indexer{Name: "x", URL: ix.URL, APIKey: "secret-key"}, nil).Search(t.Context(), Query{Text: "a"})
+	if err != nil || len(rs) != maxResults {
+		t.Errorf("%d results, %v, want %d", len(rs), err, maxResults)
 	}
 }

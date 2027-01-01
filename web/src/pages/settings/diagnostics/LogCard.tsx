@@ -14,14 +14,14 @@ import {
 } from '../../../components/ui';
 import { Dropdown } from '../../../components/Dropdown';
 import { SearchToggle } from '../../../components/SearchToggle';
-import { LogFileSection } from './LogFile';
+import { LogFile } from './LogFile';
 import { useLogTail } from './useLogTail';
 
 /**
  * LogCard shows the log with a search box, a source picker and a switch that
- * follows the newest line, and below it the copy on disk. It filters by source
- * because the log calls carry no severity, and it filters locally so no line
- * is lost by changing the filter.
+ * follows the newest line, and under it the copy on disk. It filters by source
+ * because the log calls carry no severity, and it filters locally so no line is
+ * lost by changing the filter.
  */
 export function LogCard({ hue }: { hue: number }) {
   const { t } = useT();
@@ -75,7 +75,7 @@ export function LogCard({ hue }: { hue: number }) {
               { value: OTHER, label: t('settings.diagnostics.logSourceOther') },
             ]}
           />
-          <InfoBubble tip={t('settings.diagnostics.logSourceHint')} label={t('settings.diagnostics.logSource')} />
+          <InfoBubble tip={t('settings.diagnostics.logSourceHint')} />
         </span>
       </div>
 
@@ -132,8 +132,7 @@ export function LogCard({ hue }: { hue: number }) {
           ))}
         </pre>
       )}
-
-      <LogFileSection hue={hue} capacity={capacity} />
+      <LogFile hue={hue} capacity={capacity} />
     </Card>
   );
 }

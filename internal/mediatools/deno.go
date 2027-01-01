@@ -62,7 +62,7 @@ func LoadDenoRecord(dataDir string) (*DenoRecord, error) {
 // fetched copy, which the daily update keeps current, then KL_DENO, then PATH.
 // With none of the three it returns the bare name and SourceNone.
 func ResolveDeno(dataDir string) (string, Source) {
-	if dataDir != "" {
+	if dataDir != "" && !SystemOnly() {
 		if fi, err := os.Stat(DenoPath(dataDir)); err == nil && fi.Mode().IsRegular() {
 			return DenoPath(dataDir), SourceManaged
 		}

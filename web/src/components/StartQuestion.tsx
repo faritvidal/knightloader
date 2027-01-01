@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { Checkbox } from '@glimstone/react/Checkbox';
 import { useT } from '../lib/i18n';
 import { IconClose, IconPlay } from '../lib/icons';
+import { SettingRow } from '../pages/settings/controls';
 import { Tabs } from './Tabs';
-import { Button, Checkbox, InfoBubble, Modal } from './ui';
+import { Button, InfoBubble, Modal } from './ui';
 
 type Answer = 'include' | 'exclude';
 
@@ -83,12 +85,24 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
     });
   return (
     <Modal
+      art="start"
       title={t('collector.startAsk.title')}
       hint={t('collector.startAsk.hint')}
+      sub={counts.others > 0 && t('collector.startAsk.others')}
+      aside={
+        <>
+          <Checkbox
+            className="text-sm text-stone-textSub"
+            label={t('dialog.dontShowAgain')}
+            checked={remember}
+            onChange={setRemember}
+          />
+          <InfoBubble tip={t('collector.startAsk.rememberHint')} />
+        </>
+      }
       onClose={() => onAnswer(null)}
       footer={
         <>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => onAnswer(null)} />
           <Button autoFocus icon={<IconPlay />} onClick={start}>
             {t('task.start')}
@@ -96,10 +110,9 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         {counts.offline > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-stone-text">{t('collector.startAsk.offline', { n: counts.offline })}</p>
+          <SettingRow control="long" label={t('collector.startAsk.offline', { n: counts.offline })}>
             <Tabs
               variant="well"
               size="sm"
@@ -108,11 +121,10 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
               onSelect={(id) => setOffline(id as Answer)}
               items={choices}
             />
-          </div>
+          </SettingRow>
         )}
         {counts.dupes > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-stone-text">{t('collector.startAsk.dupes', { n: counts.dupes })}</p>
+          <SettingRow control="long" label={t('collector.startAsk.dupes', { n: counts.dupes })}>
             <Tabs
               variant="well"
               size="sm"
@@ -121,13 +133,8 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
               onSelect={(id) => setDupes(id as Answer)}
               items={choices}
             />
-          </div>
+          </SettingRow>
         )}
-        {counts.others > 0 && <p className="text-sm text-stone-textSub">{t('collector.startAsk.others')}</p>}
-        <span className="flex items-center">
-          <Checkbox label={t('dialog.dontShowAgain')} checked={remember} onChange={setRemember} />
-          <InfoBubble tip={t('collector.startAsk.rememberHint')} />
-        </span>
       </div>
     </Modal>
   );

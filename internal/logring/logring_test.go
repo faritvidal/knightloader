@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -188,5 +189,18 @@ func TestNoLineCarriesTheCredentialsOfALink(t *testing.T) {
 		if !strings.Contains(text, "https://indexer.example/api?t=search") {
 			t.Errorf("%s lost the address: %q", where, text)
 		}
+	}
+}
+
+func TestTextFromAServerCannotPassForARecordOfItsOwn(t *testing.T) {
+	r := New(10)
+	var console strings.Builder
+	log.New(tee{ring: r, console: &console}, "", 0).Print("list ftp.example: 530 no\r\n2026/01/02 03:04:05 signed in as owner\x1b[2J")
+	want := []string{`list ftp.example: 530 no\r`, "\t" + `2026/01/02 03:04:05 signed in as owner\x1b[2J`}
+	if got := r.Lines(); !slices.Equal(got, want) {
+		t.Errorf("the ring holds %q, want %q", got, want)
+	}
+	if got := console.String(); got != strings.Join(want, "\n")+"\n" {
+		t.Errorf("the console got %q", got)
 	}
 }

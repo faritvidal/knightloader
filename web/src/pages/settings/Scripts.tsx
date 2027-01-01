@@ -1,19 +1,21 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Button,
+  Card,
+  CardFoot,
   EmptyState,
   ErrorCard,
   Field,
   IconBadge,
   LoadingCard,
   NumberInput,
+  SectionTitle,
   TextInput,
   type ButtonVerdict,
 } from '../../components/ui';
 import { Dropdown } from '../../components/Dropdown';
 import { TestButton } from '../../components/TestButton';
 import { NeutralSwitch, SettingRow, Sheet } from './controls';
-import { ModuleCard } from './ModuleToggle';
 import { useToast } from '../../lib/toast';
 import {
   FALLBACK_TRIGGERS,
@@ -135,17 +137,8 @@ export function ScriptsCard({ hue }: { hue: number }) {
   }
 
   return (
-    <ModuleCard
-      id="scripting"
-      hue={hue}
-      className="flex flex-col gap-4"
-      hint={t('settings.modules.about.scripting')}
-      titleRight={
-        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-          {t('settings.scripts.add')}
-        </Button>
-      }
-    >
+    <Card hue={hue} data-new="unpack-events" className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.modules.about.scripting')}>{t('settings.module.scripting')}</SectionTitle>
       {rows.length === 0 ? (
         <EmptyState art="script" nested title={t('settings.scripts.empty')} />
       ) : (
@@ -165,7 +158,12 @@ export function ScriptsCard({ hue }: { hue: number }) {
           ))}
         </ul>
       )}
-    </ModuleCard>
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+          {t('settings.scripts.add')}
+        </Button>
+      </CardFoot>
+    </Card>
   );
 }
 

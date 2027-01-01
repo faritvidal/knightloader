@@ -278,3 +278,16 @@ func TestTrimOutputCaps(t *testing.T) {
 		t.Errorf("a cut output must say it was cut, got %q", got[len(got)-10:])
 	}
 }
+
+func TestRedactInFindsTheValueInsideAnArgument(t *testing.T) {
+	spec := CommandSpec{Program: "/usr/bin/wget", Args: []string{"--token=s3cr3t-token", "--header=Authorization: Bearer abc123", "--tries=1"}}
+	out := spec.RedactIn("token s3cr3t-token refused, sent Bearer abc123 as abc123 in 1 try")
+	for _, secret := range []string{"s3cr3t-token", "abc123"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("%q is left in %q", secret, out)
+		}
+	}
+	if !strings.Contains(out, "in 1 try") {
+		t.Errorf("the output became unreadable: %q", out)
+	}
+}

@@ -211,7 +211,7 @@ func TestRemovingWithFilesDeletesTheFileTheTaskRecorded(t *testing.T) {
 	}
 	a.mu.Unlock()
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(mine) {
 		t.Error("the task's own file survived a removal with files")
@@ -235,7 +235,7 @@ func sharedFileTasks(t *testing.T, a *App, mine, theirs string) {
 		Status: core.StatusDone, Enabled: true, Size: 2048, File: theirs,
 	}
 	a.mu.Unlock()
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 }
 
 // A folder reached through a symlink, or a bind mount, holds the same file
@@ -827,7 +827,7 @@ func TestRemovingWithFilesAfterARestartDeletesAFinishedDownloadOfUnknownSize(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { after.Close() })
-	after.Remove("1", true)
+	after.Remove("1", EraseFiles)
 
 	if fileExists(done.File) {
 		t.Error("the finished file survived a removal with files")
@@ -844,7 +844,7 @@ func TestAFinishedDownloadOfUnknownSizeSparesAFileOfAnotherLengthAtItsPath(t *te
 	}
 	a.mu.Unlock()
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(theirs) {
 		t.Error("a file that is not the length this download finished with was deleted")
@@ -863,7 +863,7 @@ func TestRemovingWithFilesDeletesTheEmptyFileOfAnEmptyDownload(t *testing.T) {
 	}
 	a.mu.Unlock()
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(empty) {
 		t.Error("the empty file of a download that finished empty survived a removal with files")
@@ -891,8 +891,8 @@ func TestAnEmptyFileIsSparedUnlessItIsAFinishedDownloadsOwn(t *testing.T) {
 	}
 	a.mu.Unlock()
 
-	a.Remove("1", true)
-	a.Remove("2", true)
+	a.Remove("1", EraseFiles)
+	a.Remove("2", EraseFiles)
 
 	if !fileExists(paused) {
 		t.Error("an empty file was taken for the download of a task that never finished")
@@ -919,7 +919,7 @@ func TestRemovingAYtdlpVideoWithFilesTakesItsNFOAlong(t *testing.T) {
 	}
 	a.mu.Unlock()
 
-	a.Remove("2", true)
+	a.Remove("2", EraseFiles)
 	if fileExists(thumb) {
 		t.Error("the thumbnail survived a removal with files")
 	}
@@ -927,7 +927,7 @@ func TestRemovingAYtdlpVideoWithFilesTakesItsNFOAlong(t *testing.T) {
 		t.Fatal("removing the thumbnail row deleted the video's .nfo")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 	if fileExists(video) {
 		t.Error("the video survived a removal with files")
 	}
@@ -953,7 +953,7 @@ func TestTheNFOTwoYtdlpRowsShareGoesWithTheLastOfThem(t *testing.T) {
 	}
 	a.mu.Unlock()
 
-	a.Remove("2", true)
+	a.Remove("2", EraseFiles)
 	if fileExists(audio) {
 		t.Error("the audio file survived a removal with files")
 	}
@@ -961,7 +961,7 @@ func TestTheNFOTwoYtdlpRowsShareGoesWithTheLastOfThem(t *testing.T) {
 		t.Fatal("removing the audio row deleted the .nfo the video row still has")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 	if fileExists(nfo) {
 		t.Error("the .nfo survived the removal of the last row that had it")
 	}
@@ -1010,7 +1010,7 @@ func TestAYtdlpDownloadRemovedWithFilesAfterARestartTakesWhatItWrote(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = b.Close() })
-	b.Remove("video", true)
+	b.Remove("video", EraseFiles)
 	for _, f := range left["video"] {
 		if fileExists(f) {
 			t.Errorf("%s survived the removal with files after a restart", filepath.Base(f))
@@ -1022,7 +1022,7 @@ func TestAYtdlpDownloadRemovedWithFilesAfterARestartTakesWhatItWrote(t *testing.
 		}
 	}
 
-	b.Remove("audio", true)
+	b.Remove("audio", EraseFiles)
 	for _, f := range append(left["audio"], info) {
 		if fileExists(f) {
 			t.Errorf("%s survived the removal of the last row that had it", filepath.Base(f))
@@ -1066,7 +1066,7 @@ func TestASubtitleRowRemovedWithFilesTakesEveryLanguageItWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = b.Close() })
-	b.Remove("subs", true)
+	b.Remove("subs", EraseFiles)
 	for _, f := range []string{de, fr} {
 		if fileExists(f) {
 			t.Errorf("%s survived the removal with files", filepath.Base(f))
@@ -1160,7 +1160,7 @@ func renamedBesideAnother(t *testing.T) (*App, string) {
 func TestRemovingARenamedDownloadWithItsFilesSparesTheFileNowAtItsOldName(t *testing.T) {
 	a, dir := renamedBesideAnother(t)
 
-	a.Remove("renamed", true)
+	a.Remove("renamed", EraseFiles)
 
 	if got, err := os.ReadFile(filepath.Join(dir, "nocd")); err != nil || string(got) != "the other download" {
 		t.Errorf("the other download's file reads %q, %v", got, err)
@@ -1188,7 +1188,7 @@ func removeAudioAt(t *testing.T, a *App, folder, rel string) string {
 	file := fileBytes(t, filepath.Join(folder, rel), 512)
 	putTask(t, a, core.Task{ID: "audio", URL: "https://media.example/license", Name: "NA-LICENSE", Dir: folder,
 		Resolver: "ytdlp", Variant: "audio", Status: core.StatusDone, Enabled: true, Size: 512, File: file})
-	a.Remove("audio", true)
+	a.Remove("audio", EraseFiles)
 	if fileExists(file) {
 		t.Fatal("the file survived a removal with files")
 	}
@@ -1269,7 +1269,7 @@ func TestADeletedDownloadOutsideItsOwnFolderTakesNoFolderWithIt(t *testing.T) {
 	putTask(t, a, core.Task{ID: "audio", URL: "https://media.example/license", Name: "NA-LICENSE", Dir: dir,
 		Resolver: "ytdlp", Variant: "audio", Status: core.StatusDone, Enabled: true, Size: 512, File: file})
 
-	a.Remove("audio", true)
+	a.Remove("audio", EraseFiles)
 
 	if fileExists(file) {
 		t.Fatal("the file survived a removal with files")

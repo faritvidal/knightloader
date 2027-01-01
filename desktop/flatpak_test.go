@@ -66,42 +66,53 @@ func TestEveryDataFolderGetsALockDBusAccepts(t *testing.T) {
 	}
 }
 
-func TestAFlatpakNeverUpdatesItself(t *testing.T) {
-	t.Setenv("FLATPAK_ID", flatpakID)
-	asked := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case asked <- struct{}{}:
-		default:
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
+func TestACopySomebodyElseInstallsNeverUpdatesItself(t *testing.T) {
+	for _, c := range []struct {
+		name, env, value string
+		refusal          error
+	}{
+		{"Flatpak", "FLATPAK_ID", flatpakID, errUpdatesFromStore},
+		{"Linux package", "KL_PACKAGED", "1", errUpdatesFromPackage},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("FLATPAK_ID", "")
+			t.Setenv(c.env, c.value)
+			asked := make(chan struct{}, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				select {
+				case asked <- struct{}{}:
+				default:
+				}
+				http.NotFound(w, r)
+			}))
+			defer srv.Close()
 
-	first, version := firstCheck, buildinfo.Version
-	firstCheck, buildinfo.Version = 0, "v2.8.0"
-	t.Cleanup(func() { firstCheck, buildinfo.Version = first, version })
+			first, version := firstCheck, buildinfo.Version
+			firstCheck, buildinfo.Version = 0, "v2.8.0"
+			t.Cleanup(func() { firstCheck, buildinfo.Version = first, version })
 
-	up := newUpdater(t.Logf, func(string) {})
-	up.u.API = srv.URL
-	up.u.Client = srv.Client()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		up.run(ctx, func() bool { return true })
-		close(done)
-	}()
+			up := newUpdater(t.Logf, func(string) {})
+			up.u.API = srv.URL
+			up.u.Client = srv.Client()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := make(chan struct{})
+			go func() {
+				up.run(ctx, func() bool { return true })
+				close(done)
+			}()
 
-	select {
-	case <-done:
-	case <-asked:
-		t.Fatal("a Flatpak looked for a release to replace itself with")
-	case <-time.After(5 * time.Second):
-		t.Fatal("a Flatpak keeps waiting to update itself")
-	}
+			select {
+			case <-done:
+			case <-asked:
+				t.Fatal("it looked for a release to replace itself with")
+			case <-time.After(5 * time.Second):
+				t.Fatal("it keeps waiting to update itself")
+			}
 
-	if err := up.install(ctx, false); !errors.Is(err, errUpdatesFromStore) {
-		t.Errorf("Install in a Flatpak = %v, want errUpdatesFromStore", err)
+			if err := up.install(ctx, false); !errors.Is(err, c.refusal) {
+				t.Errorf("Update now = %v, want %v", err, c.refusal)
+			}
+		})
 	}
 }

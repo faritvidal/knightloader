@@ -6,3 +6,5 @@ import "os/exec"
 
 // Apply does nothing outside Windows, where starting a program opens no window.
 func Apply(*exec.Cmd) {}
+
+func quoteBatch(*exec.Cmd) {}

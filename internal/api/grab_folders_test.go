@@ -104,8 +104,9 @@ func TestSonarrsCleanupOfAGrabFromSABnzbdLeavesEverythingElse(t *testing.T) {
 			var order []string
 			for i, release := range []string{c.first, c.other} {
 				file := fmt.Sprintf("%s.%d.mkv", release, i)
-				payload := []byte("<links><item>" + episodes.URL + "/" + file + "</item></links>")
-				_, add := sabAddFile(t, srv, key, release+".nzb", "tv", payload)
+				_, add := sabGet(t, srv, key, map[string]string{
+					"mode": "addurl", "name": episodes.URL + "/" + file, "nzbname": release, "cat": "tv",
+				})
 				id := nzoIDOf(t, add)
 				grabs[id] = file
 				order = append(order, id)

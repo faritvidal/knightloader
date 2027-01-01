@@ -32,6 +32,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compile } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -89,6 +90,7 @@ let shared = { tasks: [{ id: 't1' }], opening: [] };
 // What the instance says a link offers: null for a link it does not give
 // yt-dlp, as GET /api/ytdlp/link answers one with a 400.
 let menus = null;
+let looked = [];
 class ApiError extends Error {
   constructor(message, status, code) {
     super(message);
@@ -96,20 +98,23 @@ class ApiError extends Error {
     this.code = code;
   }
 }
+let clipboard = '';
 const modules = {
   react: React,
   'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
   'react-native': {
     ActivityIndicator: 'ActivityIndicator',
     Image: 'Image',
+    FlatList: 'FlatList',
     ScrollView: 'ScrollView',
     View: 'View',
     StyleSheet: { create: (styles) => styles },
   },
+  'expo-clipboard': { getStringAsync: async () => clipboard },
   '../api/client': {
     ApiError,
-    addSharedText: async (conn, text, title) => {
-      sent.push({ conn: conn.id, text, title });
+    addSharedText: async (conn, text, title, from) => {
+      sent.push({ conn: conn.id, text, title, from });
       if (sendFails) throw sendFails;
       return shared;
     },
@@ -126,9 +131,12 @@ const modules = {
     editRefusal: () => null,
   },
   '../api/videoLink': {
-    fetchLinkMenus: async () => menus,
-    addVideo: async (conn, url, choice, _base, title) => {
-      sent.push({ conn: conn.id, url, choice, title });
+    fetchLinkMenus: async (_conn, _url, _base, page) => {
+      looked.push(page);
+      return menus;
+    },
+    addVideo: async (conn, url, choice, _base, title, page) => {
+      sent.push({ conn: conn.id, url, choice, title, page });
       if (sendFails) throw sendFails;
       return [{ id: 't1' }];
     },
@@ -137,10 +145,11 @@ const modules = {
   '../components/VideoChoice': { VideoChoice: 'VideoChoice', VideoPicker: 'VideoPicker' },
   '../storage/connections': { listConnections: async () => connections },
   '../watch/watch': { startWatch: async () => {} },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, corners: { card: {} } }) },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, corners: { card: {} }, hueAt: () => null }) },
   '../theme/layout': { useScreenTop: () => 56 },
   '../theme/tokens': { TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t }) },
+  '../components/ButtonRow': { ButtonRow: 'ButtonRow' },
   '../components/glim': {
     CardButton: 'CardButton',
     DefaultBadge: 'DefaultBadge',
@@ -152,11 +161,11 @@ const modules = {
   '../components/TaskEdit': {},
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
   '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },
-  '../components/IconBadge': { Connect: 'Connect', Cross: 'Cross', Plus: 'Plus' },
+  '../components/IconBadge': { Connect: 'Connect', Cross: 'Cross', Paste: 'Paste', Plus: 'Plus' },
   '../components/InfoTip': { InfoTip: 'InfoTip' },
   '../components/Moving': { Arrive: 'Arrive' },
+  '../components/rows': { Conn: 'Conn' },
   '../components/Text': { Text: 'Text', TextInput: 'TextInput' },
-  '../../assets/android-icon-foreground.png': 1,
 };
 
 const babel = require('@babel/core');
@@ -201,6 +210,7 @@ function draw(node, out) {
   if (props.onChangeText) out.fields.push(props);
   if (props.onChoice) out.pickers.push({ type, props });
   if (props.label) out.words.push(props.label);
+  if (type === 'FlatList') draw(props.data.map((item) => props.renderItem({ item })), out);
   draw(props.children, out);
   return out;
 }
@@ -242,7 +252,7 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const s = await open([home]);
   const shown = await s.settle();
   if (sent.length) fail('with one instance paired, a share is sent before anybody taps anything');
-  const card = shown.presses.find((p) => p.type === 'CardButton');
+  const card = shown.presses.find((p) => p.type === 'Conn');
   if (!card) {
     fail('with one instance paired, the screen offers no instance to tap');
   } else {
@@ -260,18 +270,32 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
 }
 
 {
+  sendFails = null;
+  const links = Array.from({ length: 12 }, (_, i) => `https://files.example/${i}`);
+  const posted = () => ShareScreen({ text: links.join('\n'), title: 'A page', passwords: ['pw'], page: 'https://page.example', onOpen() {}, onConnect() {}, onClose() {} });
+  const shown = await (await open([home], posted)).settle();
+  if (!links.every((l) => shown.words.includes(l))) fail('links a page posted cannot all be read before the tap');
+  if (!shown.words.includes(t('cnl.arrivedCount', { n: 12 }))) fail('the screen does not say how many links a page posted');
+  const s = await open([home], posted);
+  (await s.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
+  await s.settle();
+  const from = { passwords: ['pw'], origin: 'cnl', page: 'https://page.example' };
+  if (JSON.stringify(sent[0]?.from) !== JSON.stringify(from)) fail(`links a page posted go out as ${JSON.stringify(sent[0]?.from)}, without the page`);
+}
+
+{
   const reason = 'relay: this connection predates encrypted frames - add it again with your phrase';
   sendFails = new Error(reason);
   const s = await open([home, office]);
   const shown = await s.settle();
-  shown.presses.find((p) => p.type === 'CardButton')?.props.onPress();
+  shown.presses.find((p) => p.type === 'Conn')?.props.onPress();
   const after = await s.settle();
   const said = after.words.join(' ');
   if (!said.includes(reason)) fail(`a share the relay could not carry says "${said}" and drops the reason "${reason}"`);
 
   sendFails = new ApiError('link filter refused it', 400);
   const again = await open([home]);
-  (await again.settle()).presses.find((p) => p.type === 'CardButton')?.props.onPress();
+  (await again.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
   if (!(await again.settle()).words.join(' ').includes('link filter refused it')) fail("a refused share drops the instance's own sentence");
 }
 
@@ -279,7 +303,7 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   sendFails = null;
   shared = { tasks: [], opening: ['https://www.keeplinks.org/p16/abc'] };
   const s = await open([home]);
-  (await s.settle()).presses.find((p) => p.type === 'CardButton')?.props.onPress();
+  (await s.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
   const said = (await s.settle()).words.join(' ');
   shared = { tasks: [{ id: 't1' }], opening: [] };
   if (said.includes(t('share.none'))) fail(`a shared protected page says "${said}" although the instance is opening it`);
@@ -293,7 +317,7 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const said = shown.words.join(' ');
   if (!said.includes(t('share.fileUnreadable'))) fail(`a shared file with no text in it says "${said}" instead of why nothing came of it`);
   if (said.includes(UNREADABLE_FILE)) fail('a shared file with no text in it shows the marker the app passes it on with');
-  if (shown.presses.some((p) => p.type === 'CardButton')) fail('a shared file with no text in it still offers to send it to an instance');
+  if (shown.presses.some((p) => p.type === 'Conn')) fail('a shared file with no text in it still offers to send it to an instance');
   if (!shown.presses.some((p) => p.label === en['share.close'])) fail('a shared file with no text in it leaves no way back');
 }
 
@@ -329,7 +353,7 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const s = await open([home], () =>
     ShareScreen({ text: 'https://video.example/watch?v=1', title: 'A film', onOpen() {}, onConnect() {}, onClose() {} }),
   );
-  (await s.settle()).presses.find((p) => p.type === 'CardButton')?.props.onPress();
+  (await s.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
   const choosing = await s.settle();
   const picker = choosing.pickers.find((p) => p.type === 'VideoPicker');
   if (sent.length) fail('a shared video went in before its format was picked');
@@ -339,6 +363,17 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   await s.settle();
   const want = { conn: 'home', url: 'https://video.example/watch?v=1', choice: { variants: ['audio'], audioFormat: 'opus' }, title: 'A film' };
   if (JSON.stringify(sent) !== JSON.stringify([want])) fail(`a shared video went in as ${JSON.stringify(sent)}`);
+
+  looked = [];
+  const posted = await open([home], () =>
+    ShareScreen({ text: 'https://video.example/watch?v=1', title: 'A page', page: 'https://page.example', onOpen() {}, onConnect() {}, onClose() {} }),
+  );
+  (await posted.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
+  const offered = await posted.settle();
+  offered.pickers[0]?.props.onChoice({ variants: ['video'] });
+  offered.presses.find((p) => p.label === en['addDownload.button'])?.props.onPress();
+  await posted.settle();
+  if (looked[0] !== 'https://page.example' || sent[0]?.page !== 'https://page.example') fail('a video a page posted is looked at or added without the page');
 
   const typed = await open([], () => AddDownloadScreen({ conn: home, onDone() {} }));
   (await typed.settle()).fields[0]?.onChangeText('https://video.example/watch?v=1');
@@ -354,7 +389,38 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const two = await open([], () => AddDownloadScreen({ conn: home, onDone() {} }));
   (await two.settle()).fields[0]?.onChangeText('https://a.example/1\nhttps://b.example/2');
   if ((await two.settle()).pickers[0]?.props.url !== null) fail('several links are looked at as one video');
+
+  const pasted = await open([], () => AddDownloadScreen({ conn: home, onDone() {} }));
+  const paste = async () => {
+    (await pasted.settle()).presses.find((p) => p.label === en['relay.pasteButton'])?.props.onPress();
+    return (await pasted.settle()).fields[0]?.value;
+  };
+  clipboard = 'https://a.example/1\n';
+  if ((await paste()) !== 'https://a.example/1') fail('the paste button does not put the clipboard into the field');
+  clipboard = 'https://b.example/2';
+  if ((await paste()) !== 'https://a.example/1\nhttps://b.example/2') fail('a second paste does not start a line of its own');
   menus = null;
+}
+
+{
+  const asked = [];
+  const { addVideo, fetchLinkMenus } = compile(join(here, 'src', 'api', 'videoLink.ts'), {
+    './client': { request: async (_conn, _base, path, init) => void asked.push(init ? JSON.parse(init.body) : path) },
+    '../net/localHost': compile(join(here, 'src', 'net', 'localHost.ts'), {}),
+  });
+  const ask = async (page) => {
+    asked.length = 0;
+    await fetchLinkMenus(home, 'https://video.example/1', '/api', page);
+    return asked.find((path) => path.startsWith('/ytdlp/link'));
+  };
+  const plain = '/ytdlp/link?url=https%3A%2F%2Fvideo.example%2F1';
+  const lookups = [await ask(), await ask('http://nas.local'), await ask('https://page.example'), await ask('null')];
+  if (JSON.stringify(lookups) !== JSON.stringify([plain, plain, `${plain}&publicLinks=1`, `${plain}&publicLinks=1`])) {
+    fail(`the look at a video asks ${JSON.stringify(lookups)}, and one for a web page has to stay on the internet`);
+  }
+  asked.length = 0;
+  await addVideo(home, 'https://video.example/1', { variants: ['video'] }, '/api', 'A page', 'null');
+  if (asked[0].origin !== 'cnl' || asked[0].page !== 'null') fail(`a video a page posted is added as ${JSON.stringify(asked[0])}`);
 }
 
 {

@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/parleyport/kit/member"
 )
 
 // groupRoutes are the routes a member of this instance's phrase group reaches,
@@ -29,6 +29,21 @@ var groupRoutes = map[string]bool{
 	"GET /api/instances":        true,
 	"GET /api/remote-access":    true,
 
+	// A request of a window another instance opened here. The handler
+	// answers an approved instance alone.
+	"GET " + remotePeerPath:  true,
+	"POST " + remotePeerPath: true,
+	// A phone's window on another instance of the group: opening it, its
+	// requests and closing it. The handlers answer a phone alone, and a
+	// window's key only the phone it was made for.
+	"POST /api/connect/members/{id}/window":         true,
+	"POST /api/connect/members/{id}/window/{key}":   true,
+	"DELETE /api/connect/members/{id}/window/{key}": true,
+
+	// Where a phone waits for this instance on the local network. The handler
+	// answers a phone alone.
+	"POST /api/connect/dial": true,
+
 	// The phones and browsers of the group, which the phone app and the
 	// extension list beside the instances.
 	"GET /api/group/apps": true,
@@ -39,6 +54,9 @@ var groupRoutes = map[string]bool{
 	// How this instance is doing, which every member of a fortress may read.
 	"/api/fortress/v1/status": true,
 	"/api/fortress/v1/log":    true,
+	// The bug report, which the phone saves together with its own facts.
+	// A limit below keeps it from the other members.
+	"GET /api/diagnostics/bundle": true,
 
 	// Adding links. A folder outside the download folders is refused below.
 	// The extension's video menu first asks what a video offers, and the
@@ -85,6 +103,9 @@ var groupRoutes = map[string]bool{
 	"GET /api/uistate/views": true,
 	"PUT /api/uistate/views": true,
 
+	// What the member's card says under its name.
+	"GET /api/system/about": true,
+
 	// The list and what the rows do. Showing a member's downloads without
 	// being able to stop them would be half a connection.
 	"GET /api/tasks":                     true,
@@ -92,6 +113,7 @@ var groupRoutes = map[string]bool{
 	"POST /api/tasks/backends":           true,
 	"POST /api/tasks/category":           true,
 	"POST /api/tasks/delete":             true,
+	"POST /api/tasks/disk-weight":        true,
 	"POST /api/tasks/enabled":            true,
 	"POST /api/tasks/force":              true,
 	"POST /api/tasks/hold":               true,
@@ -186,20 +208,23 @@ var groupRoutes = map[string]bool{
 // member may do. Each reports whether the call stays within it; body is the
 // request body, already read.
 var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool{
+	// The bug report carries the log and the settings, which a phone of the
+	// owner's may read and another instance may not.
+	"GET /api/diagnostics/bundle": func(_ *app.App, r *http.Request, _ []byte) bool {
+		return fromPhone(r)
+	},
 	// Where files land on the host is configuration, so a member picks only
 	// among the folders the owner set up.
 	"POST /api/links":         insideDownloadFolders,
 	"POST /api/tasks/options": insideDownloadFolders,
-	// Removing rows can be undone; erasing what was downloaded cannot.
-	"POST /api/tasks/delete": func(_ *app.App, _ *http.Request, body []byte) bool {
-		var b struct {
-			Files bool `json:"files"`
-		}
-		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
-		return !b.Files
+	// Removing rows can be undone, erasing what was downloaded cannot. A phone
+	// the owner approved may do it, and asks first.
+	"POST /api/tasks/delete": func(_ *app.App, r *http.Request, body []byte) bool {
+		var b eraseChoice
+		return peek(body, &b) && b.erase() == app.EraseNothing || fromPhone(r)
 	},
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
-		return r.URL.Query().Get("files") != "1"
+		return r.URL.Query().Get("files") != "1" || fromPhone(r)
 	},
 	// A finished download, unpacked or still being unpacked, is erased before
 	// it is fetched again, and the hoster may no longer have it.
@@ -207,7 +232,9 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 		var b struct {
 			IDs []string `json:"ids"`
 		}
-		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
+		if !peek(body, &b) {
+			return false
+		}
 		named := map[string]bool{}
 		for _, id := range b.IDs {
 			named[id] = true
@@ -221,17 +248,18 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	},
 }
 
-// insideDownloadFolders reports whether the folder a body names, if any, lies
-// in a folder downloads already go to. It decodes the way decodeJSON does, so
-// no body reads one way here and another in the handler.
+// fromPhone reports whether r comes from a phone of the group. The group serves
+// the calls of approved members alone.
+func fromPhone(r *http.Request) bool {
+	c, ok := memberOf(r)
+	return ok && c.Kind == member.KindMobile
+}
+
+// insideDownloadFolders reports whether the folders a body names, if any, lie
+// in folders downloads already go to.
 func insideDownloadFolders(a *app.App, _ *http.Request, body []byte) bool {
-	var b struct {
-		Dir *string `json:"dir"`
-	}
-	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil || b.Dir == nil {
-		return true
-	}
-	return a.InsideDownloadFolders(*b.Dir)
+	var b folderChoice
+	return peek(body, &b) && a.InsideDownloadFolders(b.Dir) && a.InsideDownloadFolders(b.ExtractDir)
 }
 
 // admitGroup decides a call from a member of the group before anything else

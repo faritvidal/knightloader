@@ -77,13 +77,18 @@ function WatchElsewhereDialog({
     onDecided();
   }
 
+  const line = (w: (typeof others)[number]) =>
+    t('intake.watcherLine', { device: w.name, kind: t(KIND_LABEL[w.kind]), instance: w.instance ?? '' });
+
   return (
     <Modal
+      art="elsewhere"
       title={t('intake.watchElsewhereTitle')}
+      hint={t('intake.watchElsewhereBody')}
+      sub={others.length === 1 ? line(others[0]) : undefined}
       onClose={onClose}
       footer={
         <>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} disabled={busy} onClick={onClose} />
           <Button kind="secondary" icon={<IconKeepBoth />} disabled={busy} onClick={onDecided}>
             {t('intake.watchElsewhereKeep')}
@@ -94,14 +99,15 @@ function WatchElsewhereDialog({
         </>
       }
     >
-      <ul className="flex flex-col gap-1.5">
-        {others.map((w) => (
-          <li key={w.id} className="text-sm text-stone-text">
-            {t('intake.watcherLine', { device: w.name, kind: t(KIND_LABEL[w.kind]), instance: w.instance ?? '' })}
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-stone-textMuted">{t('intake.watchElsewhereBody')}</p>
+      {others.length > 1 && (
+        <ul className="flex flex-col gap-2">
+          {others.map((w) => (
+            <li key={w.id} className="text-sm text-stone-text">
+              {line(w)}
+            </li>
+          ))}
+        </ul>
+      )}
     </Modal>
   );
 }

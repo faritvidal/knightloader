@@ -19,6 +19,7 @@ type fakeActions struct {
 	retried    []string
 	priorities map[string]int
 	comments   map[string]string
+	queueCalls []string
 	retryErr   error
 	retryPanic any // if non-nil, Retry panics with this instead of returning
 }
@@ -63,6 +64,15 @@ func (f *fakeActions) SetComment(id, text string) {
 	defer f.mu.Unlock()
 	f.comments[id] = text
 }
+
+func (f *fakeActions) queueCall(verb string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.queueCalls = append(f.queueCalls, verb)
+}
+func (f *fakeActions) PauseQueue()  { f.queueCall("pause") }
+func (f *fakeActions) StopQueue()   { f.queueCall("stop") }
+func (f *fakeActions) ResumeQueue() { f.queueCall("resume") }
 
 func (f *fakeActions) pausedIDs() []string {
 	f.mu.Lock()
@@ -171,28 +181,6 @@ func TestHost_FireIgnoresDisabledScript(t *testing.T) {
 	case ev := <-hub.ch:
 		t.Fatalf("a disabled script fired: %+v", ev)
 	case <-time.After(200 * time.Millisecond):
-	}
-}
-
-func TestHost_SwitchedOffHostStartsNoScriptUntilSwitchedBackOn(t *testing.T) {
-	actions, hub := newFakeActions(), newFakeHub()
-	h := newTestHost(t, actions, hub)
-	if _, err := h.SaveScript(Script{Name: "on-done", Trigger: TriggerTaskDone, Code: "notify('ran');", Enabled: true}); err != nil {
-		t.Fatalf("SaveScript: %v", err)
-	}
-
-	h.SetOff(true)
-	h.Bus().Publish(Firing{Trigger: TriggerTaskDone, Task: &TaskView{ID: "t1"}})
-	select {
-	case ev := <-hub.ch:
-		t.Fatalf("a script ran while scripting was switched off: %+v", ev)
-	case <-time.After(200 * time.Millisecond):
-	}
-
-	h.SetOff(false)
-	h.Bus().Publish(Firing{Trigger: TriggerTaskDone, Task: &TaskView{ID: "t2"}})
-	if ev := waitEvent(t, hub, func(e Event) bool { return e.Kind == "notify" }); ev.Message != "ran" {
-		t.Fatalf("notify message = %q after switching back on, want %q", ev.Message, "ran")
 	}
 }
 
@@ -845,4 +833,58 @@ func mustID(t *testing.T, h *Host, name string) string {
 	}
 	t.Fatalf("no saved script named %q", name)
 	return ""
+}
+
+func TestHost_QueueVerbsReachTheApp(t *testing.T) {
+	actions, hub := newFakeActions(), newFakeHub()
+	h := newTestHost(t, actions, hub)
+	s, err := h.SaveScript(Script{
+		Name: "queue", Trigger: TriggerOnDemand, Enabled: true,
+		Code: `queue.pause(); queue.stop(); queue.resume(); log(queue.unpacking)`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := h.RunNow(context.Background(), s.ID, nil, QueueView{Unpacking: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || strings.Join(res.Output, "") != "2" {
+		t.Errorf("result = %+v, want the two archives being unpacked in the output", res)
+	}
+	if got := strings.Join(actions.queueCalls, " "); got != "pause stop resume" {
+		t.Errorf("the app was told %q", got)
+	}
+}
+
+// The first run is the slow one, so with several workers the second would
+// finish ahead of it and a queue paused at the start would stay paused.
+func TestHost_ExtractionEventsRunInOrder(t *testing.T) {
+	actions, hub := newFakeActions(), newFakeHub()
+	h := newTestHost(t, actions, hub)
+	if _, err := h.SaveScript(Script{
+		Name: "order", Trigger: TriggerExtractEvent, Enabled: true,
+		Code: `
+			if (extraction.event === "started") {
+				var until = Date.now() + 150;
+				while (Date.now() < until) {}
+				queue.pause();
+			} else {
+				queue.resume();
+			}`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.Bus().Publish(Firing{Trigger: TriggerExtractEvent, Extract: &ExtractView{Event: ExtractStarted}})
+	h.Bus().Publish(Firing{Trigger: TriggerExtractEvent, Extract: &ExtractView{Event: ExtractDone}})
+	for range 2 {
+		if ev := waitEvent(t, hub, func(e Event) bool { return e.Kind == "result" }); !ev.OK {
+			t.Fatalf("the script failed: %+v", ev)
+		}
+	}
+	actions.mu.Lock()
+	defer actions.mu.Unlock()
+	if got := strings.Join(actions.queueCalls, " "); got != "pause resume" {
+		t.Errorf("the app was told %q, want the pause before the resume", got)
+	}
 }

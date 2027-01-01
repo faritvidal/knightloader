@@ -63,7 +63,7 @@
   // GlimStone's tokens and its subtle motion level, which the extension's own
   // pages run at, since glimstone.css does not reach into a shadow root.
   const STYLE = `
-    :host { all: initial; position: fixed; z-index: 2147483647; translate: -50% -50%; }
+    :host { all: initial !important; position: fixed !important; z-index: 2147483647 !important; translate: -50% -50% !important; }
     .kl {
       --surface: oklch(from var(--accent) 0.235 min(calc(c * 0.07), 0.011) h); --surface2: oklch(from var(--accent) 0.29 min(calc(c * 0.07), 0.011) h);
       --surface3: oklch(from var(--accent) 0.36 min(calc(c * 0.07), 0.011) h); --raised: oklch(from var(--accent) 0.44 min(calc(c * 0.07), 0.011) h);
@@ -351,6 +351,9 @@
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = STYLE;
+  // Where the button sits. An important rule in here wins over the page's
+  // stylesheet, which reaches the host and could put it under another click.
+  const spot = document.createElement('style');
   const frame = document.createElement('div');
   frame.className = 'kl';
   const bar = document.createElement('div');
@@ -383,7 +386,7 @@
   const burst = document.createElement('div');
   burst.className = 'burst';
   frame.append(bar, burst, menu);
-  root.append(style, frame);
+  root.append(style, spot, frame);
 
   function circle(cls) {
     const c = document.createElementNS(SVG, 'circle');
@@ -636,8 +639,7 @@
     if (!video || !host.isConnected) return;
     const r = boxOf(video);
     const at = dragAt ?? placeOnVideo(r);
-    host.style.setProperty('left', `${Math.round(at.x)}px`);
-    host.style.setProperty('top', `${Math.round(at.y)}px`);
+    spot.textContent = `:host { left: ${Math.round(at.x)}px !important; top: ${Math.round(at.y)}px !important; }`;
     const up = at.y > r.top + r.height / 2;
     menu.classList.toggle('up', up);
     // Near a side of the player the menu opens along it, not over its edge.

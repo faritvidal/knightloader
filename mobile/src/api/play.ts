@@ -2,8 +2,9 @@ import { Linking, Platform } from 'react-native';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { fetchPlayable, fetchRange } from './client';
 import { mediaKind } from './media';
+import { preferDirect } from './saveCopy';
 import type { ServerConnection, Task } from './types';
-import { StreamBusy, directReader, type RangeReader } from '../play/direct';
+import { StreamBusy, directReaders, type RangeReader } from '../play/direct';
 import { openLoopback } from '../play/loopback';
 import { keepAwake } from '../play/serving';
 
@@ -31,25 +32,30 @@ export async function playTask(conn: ServerConnection, task: Task, title: string
   }
 }
 
+// What a copy asks the relay for at once. An answer from there is opened in
+// JavaScript in one go, and a slow phone takes no tap for the seconds that
+// a whole piece of a copy needs.
+const RELAY_PIECE = 1 << 20;
+
 /**
- * fileReader reads ranges of task id's file. On the instance's own network the
- * file comes as a stream, straight from it. A piece the instance is too busy to
- * stream goes through the relay, and any other failure reads the rest through
- * the relay.
+ * fileReader reads ranges of task id's file, straight from the instance where
+ * it is on this phone's network and through the relay otherwise. With `again`,
+ * for a copy, a local network that failed is tried again later and the relay
+ * may send less than asked for. A player can take neither.
  */
-export async function fileReader(conn: ServerConnection, id: string, file: string, base = '/api'): Promise<RangeReader> {
-  const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, length, base);
-  let direct = await directReader(conn, id, file, base).catch(() => null);
-  return async (from, length) => {
-    if (direct) {
-      try {
-        return await direct(from, length);
-      } catch (e) {
-        if (!(e instanceof StreamBusy)) direct = null;
-      }
-    }
-    return relayed(from, length);
-  };
+export async function fileReader(
+  conn: ServerConnection,
+  id: string,
+  file: string,
+  base = '/api',
+  again = false,
+): Promise<RangeReader> {
+  const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, again ? Math.min(length, RELAY_PIECE) : length, base);
+  const direct = await directReaders(conn, id, file, base).catch(() => []);
+  return direct.reduceRight(
+    (rest, way) => preferDirect({ direct: way, relayed: rest, busy: (e) => e instanceof StreamBusy, once: !again }),
+    relayed,
+  );
 }
 
 /**

@@ -78,6 +78,20 @@ func TestABatchFileNamedWithTrailingDotsOrSpacesGetsItsArgumentsAsText(t *testin
 	}
 }
 
+func TestABatchFileNamedWithoutItsExtensionGetsItsArgumentsAsText(t *testing.T) {
+	bat := filepath.Join(t.TempDir(), "after.bat")
+	if err := os.WriteFile(bat, []byte("@echo off\r\necho one=[%1]\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Run(context.Background(), strings.TrimSuffix(bat, ".bat"), []string{"x&echo.INJECTED"}, os.Environ())
+	if hasLine(out, "INJECTED") {
+		t.Errorf("cmd.exe ran a command out of an argument:\n%s", out)
+	}
+	if err != nil || !hasLine(out, `one=["x&echo.INJECTED"]`) {
+		t.Errorf("the batch file did not get its argument (%v):\n%s", err, out)
+	}
+}
+
 func TestABatchFileIsNotHandedALineBreak(t *testing.T) {
 	bat := filepath.Join(t.TempDir(), "after.cmd")
 	if err := os.WriteFile(bat, []byte("@echo off\r\necho ran\r\n"), 0o644); err != nil {
@@ -89,5 +103,25 @@ func TestABatchFileIsNotHandedALineBreak(t *testing.T) {
 	}
 	if strings.Contains(out, "ran") || strings.Contains(out, "INJECTED") {
 		t.Errorf("the batch file ran anyway:\n%s", out)
+	}
+}
+
+func TestABatchFileCanQuoteAVariableWhateverIsInIt(t *testing.T) {
+	bat := filepath.Join(t.TempDir(), "after.bat")
+	if err := os.WriteFile(bat, []byte("@echo off\r\necho \"%KL_PACKAGE%\"\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"x\"&echo.INJECTED&\"", "x\n&echo.INJECTED&"} {
+		out, err := Run(context.Background(), bat, nil, []string{"KL_PACKAGE=" + name})
+		if err != nil {
+			t.Fatalf("the batch file did not run: %v\n%s", err, out)
+		}
+		if hasLine(out, "INJECTED") || hasLine(out, `INJECTED""`) || hasLine(out, `INJECTED"`) {
+			t.Errorf("cmd.exe ran a command out of a variable:\n%s", out)
+		}
+	}
+	out, err := Run(context.Background(), bat, nil, []string{"KL_PACKAGE=Tom & Jerry (1940)"})
+	if err != nil || !hasLine(out, `"Tom & Jerry (1940)"`) {
+		t.Errorf("Run() = %q, %v, want the name as it is", out, err)
 	}
 }

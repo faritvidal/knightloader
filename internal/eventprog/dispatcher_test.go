@@ -164,24 +164,6 @@ func TestNoMoreRunsAtOnceThanTheRowAllows(t *testing.T) {
 	waitFor(t, "all six runs", func() bool { return healthOf(d, "1").Runs == 6 })
 }
 
-func TestTheModuleSwitchStopsEveryProgram(t *testing.T) {
-	var r recorder
-	d := New(Options{Run: r.run})
-	defer d.Close()
-	d.Set([]Program{fakeRow("1", script.TriggerTaskDone)})
-
-	d.SetOff(true)
-	d.On(doneFiring("while-off.mkv"))
-	d.SetOff(false)
-	d.On(doneFiring("back-on.mkv"))
-
-	waitFor(t, "the run after switching back on", func() bool { return len(r.names()) > 0 })
-	time.Sleep(50 * time.Millisecond)
-	if got := r.names(); len(got) != 1 || got[0] != "back-on.mkv" {
-		t.Errorf("ran for %q, want only the event after the switch came back on", got)
-	}
-}
-
 func TestARowThatCannotRunGetsNoWorker(t *testing.T) {
 	d := New(Options{Run: (&recorder{}).run})
 	defer d.Close()
@@ -264,7 +246,7 @@ func (g *gate) run(ctx context.Context, _ string, _, _ []string) (string, error)
 	return "", nil
 }
 
-func TestSwitchingTheModuleOffDropsWhatIsAlreadyQueued(t *testing.T) {
+func TestSwitchingAProgramOffDropsWhatIsAlreadyQueued(t *testing.T) {
 	g := newGate()
 	d := New(Options{Run: g.run})
 	defer d.Close()
@@ -274,12 +256,14 @@ func TestSwitchingTheModuleOffDropsWhatIsAlreadyQueued(t *testing.T) {
 		d.On(doneFiring("a.mkv"))
 	}
 	waitFor(t, "the first run", func() bool { return g.started.Load() == 1 })
-	d.SetOff(true)
+	off := fakeRow("1", script.TriggerTaskDone)
+	off.Enabled = false
+	d.Set([]Program{off})
 	close(g.open)
 	waitFor(t, "the first run to end", func() bool { return !d.Busy() })
 	time.Sleep(50 * time.Millisecond)
 	if n := g.started.Load(); n != 1 {
-		t.Errorf("%d runs started, %d of them after the module was switched off", n, n-1)
+		t.Errorf("%d runs started, %d of them after the program was switched off", n, n-1)
 	}
 }
 

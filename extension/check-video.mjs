@@ -527,21 +527,34 @@ function loadBackground(chrome) {
   // Both read a size as GlimStone's formatFileSize does, in steps of 1024: the
   // menu here and the instance card through shared.js, which video.js is
   // injected without.
-  const card = vm.createContext({ currentLanguage: () => 'en' });
+  const card = vm.createContext({ currentLanguage: () => 'en', document: { documentElement: { dataset: {} } } });
   vm.runInContext(read('src', 'shared.js'), card, { filename: 'shared.js' });
   for (const [bytes, lang, want] of [
     [412 * 1024 ** 2, 'en', '412 MB'],
     [3.4 * 1024 ** 2, 'en', '3.4 MB'],
     [1.2 * 1024 ** 3, 'de', '1,2 GB'],
-    [20000, 'en', '19.5 kB'],
+    [20000, 'en', '19.5 KB'],
     [4e12, 'en', '3.6 TB'],
     [512, 'en', '512 byte'],
   ]) {
-    const got = run(`videoSize(${bytes}, '${lang}')`).replace(/ /g, ' ');
+    const got = run(`videoSize(${bytes}, '${lang}')`).replace(/\u00a0/g, ' ');
     if (got !== want) fail(`${bytes} bytes read ${got} in ${lang}, want ${want}`);
     vm.runInContext(`currentLanguage = () => '${lang}'`, card);
-    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/ /g, ' ');
+    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/\u00a0/g, ' ');
     if (shown !== want) fail(`${bytes} bytes read ${shown} on the instance card in ${lang}, want ${want}`);
+  }
+
+  // A speed is that size a second, or in bits, in steps of 1000, where the
+  // instance whose look the extension follows shows it so.
+  vm.runInContext(`currentLanguage = () => 'de'`, card);
+  for (const [unit, bytes, want] of [
+    ['bytes', 2_458, '2,4 KB/s'],
+    ['bits', 1_250_000, '10 Mbit/s'],
+    ['bits', 1_000, '8 Kbit/s'],
+  ]) {
+    vm.runInContext(`document.documentElement.dataset.speedUnit = '${unit}'`, card);
+    const shown = vm.runInContext(`fmtRate(${bytes})`, card).replace(/\u00a0/g, ' ');
+    if (shown !== want) fail(`${bytes} bytes a second read ${shown} in ${unit}, want ${want}`);
   }
 
   // The defaults start the menu as they are: Best stays Best, a quality the
@@ -574,6 +587,8 @@ function loadBackground(chrome) {
   const seenWant = { qualities: ['1080p', '720p'], audio: ['aac', 'opus'], subLangs: ['de', 'en'], videoFormats: ['mp4 avc1', 'webm vp9'], audioRates: ['160k', '128k'], thumbFormats: ['webp'], thumbServed: ['webp'] };
   if (!same(seen, seenWant)) fail(`a site is remembered as offering ${JSON.stringify(seen)}`);
   const seenMore = run('videoSeenWith(videoSeenWith(undefined, offer), yt)');
+  const flood = run("videoSeenWith(undefined, { ...offer, subtitles: Array.from({ length: 500 }, (_, i) => 'x' + i) })");
+  if (flood.subLangs.length > 100) fail(`a site that names 500 languages fills its record with ${flood.subLangs.length}`);
   if (!same(seenMore.videoFormats, ['mp4 avc1', 'mp4 vp9', 'mp4 av1', 'webm vp9']) || !same(seenMore.audioRates, ['160k', '130k', '128k', '124k', '62k', '49k'])) fail(`two videos of a site are remembered as offering ${JSON.stringify(seenMore)}`);
   ctx.stored = { videoSeen: { youtube: { qualities: ['480p', '2160p', '9999p'], audio: ['wav', 'opus'], subLangs: ['de', 'x y'], subFormats: ['vtt'], videoFormats: ['webm vp9', 'mp4;rm'], audioRates: ['128k', 'x'], thumbFormats: ['webp', 'x y'], thumbServed: ['jpg', 'x y'] } } };
   if (!same(run(`videoSiteSeen(stored, 'youtube')`), { qualities: ['2160p', '480p'], audio: ['opus'], subLangs: ['de'], videoFormats: ['webm vp9'], audioRates: ['128k'], thumbFormats: ['webp'], thumbServed: ['jpg'] })) fail('the options offer a site something it has not offered');
@@ -709,6 +724,7 @@ function loadBackground(chrome) {
   const withGroup = ctx.withGroup;
   const oneInstance = async (work) => work({
     siblings: [{ instanceId: 'inst-1' }],
+    waiting: [],
     call: async (target, method, path, body) => { sent.push({ target, method, path, body: body ? JSON.parse(body) : undefined }); return answer; },
   });
   ctx.withGroup = oneInstance;
@@ -808,6 +824,31 @@ function loadBackground(chrome) {
   r = await sendVideo(clip, { href: `${clip}#t=4`, pick: { parts: ['audio'], audio: 'mp3' } });
   if (r.result !== 'refused') fail('with the button hidden on all other sites a send from there still goes out');
   if (sent.length !== asks) fail(`checks and sends the button may not make reached the instance: ${JSON.stringify(sent.slice(asks))}`);
+  // A page that changes its path again and again does not keep the instance
+  // busy: two checks at a time, and ten a minute for one origin.
+  await store.local.set({ videoButtonHidden: [] });
+  {
+    const usual = ctx.withGroup;
+    let open = 0;
+    let most = 0;
+    let probes = 0;
+    ctx.withGroup = (work) => usual(({ siblings }) => work({
+      siblings,
+      call: async () => {
+        probes++;
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 1));
+        open--;
+        return { status: 502, body: '' };
+      },
+    }));
+    const at = (i) => `https://busy.example/${i}`;
+    const burst = await Promise.all([1, 2, 3, 4].map((i) => videoCheck(at(i), { href: at(i) })));
+    if (most !== 2 || burst.filter((c) => c.claims === null).length !== 2) fail(`four pages at once ran ${most} checks side by side and answered ${JSON.stringify(burst)}, want two and the others later`);
+    for (let i = 5; i < 25; i++) await videoCheck(at(i), { href: at(i) });
+    if (probes !== 10) fail(`one origin had the instance check ${probes} pages within a minute, want 10`);
+    ctx.withGroup = usual;
+  }
   // A send from another site goes as its page's address with the pick's
   // choice, and only from that page's own origin.
   await store.local.set({ videoButtonHidden: [] });
@@ -904,6 +945,7 @@ function loadBackground(chrome) {
   const posted = [];
   ctx.withGroup = async (work) => work({
     siblings: [{ instanceId: 'inst-1' }],
+    waiting: [],
     call: async (target, method, path) => {
       posted.push(`${method} ${path}`);
       return { status: 200, body: '{"tasks":[{"id":"a"}],"listed":[]}' };
@@ -925,6 +967,12 @@ function loadBackground(chrome) {
   await settle();
   const matches = live.get('video-button')?.matches ?? [];
   if (!matches.includes('*://example.net/*')) fail(`a site added with the access already there is not registered: the button runs on ${matches.join(', ')}`);
+}
+
+/** Where the button sits, which its shadow root's last style says. */
+function placeOf(host) {
+  const rule = host?.shadow.querySelectorAll('style').at(-1).textContent ?? '';
+  return { left: rule.match(/left: (\S+)/)?.[1], top: rule.match(/top: (\S+)/)?.[1] };
 }
 
 /** A small stand-in for the DOM, enough for the button. */
@@ -1126,7 +1174,7 @@ const PAGE_LABELS = {
   const button = () => doc.documentElement.querySelectorAll('knightloader-video-button')[0];
   const where = () => button()?.parentNode;
   if (!button()) fail('on a watch page the button does not appear');
-  else if (button().style.left !== '640px') fail(`the button sits at ${button().style.left}, want the middle of the video's top edge`);
+  else if (placeOf(button()).left !== '640px') fail(`the button sits at ${placeOf(button()).left}, want the middle of the video's top edge`);
 
   const shadow = button()?.shadow;
   const buttons = () => shadow.querySelectorAll('button');
@@ -1357,7 +1405,7 @@ const PAGE_LABELS = {
   if (sends.length !== before) fail('the click that ends a drag sends the video');
   const spot = store.data.videoButtonSpot?.youtube;
   if (JSON.stringify(spot) !== '{"x":0.9375,"y":0.9}') fail(`the dragged button is stored at ${JSON.stringify(spot)}, want shares of the player kept inside it, 0.9375 and 0.9`);
-  if (button().style.left !== '1200px' || button().style.top !== '704px') fail(`after the drag the button sits at ${button().style.left}, ${button().style.top}, want 1200px, 704px`);
+  if (placeOf(button()).left !== '1200px' || placeOf(button()).top !== '704px') fail(`after the drag the button sits at ${placeOf(button()).left}, ${placeOf(button()).top}, want 1200px, 704px`);
   send().fire('click');
   await settle();
   if (sends.length !== before + 1) fail('after a drag the next click sends nothing');
@@ -1414,7 +1462,7 @@ const PAGE_LABELS = {
   video(doc, player, { left: 400, top: 1000, width: 480, height: 850 });
   video(doc, player, { left: 500, top: 0, width: 400, height: 710 });
   doc.dispatch('yt-navigate-finish');
-  if (button()?.style.left !== '700px') fail(`on Shorts the button sits at ${button()?.style.left}, want over the video on screen at 700px`);
+  if (placeOf(button()).left !== '700px') fail(`on Shorts the button sits at ${placeOf(button()).left}, want over the video on screen at 700px`);
 
   // A preview playing in a list is no player: the home page, search results
   // and a channel get no button, and on a watch page a preview beside a
@@ -1429,7 +1477,7 @@ const PAGE_LABELS = {
   location.href = 'https://www.youtube.com/watch?v=NFHGtAS8Su4';
   const watched = video(doc, player, { left: 0, top: -900, width: 1280, height: 720 });
   doc.dispatch('yt-navigate-finish');
-  if (button() && button().style.left === '280px') fail('on a watch page the button moves onto a preview while the player is scrolled out of view');
+  if (button() && placeOf(button()).left === '280px') fail('on a watch page the button moves onto a preview while the player is scrolled out of view');
   preview.remove();
   watched.rect = { left: 0, top: 56, width: 1280, height: 720, right: 1280, bottom: 776 };
   doc.dispatch('yt-navigate-finish');
@@ -1442,7 +1490,7 @@ const PAGE_LABELS = {
   player.rect = { left: 0, top: 56, width: 1280, height: 720, right: 1280, bottom: 776 };
   watched.rect = { left: 0, top: -664, width: 1280, height: 720, right: 1280, bottom: 56 };
   doc.dispatch('yt-navigate-finish');
-  if (!(parseInt(button()?.style.top, 10) > 56) || button()?.style.left !== '640px') fail(`with the video parked above its player the button sits at ${button()?.style.left}, ${button()?.style.top}, want on the player below 56px`);
+  if (!(parseInt(placeOf(button()).top, 10) > 56) || placeOf(button()).left !== '640px') fail(`with the video parked above its player the button sits at ${placeOf(button()).left}, ${placeOf(button()).top}, want on the player below 56px`);
   watched.rect = { left: 0, top: 56, width: 1280, height: 720, right: 1280, bottom: 776 };
   player.computed = undefined;
   player.rect = { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
@@ -1452,7 +1500,7 @@ const PAGE_LABELS = {
   const hidden = video(doc, player, { left: 0, top: 0, width: 2560, height: 1440 });
   hidden.computed = { visibility: 'hidden' };
   doc.dispatch('yt-navigate-finish');
-  if (button()?.style.left !== '640px') fail(`with a larger hidden video on the page the button sits at ${button()?.style.left}, want on the player at 640px`);
+  if (placeOf(button()).left !== '640px') fail(`with a larger hidden video on the page the button sits at ${placeOf(button()).left}, want on the player at 640px`);
   hidden.remove();
   doc.dispatch('yt-navigate-finish');
 
@@ -1603,7 +1651,7 @@ for (const reduced of [false, true]) {
   doc.elementsFromPoint = (x, y) => (y < 60 ? [title, v] : [v]);
   run();
   await settle();
-  const top = parseInt(doc.documentElement.querySelectorAll('knightloader-video-button')[0]?.style.top ?? '0', 10);
+  const top = parseInt(placeOf(doc.documentElement.querySelectorAll('knightloader-video-button')[0]).top ?? '0', 10);
   if (top < 60) fail(`in an embedded player the button sits at ${top}px, over the title link along the top`);
 }
 
@@ -1881,7 +1929,7 @@ for (const converts of [true, false]) {
   await tick();
   if (asked.checks.join() !== 'https://clips.example.org/watch/7') fail(`a video playing on another site asks ${JSON.stringify(asked.checks)}, want its page without the part after # once`);
   if (!button()) fail('on a page of another site the instance can download the button does not show');
-  else if (button().style.left !== '640px') fail(`on another site the button sits at ${button().style.left}, want the middle of the video's top edge`);
+  else if (placeOf(button()).left !== '640px') fail(`on another site the button sits at ${placeOf(button()).left}, want the middle of the video's top edge`);
   if (asked.labels !== 1) fail(`the labels are asked for ${asked.labels} times, want once the button shows`);
   await tick();
   if (asked.checks.length !== 1) fail('a page of another site is asked about again on every look');
@@ -2159,12 +2207,20 @@ function loadOptions(chrome) {
   const shaken = [];
   const ctx = vm.createContext({
     chrome, document: doc, URL, Intl, console, setTimeout, clearTimeout, navigator: { platform: 'Win32', userAgent: 'test' },
-    t: (key) => key, loadLanguage: async () => {}, rowLabel() {}, glimSetInfo() {}, currentLanguage: () => 'en',
+    t: (key) => key, loadLanguage: async () => {}, rowLabel() {}, glimSetInfo() {}, currentLanguage: () => 'en', signinState: async () => ({ on: false, sites: [] }),
     glimGlyph: (name) => Object.assign(new Node('svg', doc), { glyph: name }), shake: (el) => shaken.push(el),
   });
   vm.runInContext(read('src', 'video.js'), ctx, { filename: 'video.js' });
   vm.runInContext(source, ctx, { filename: 'options-video.js' });
   return { doc, ctx, shaken, html };
+}
+
+// The button's look and place are its own: a page's stylesheet reaches the
+// host element, and only important rules inside the shadow root win over it.
+{
+  const rule = read('src', 'video-button.js').match(/:host \{([^}]*)\}/)[1];
+  const loose = rule.split(';').map((d) => d.trim()).filter((d) => d && !d.endsWith('!important'));
+  if (loose.length || !/all: initial/.test(rule)) fail(`a page can restyle the button's host through ${loose.join('; ')}`);
 }
 
 /** The words on a tile: its name, and what a click downloads there. */
@@ -2349,6 +2405,8 @@ for (const all of [true, false]) {
   });
   const { chrome } = makeChrome(store);
   chrome.commands = { getAll: async () => [] };
+  let removed = [];
+  chrome.permissions.remove = async (p) => removed.push(...p.origins);
   const { doc, shaken, html } = loadOptions(chrome);
   await settle();
   const tiles = () => doc.byId.videoSites.children;
@@ -2362,9 +2420,16 @@ for (const all of [true, false]) {
   tileButton(doc, 'clips.example.org-shown')?.dispatch('click');
   await settle();
   if (!store.data.videoButtonHidden?.includes('clips.example.org') || store.data.videoButtonHidden.includes('youtube')) fail(`switching an added site off hides ${JSON.stringify(store.data.videoButtonHidden)}, want that site alone`);
+  if (removed.join() !== '*://clips.example.org/*,*://*.clips.example.org/*') fail(`switching an added site off gives back ${JSON.stringify(removed)}, want its own access`);
+  removed = [];
   tileButton(doc, 'clips.example.org-shown')?.dispatch('click');
   await settle();
   if (store.data.videoButtonHidden?.includes('clips.example.org')) fail('switching an added site on again leaves it hidden');
+  tileButton(doc, 'vimeo-shown')?.dispatch('click');
+  await settle();
+  tileButton(doc, 'vimeo-shown')?.dispatch('click');
+  await settle();
+  if (removed.length) fail(`switching a named site off gives back ${JSON.stringify(removed)}, want its access kept`);
 
   // The mark is the site's favicon, its first letter where none loads.
   const mark = (key) => tileButton(doc, key)?.children[0];
@@ -2438,6 +2503,7 @@ for (const all of [true, false]) {
   doc.byId.videoSiteRemove.dispatch('click');
   doc.byId.videoSiteCommit.dispatch('click');
   await settle();
+  if (removed.join() !== '*://example.net/*,*://*.example.net/*') fail(`removing a site gives back ${JSON.stringify(removed)}, want its own access`);
   if (JSON.stringify(store.data.videoCustomSites) !== '["clips.example.org"]' || store.data.videoDefaults['example.net']) fail(`removing leaves ${JSON.stringify(store.data.videoCustomSites)} and ${JSON.stringify(store.data.videoDefaults)}`);
   if (!win.hidden || doc.activeElement?.dataset.videoKey !== 'add-open') fail('after removing, the window stays or the keyboard is not on Add site');
 

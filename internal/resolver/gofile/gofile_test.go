@@ -3,8 +3,10 @@ package gofile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -252,5 +254,45 @@ func TestARejectedStoredTokenFailsAsAuth(t *testing.T) {
 	var ref *hoster.Refusal
 	if !errors.As(err, &ref) || ref.Reason != core.ReasonAuth {
 		t.Errorf("Unlock = %v, want an auth refusal", err)
+	}
+}
+
+func TestASigningScriptThatMisbehavesFailsTheDownloadAlone(t *testing.T) {
+	short := scriptTimeout
+	scriptTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { scriptTimeout = short })
+	for name, script := range map[string]string{
+		"an object that throws when it is written out":  `function generateWT() { return {toString: function() { throw "no" }} }`,
+		"an object that never finishes writing itself":  `function generateWT() { return {toString: function() { for (;;) {} }} }`,
+		"a getter that throws in place of the function": `Object.defineProperty(this, "generateWT", {get: function() { throw "no" }})`,
+		"a function that calls itself":                  `function generateWT(t) { return generateWT(t) + "x" }`,
+		"a number in place of the signature":            `function generateWT() { return 7 }`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, script) }))
+		c := NewClient(srv.URL, srv.URL, srv.Client())
+		if got, err := c.websiteToken(context.Background(), "token"); err == nil {
+			t.Errorf("%s signed with %q", name, got)
+		}
+		srv.Close()
+	}
+}
+
+func TestAFolderListsNoMoreFilesThanOneLinkStages(t *testing.T) {
+	srv := gftest.New(t)
+	var children []string
+	for i := range resolver.MaxListing + 500 {
+		id := fmt.Sprintf("f%05d", i)
+		srv.Add(id, "", gftest.Item{Name: id, Body: []byte("x")})
+		children = append(children, id)
+	}
+	link := srv.Add("big", "", gftest.Item{Name: "Big", Children: children})
+	c := newClient(srv)
+	c.pageSize = 500
+	got, err := Resolver{Client: c}.List(context.Background(), link, "")
+	if err != nil || len(got) != resolver.MaxListing {
+		t.Errorf("listed %d files, %v; want %d", len(got), err, resolver.MaxListing)
+	}
+	if n := len(srv.Contents()); n != 4 {
+		t.Errorf("read %d pages of the folder, want the 4 that hold the files staged", n)
 	}
 }

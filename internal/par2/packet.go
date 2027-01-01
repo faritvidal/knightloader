@@ -3,6 +3,7 @@ package par2
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/md5"
 	"encoding/binary"
 	"errors"
@@ -35,6 +36,10 @@ func typeID(s string) [16]byte {
 // memory and has no cap.
 const maxPacket = 4 << 20
 
+// maxKept caps what is held of the packets of all files of a set together. The
+// descriptions of a set with every slice it may have take less than a tenth.
+const maxKept = 64 << 20
+
 // packet is one packet whose MD5 matched. Body is nil for a recovery slice,
 // whose data stays in its file from dataAt on.
 type packet struct {
@@ -53,50 +58,79 @@ func IsPar2(head []byte) bool {
 	return bytes.HasPrefix(head, magic)
 }
 
-// readPackets reads every intact packet in the file at path. A damaged packet
-// is skipped and the search goes on from the byte after its magic, so a file
-// with missing articles still yields the packets around the holes.
-func readPackets(path string) ([]packet, error) {
+// readPackets hands every intact packet in the file at path to add. A damaged
+// packet is skipped and the search goes on from the byte after its magic, so a
+// file with missing articles still yields the packets around the holes.
+func readPackets(ctx context.Context, path string, add func(packet) error) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer f.Close()
-	s := &scanner{f: f, r: bufio.NewReaderSize(f, 1<<20)}
-	var out []packet
-	for {
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	s := &scanner{f: f, src: ctxReader{ctx, f}, size: fi.Size()}
+	s.r = bufio.NewReaderSize(s.src, 1<<20)
+	// Damage makes the scanner read each byte a few times at most. A file that
+	// asks for more is made of false headers, each good for another pass.
+	patience := 8*s.size + 1<<30
+	for patience > 0 {
 		at, ok, err := s.seekMagic()
-		if err != nil {
-			return out, err
-		}
-		if !ok {
-			return out, nil
+		if err != nil || !ok {
+			return err
 		}
 		p, ok, err := s.read(at)
 		if err != nil {
-			return out, err
+			return err
 		}
-		if !ok {
-			if err := s.seek(at + 1); err != nil {
-				return out, err
+		if ok {
+			if err := add(p); err != nil {
+				return err
 			}
 			continue
 		}
-		out = append(out, p)
+		if s.off == at {
+			if err := s.discard(1); err != nil {
+				return err
+			}
+			continue
+		}
+		patience -= s.off - at + int64(s.r.Size())
+		if err := s.seek(at + 1); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// ctxReader fails once ctx has ended.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }
 
 type scanner struct {
-	f   *os.File
-	r   *bufio.Reader
-	off int64
+	f    *os.File
+	src  io.Reader
+	r    *bufio.Reader
+	off  int64
+	size int64
 }
 
 func (s *scanner) seek(off int64) error {
 	if _, err := s.f.Seek(off, io.SeekStart); err != nil {
 		return err
 	}
-	s.r.Reset(s.f)
+	s.r.Reset(s.src)
 	s.off = off
 	return nil
 }
@@ -132,26 +166,39 @@ func (s *scanner) seekMagic() (int64, bool, error) {
 }
 
 // read reads the packet at at, where the scanner stands, and reports false
-// for one that is cut short or whose MD5 does not match.
+// for one that is cut short, of no use here or whose MD5 does not match. It
+// stays where it is when the header alone rules the packet out.
 func (s *scanner) read(at int64) (packet, bool, error) {
-	var h [headerSize]byte
-	if _, err := io.ReadFull(s.r, h[:]); err != nil {
+	b, err := s.r.Peek(headerSize)
+	if err != nil {
 		return packet{}, false, ignoreEOF(err)
 	}
-	s.off += headerSize
+	h := [headerSize]byte(b)
 	p := packet{length: int64(binary.LittleEndian.Uint64(h[8:16]))}
 	copy(p.set[:], h[32:48])
 	copy(p.typ[:], h[48:64])
-	if p.length < headerSize || p.length%4 != 0 {
+	if p.length < headerSize || p.length%4 != 0 || p.length > s.size-at {
 		return packet{}, false, nil
+	}
+	switch p.typ {
+	case typeRecovery:
+		if p.length < headerSize+4 {
+			return packet{}, false, nil
+		}
+	case typeMain, typeFileDesc, typeIFSC, typeCreator:
+		if p.length > headerSize+maxPacket {
+			return packet{}, false, nil
+		}
+	default:
+		return packet{}, false, nil
+	}
+	if err := s.discard(headerSize); err != nil {
+		return packet{}, false, err
 	}
 	sum := md5.New()
 	sum.Write(h[32:64])
 	n := p.length - headerSize
 	if p.typ == typeRecovery {
-		if n < 4 {
-			return packet{}, false, nil
-		}
 		var e [4]byte
 		if _, err := io.ReadFull(s.r, e[:]); err != nil {
 			return packet{}, false, ignoreEOF(err)
@@ -166,9 +213,6 @@ func (s *scanner) read(at int64) (packet, bool, error) {
 			return packet{}, false, ignoreEOF(err)
 		}
 	} else {
-		if n > maxPacket {
-			return packet{}, false, nil
-		}
 		p.body = make([]byte, n)
 		k, err := io.ReadFull(s.r, p.body)
 		s.off += int64(k)

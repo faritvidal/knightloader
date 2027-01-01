@@ -73,7 +73,7 @@ func registerRemoteAccess(reg *Registry, a *app.App) {
 func remoteAccessInfo(a *app.App, r *http.Request) RemoteAccessInfo {
 	info := RemoteAccessInfo{
 		Deployment:  buildinfo.Deployment,
-		PasswordSet: closed(a),
+		PasswordSet: asksSignIn(a),
 	}
 	// The desktop build serves the handler through Wails' asset server and is
 	// reachable only over the relay.
@@ -151,8 +151,7 @@ func remoteAddresses(r *http.Request, known []string) []ReachableAddress {
 // requestScheme is the scheme the browser used for r.
 func requestScheme(r *http.Request) string {
 	// A TLS-terminating reverse proxy talks plain HTTP to the container, so
-	// the header is the only sign the browser used https (as in
-	// requestOrigin).
+	// the header is the only sign the browser used https.
 	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
 		return "https"
 	}

@@ -187,6 +187,12 @@ func (c *client) pump() {
 	}
 }
 
+// maxMessage is the longest message read, which screencast frames and cookie
+// lists stay far below. A page chooses how long its answer to a script is.
+const maxMessage = 64 << 20
+
+var errTooLong = errors.New("signinbrowser: the browser sent a message that is too long")
+
 // pipe is the transport of --remote-debugging-pipe: messages end in a null
 // byte.
 type pipe struct {
@@ -200,11 +206,20 @@ func newPipe(r io.Reader, w io.WriteCloser, closer io.Closer) *pipe {
 }
 
 func (p *pipe) read() ([]byte, error) {
-	b, err := p.r.ReadBytes(0)
-	if err != nil {
-		return nil, err
+	var msg []byte
+	for {
+		part, err := p.r.ReadSlice(0)
+		if len(msg)+len(part) > maxMessage {
+			return nil, errTooLong
+		}
+		msg = append(msg, part...)
+		if err == nil {
+			return msg[:len(msg)-1], nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return nil, err
+		}
 	}
-	return b[:len(b)-1], nil
 }
 
 func (p *pipe) write(b []byte) error {

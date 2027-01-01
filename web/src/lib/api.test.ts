@@ -6,12 +6,17 @@ import {
   approveDevice,
   fetchTasks,
   leaveConnect,
+  fetchVpn,
   onUnauthorized,
+  pause,
   refuseDevice,
+  rejoinFortress,
+  remove,
   removeApp,
   removeMember,
   runCleanup,
   setEnabled,
+  stepOutOfFortress,
   type Task,
 } from './api';
 
@@ -38,6 +43,27 @@ const task = (over: Omit<Partial<Task>, 'waiting'> & { hold?: boolean; waiting?:
   }) as Task;
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("keeps a click on another instance's download at that download, whatever id it sent", async () => {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      calls.push(url);
+      return reply({});
+    }),
+  );
+  await pause('../../../settings?', '/api/instances/attic');
+  await remove('a/../../b#', '/api/instances/attic', true);
+  expect(calls).toEqual(['/api/instances/attic/tasks/..%2F..%2F..%2Fsettings%3F/pause', '/api/instances/attic/tasks/a%2F..%2F..%2Fb%23?files=1']);
+});
+
+it('reports a VPN route that is gone outside development', async () => {
+  vi.stubEnv('DEV', false);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status: 404 })));
+  await expect(fetchVpn()).rejects.toThrow();
+  vi.unstubAllEnvs();
+});
 
 describe('a peer on an older build', () => {
   it('shows a held link as a disabled one', async () => {
@@ -87,8 +113,8 @@ describe('a cleanup', () => {
         return reply({ ids: ['a'], count: 1 });
       }),
     );
-    await runCleanup('offline', 'd1g3st', true);
-    expect(sent).toEqual({ url: '/api/cleanup/offline', body: { digest: 'd1g3st', files: true } });
+    await runCleanup('offline', 'd1g3st', 'archives');
+    expect(sent).toEqual({ url: '/api/cleanup/offline', body: { digest: 'd1g3st', archives: true, files: false } });
   });
 
   it('fails with the code the dialog words when the class changed', async () => {
@@ -145,7 +171,7 @@ describe('a batch of links', () => {
     });
     const got = await addLinksWithOptions('https://www.keeplinks.org/p16/abc', {});
     expect(sent).toEqual([{ links: 'https://www.keeplinks.org/p16/abc', report: true }]);
-    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'], held: [] });
   });
 
   it('reads the bare list a peer on an older build answers with', async () => {
@@ -153,5 +179,30 @@ describe('a batch of links', () => {
     const got = await addLinksWithOptions('https://files.example/a', {});
     expect(got.tasks.map((x) => x.id)).toEqual(['a']);
     expect(got.opening).toEqual([]);
+  });
+});
+
+describe('stepping out of the fortress and back', () => {
+  it.each([
+    ['stepOutOfFortress', stepOutOfFortress, '/api/fortress/step-out'],
+    ['rejoinFortress', rejoinFortress, '/api/fortress/rejoin'],
+  ] as const)('%s posts to its route and answers the fortress', async (_name, call, path) => {
+    const sent: { url: string; method?: string }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push({ url, method: init?.method });
+        return reply({ joined: path.endsWith('rejoin'), steppedOut: path.endsWith('step-out') });
+      }),
+    );
+    const view = await call();
+    expect(sent).toEqual([{ url: path, method: 'POST' }]);
+    expect(view.steppedOut).toBe(path.endsWith('step-out'));
+  });
+
+  it('keeps the refusal code of an instance with no phrase', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'KnightLoader is in no fortress', code: 'fortress.noFortress' }, { status: 404 }));
+    const e = await rejoinFortress().catch((x: unknown) => x);
+    expect(e).toMatchObject({ code: 'fortress.noFortress' });
   });
 });

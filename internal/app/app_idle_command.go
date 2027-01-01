@@ -44,11 +44,12 @@ type IdleState struct {
 }
 
 // Redacted is the state for a caller that may not read the settings: the
-// settings hide the program, so the last run must not name it either.
+// settings hide the command line, so the last run must not name the program
+// or show its output, which can repeat a part of an argument.
 func (s IdleState) Redacted() any {
 	if s.LastRun != nil && s.LastRun.Program != "" {
 		run := *s.LastRun
-		run.Program = idleaction.RedactedCommand
+		run.Program, run.Output = idleaction.RedactedCommand, ""
 		s.LastRun = &run
 	}
 	return s

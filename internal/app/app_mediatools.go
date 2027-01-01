@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"slices"
 	"sync"
@@ -69,6 +70,9 @@ func (a *App) YtdlpLatest(ctx context.Context) mediatools.Latest {
 // UpdateYtdlp fetches, verifies, smoke-tests and installs the newest yt-dlp,
 // then puts it in force without a restart.
 func (a *App) UpdateYtdlp(ctx context.Context) (mediatools.ManagedRecord, error) {
+	if a.SystemPrograms() {
+		return mediatools.ManagedRecord{}, errors.New("yt-dlp comes from the system here, so its package manager updates it")
+	}
 	a.ytdlpMu.Lock()
 	defer a.ytdlpMu.Unlock()
 	return a.updateYtdlpLocked(ctx)
@@ -100,7 +104,8 @@ const ytdlpAutoFirstRun = 5 * time.Minute
 func (a *App) StartYtdlpAutoUpdate() {
 	// Known before the first run, which asks about yt-dlp first, so a video
 	// that fails in the meantime waits for the ffmpeg about to come.
-	fetchFFmpeg := a.InstallMissingTools && a.Settings.Get().ComponentsAutoUpdate &&
+	fetches := a.InstallMissingTools && !a.SystemPrograms()
+	fetchFFmpeg := fetches && a.Settings.Get().ComponentsAutoUpdate &&
 		mediatools.CanInstallFFmpeg(a.DataDir) == nil &&
 		mediatools.ResolveFFmpeg(a.DataDir).FFmpegSource == mediatools.SourceNone
 	if fetchFFmpeg {
@@ -109,7 +114,7 @@ func (a *App) StartYtdlpAutoUpdate() {
 	a.spawn(func() {
 		first := ytdlpAutoFirstRun
 		st := a.MediaTools()
-		if fetchFFmpeg || (a.InstallMissingTools && (!st.Ytdlp.Found || !st.FFmpeg.Found || !st.Deno.Found)) {
+		if fetchFFmpeg || (fetches && (!st.Ytdlp.Found || !st.FFmpeg.Found || !st.Deno.Found)) {
 			first = 0
 		}
 		a.tickLoop(first, componentTick, a.autoUpdateMediaTools)
@@ -120,6 +125,9 @@ func (a *App) autoUpdateMediaTools() {
 	a.autoUpdateYtdlp()
 	a.autoUpdateFFmpeg()
 	a.autoUpdateDeno()
+	if a.SystemPrograms() {
+		a.removeOwnPrograms()
+	}
 }
 
 // autoUpdateYtdlp asks after yt-dlp once it is due, or at once where the
@@ -127,7 +135,8 @@ func (a *App) autoUpdateMediaTools() {
 func (a *App) autoUpdateYtdlp() {
 	missing := a.InstallMissingTools && !a.MediaTools().Ytdlp.Found
 	if a.componentDue(componentYtdlp, missing) {
-		a.asked(componentYtdlp, a.updateYtdlpComponent(a.ctx, false))
+		a.updateYtdlpComponent(a.ctx, false)
+		a.asked(componentYtdlp)
 	}
 }
 
@@ -203,7 +212,8 @@ func (a *App) autoUpdateFFmpeg() {
 		a.endFFmpegFetch(false)
 		return
 	}
-	a.asked(componentFFmpeg, a.updateFFmpegComponent(a.ctx))
+	a.updateFFmpegComponent(a.ctx)
+	a.asked(componentFFmpeg)
 }
 
 // updateFFmpegComponent only ever touches a copy it fetched itself: an ffmpeg
@@ -256,7 +266,8 @@ func (a *App) autoUpdateDeno() {
 	_, source := mediatools.ResolveDeno(a.DataDir)
 	missing := a.InstallMissingTools && source == mediatools.SourceNone
 	if a.componentDue(componentDeno, missing) {
-		a.asked(componentDeno, a.updateDenoComponent(a.ctx))
+		a.updateDenoComponent(a.ctx)
+		a.asked(componentDeno)
 	}
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Card,
+  CardFoot,
   Field,
   NumberInput,
   PageHeader,
@@ -18,7 +19,7 @@ import { happened } from '../../lib/countdown';
 import { SIZE_UNITS, fmtDate } from '../../lib/format';
 import { useT } from '../../lib/i18n';
 import { useDraft } from './context';
-import { ListArea, RowRefusal, SettingRow, SubCard } from './controls';
+import { ListArea, RowRefusal, SettingRow } from './controls';
 import { ModuleCard } from './ModuleToggle';
 import { CROSS_SEED_DEFAULTS, CrossSeedCard, type CrossSeedSettings } from './torrents/CrossSeed';
 import { InterfaceField } from './torrents/Interface';
@@ -193,8 +194,8 @@ export function Torrents() {
             onValue={(v) => write({ port: Math.max(0, Math.min(65535, v)) })}
           />
         </SettingRow>
-        <PortMapPanel port={tr.port} />
         <InterfaceField value={tr.interface} onValue={(name) => write({ interface: name })} />
+        <PortMapPanel port={tr.port} />
       </Card>
 
       <Card hue={2} className="flex flex-col gap-4">
@@ -296,7 +297,6 @@ export function Torrents() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.torrents.seedIn')}
               active={tr.seedIn === 'qbittorrent' ? 'qbittorrent' : 'builtin'}
@@ -346,7 +346,7 @@ export function FileSelectionFields({
   return (
     <>
       {/* Stored in bytes, so a sample of 40 MB is as easy to write as an
-          .nfo of 3 kB. */}
+          .nfo of 3 KB. */}
       <SettingRow
         control="short"
         label={t('settings.torrents.minFileSize')}
@@ -397,10 +397,8 @@ function QBittorrentFields({
 }) {
   const { t } = useT();
   const stored = q.password === REDACTED && q.url.trim() === savedUrl.trim();
-  // The program's name, which the selector above offers under the same word.
-  const name = t('settings.torrents.seedIn.qbittorrent');
   return (
-    <SubCard label={name}>
+    <>
       <div className="flex flex-col gap-1.5">
         <SettingRow control="long" label={t('settings.torrents.qbitUrl')} hint={t('settings.torrents.qbitUrlHint')}>
           <TextInput
@@ -469,7 +467,7 @@ function QBittorrentFields({
         </SettingRow>
       </div>
       <QBittorrentTest q={q} />
-    </SubCard>
+    </>
   );
 }
 
@@ -509,7 +507,7 @@ function QBittorrentTest({ q }: { q: QBittorrentSettings }) {
       {result?.error && (
         <p className="text-xs text-stone-textSub">{t('settings.torrents.qbitTestFailed', { error: result.error })}</p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <TestButton
           icon={<IconCheck />}
           label={t('settings.torrents.qbitTest')}
@@ -689,7 +687,7 @@ function PortMapPanel({ port }: { port: number }) {
           {t('settings.torrents.portMapFailed', { error: result.detail ?? result.reason })}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <CardFoot>
         {/* The (i) inside the button stays readable while it is disabled, so the
             reason goes there rather than under it. */}
         <TestButton
@@ -706,7 +704,7 @@ function PortMapPanel({ port }: { port: number }) {
           run={attempt}
           resetKey={port}
         />
-      </div>
+      </CardFoot>
     </div>
   );
 }

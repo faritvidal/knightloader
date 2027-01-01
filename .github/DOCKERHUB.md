@@ -10,10 +10,10 @@
   <a href="https://junkerderprovinz.github.io/knightloader/"><img src="https://img.shields.io/badge/Docs-online-526CFE?style=for-the-badge&logo=materialformkdocs&logoColor=white" alt="Documentation" height="36"></a>
 </p>
 
-A self-hosted download manager that puts debrid services, torrents, yt-dlp and
-a headless JDownloader behind one web interface. The download engine, the API
-and the web UI are one Go binary. The image carries yt-dlp, ffmpeg and the Java
-runtime the headless JDownloader needs, so nothing else has to be installed.
+A self-hosted download manager that puts hosters, debrid services, torrents,
+Usenet and yt-dlp behind one web interface. The download engine, the API and
+the web UI are one Go binary. The image carries yt-dlp and ffmpeg, so nothing
+else has to be installed.
 
 ## Run it
 
@@ -29,8 +29,8 @@ docker run -d --name knightloader \
 
 Then open `http://<host>:8749`.
 
-On Unraid, add `--user 99:100` and `-e UMASK=000`, so the account you use over
-SMB can move and delete what KnightLoader downloads.
+On Unraid, add `-e PUID=99 -e PGID=100` and `-e UMASK=000`, so the account you
+use over SMB can move and delete what KnightLoader downloads.
 
 `latest` is the newest release. Each release is also tagged with its version,
 such as `1.3.0`, and with `1.3` and `1`.

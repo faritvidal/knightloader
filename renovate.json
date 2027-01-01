@@ -9,9 +9,40 @@
   "gitIgnoredAuthors": [
     "ci@knightloader.invalid"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The images the release's Docker actions run, which the github-actions manager does not read",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/release\\.yml$/"
+      ],
+      "matchStrings": [
+        "docker\\.io/(?<depName>[a-z-]+/[a-z-]+):(?<currentValue>[a-z0-9.-]+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "packageRules": [
     {
-      "description": "Go: group minor, patch and digest module updates into one weekly PR that merges once CI is green; majors stay separate for review. dependency-fixups.yml tidies the desktop modules and updates the Flatpak sources on the branch",
+      "description": "A package version waits a week before it gets a PR, since a taken-over one is usually found and pulled within days. Our own packages do not wait, a release needs the newest of them. Security updates skip the wait by themselves",
+      "matchManagers": [
+        "gomod",
+        "npm"
+      ],
+      "matchPackageNames": [
+        "!@glimstone/**",
+        "!github.com/junkerderprovinz/**"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
+      "minimumReleaseAge": "7 days",
+      "internalChecksFilter": "strict"
+    },
+    {
+      "description": "Go: group minor and patch module updates into one weekly PR that merges once CI is green; majors stay separate for review. dependency-fixups.yml tidies the desktop modules and updates the Flatpak sources on the branch",
       "matchManagers": [
         "gomod"
       ],
@@ -22,10 +53,20 @@
       ],
       "matchUpdateTypes": [
         "minor",
-        "patch",
-        "digest"
+        "patch"
       ],
       "automerge": true
+    },
+    {
+      "description": "A Go module pinned by commit has no release whose age could be checked, so its updates get a PR of their own that waits for a look",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "groupName": "Go modules pinned by commit",
+      "automerge": false
     },
     {
       "description": "npm: group minor and patch into one weekly PR that merges once CI is green; majors stay separate. dependency-fixups.yml rebuilds web/dist and updates the Flatpak sources on the branch",

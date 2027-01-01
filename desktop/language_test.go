@@ -35,13 +35,22 @@ func TestReadLanguageTakesTheInstallersChoice(t *testing.T) {
 }
 
 func TestStartURLCarriesTheLanguageOnlyWhenThereIsOne(t *testing.T) {
-	if got := startURL(""); got != "/" {
+	if got := startURL("", false); got != "/" {
 		t.Errorf("startURL(\"\") = %q, want /", got)
 	}
-	if got := startURL("de"); got != "/?lang=de" {
+	if got := startURL("de", false); got != "/?lang=de" {
 		t.Errorf("startURL(de) = %q, want /?lang=de", got)
 	}
-	if got := startURL("a&b=c"); got != "/?lang=a%26b%3Dc" {
+	if got := startURL("a&b=c", false); got != "/?lang=a%26b%3Dc" {
 		t.Errorf("startURL(a&b=c) = %q, want the value escaped", got)
+	}
+}
+
+func TestThePageIsToldThatTheWindowManagerDrawsTheTitleBar(t *testing.T) {
+	if got := startURL("de", true); got != "/?frame=system&lang=de" {
+		t.Errorf("startURL(de, true) = %q", got)
+	}
+	if got := startURL("", true); got != "/?frame=system" {
+		t.Errorf("startURL(\"\", true) = %q", got)
 	}
 }

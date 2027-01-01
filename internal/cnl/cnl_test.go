@@ -24,26 +24,27 @@ type recorder struct {
 	urls      []string
 	pkg       string
 	passwords []string
+	page      string
 
 	containerData []byte
 	containerPkg  string
 	containerErr  error
 }
 
-func (r *recorder) AddLinksCnL(urls []string, pkg string, passwords []string) {
+func (r *recorder) AddLinksCnL(urls []string, pkg string, passwords []string, page string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.urls, r.pkg, r.passwords = urls, pkg, passwords
+	r.urls, r.pkg, r.passwords, r.page = urls, pkg, passwords, page
 }
 
-func (r *recorder) AddContainerCnL(data []byte, pkg string) error {
+func (r *recorder) AddContainerCnL(data []byte, pkg, page string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.containerErr != nil {
 		return r.containerErr
 	}
 	r.containerData = append([]byte(nil), data...)
-	r.containerPkg = pkg
+	r.containerPkg, r.page = pkg, page
 	return nil
 }
 
@@ -68,7 +69,7 @@ func (r *recorder) snapshotContainer() ([]byte, string) {
 // linksOnlyAdder implements Adder but not ContainerAdder.
 type linksOnlyAdder struct{}
 
-func (linksOnlyAdder) AddLinksCnL(urls []string, pkg string, passwords []string) {}
+func (linksOnlyAdder) AddLinksCnL([]string, string, []string, string) {}
 
 // newTestServer serves the CnL routes on an ephemeral port, since the
 // protocol port may be held by a real JDownloader.
@@ -124,8 +125,8 @@ func TestDecryptCnL(t *testing.T) {
 	}
 }
 
-// JDownloader trims every line of all bytes up to the space, so a payload
-// padded at the front or between its links reaches it whole.
+// A Click'n'Load receiver trims every line of all bytes up to the space, so a
+// payload padded at the front or between its links reaches it whole.
 func TestDecryptCnLSeparatesLinksByControlBytes(t *testing.T) {
 	plain := "\x00\x00\x00https://h.example/f.part1.rar\r\n\x01https://h.example/f.part2.rar\x00\x1fhttps://h.example/f.part3.rar"
 	got, err := DecryptCnL(testKeyHex, encryptCnL(t, testKeyHex, plain))
@@ -476,7 +477,7 @@ func TestAddCryptedV1EmptyContentIsBadRequest(t *testing.T) {
 }
 
 func TestAddCryptedV1BackendFailureAnswersBadGateway(t *testing.T) {
-	rec := &recorder{containerErr: errors.New("jd opened the container but produced no links")}
+	rec := &recorder{containerErr: errors.New("the container held no links")}
 	ts := httptest.NewServer(New(rec).handler())
 	t.Cleanup(ts.Close)
 
@@ -598,6 +599,63 @@ func TestFlashAddKeepsOwnServerLinks(t *testing.T) {
 	}
 }
 
+func TestASubmissionNamesThePageThatPostedIt(t *testing.T) {
+	ts, rec := newTestServer(t)
+	for path, form := range map[string]url.Values{
+		"/flash/add":        {"urls": {"https://x.example/1"}},
+		"/flash/addcrypted": {"crypted": {"c3JzYQ=="}},
+	} {
+		for _, origin := range []string{"https://site.example", ""} {
+			req, err := http.NewRequest(http.MethodPost, ts.URL+path, strings.NewReader(form.Encode()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if origin != "" {
+				req.Header.Set("Origin", origin)
+			}
+			resp, err := ts.Client().Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			rec.mu.Lock()
+			if rec.page != origin {
+				t.Errorf("%s from %q names the page %q", path, origin, rec.page)
+			}
+			rec.mu.Unlock()
+		}
+	}
+}
+
+func TestASubmissionIsBounded(t *testing.T) {
+	ts, rec := newTestServer(t)
+	post := func(links int, pkg string) int {
+		var b strings.Builder
+		for i := range links {
+			fmt.Fprintf(&b, "https://x.example/%d\n", i)
+		}
+		resp, err := ts.Client().PostForm(ts.URL+"/flash/add", url.Values{"urls": {b.String()}, "package": {pkg}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := post(MaxLinks+1, "big"); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("more links than a submission may bring = %d, want 413", code)
+	}
+	if got, _ := rec.snapshot(); len(got) != 0 {
+		t.Errorf("%d links of it were taken", len(got))
+	}
+	if code := post(1, "one\ntwo"+strings.Repeat("ä", 500)); code != http.StatusOK {
+		t.Fatalf("a long package name = %d, want 200", code)
+	}
+	if _, pkg := rec.snapshot(); !strings.HasPrefix(pkg, "one two") || len([]rune(pkg)) != maxPackage {
+		t.Errorf("the package name is %q", pkg)
+	}
+}
+
 func TestAddCryptedV1WhileAnotherOpensAnswersTooManyRequests(t *testing.T) {
 	rec := &recorder{containerErr: ErrBusy}
 	ts := httptest.NewServer(New(rec).handler())
@@ -610,5 +668,12 @@ func TestAddCryptedV1WhileAnotherOpensAnswersTooManyRequests(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusTooManyRequests {
 		t.Errorf("status = %d, want 429", resp.StatusCode)
+	}
+}
+
+func TestAPackageNameIsTakenUpToALength(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/flash/add?package="+strings.Repeat("%C3%A4", 5000), nil)
+	if got := packageOf(r); len([]rune(got)) != maxPackage || strings.Trim(got, "\u00e4") != "" {
+		t.Errorf("the package name has %d bytes and ends in %q", len(got), got[max(0, len(got)-4):])
 	}
 }

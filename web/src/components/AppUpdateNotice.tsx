@@ -3,6 +3,7 @@ import { fetchConnect, type GroupApp } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { useUIState } from '../lib/uistate';
+import { shownVersion } from '../lib/versionCards';
 import { Notice } from './Notice';
 
 // How often the paired phones are read again: a phone updated meanwhile drops
@@ -62,8 +63,8 @@ export function AppUpdateNotice() {
           <span className="truncate font-medium text-stone-text">{a.name}</span>
           <span className="break-words text-stone-textSub max-sm:order-last max-sm:col-span-2">
             {a.version
-              ? t('notice.appUpdate.row', { version: a.version, update: a.update ?? '' })
-              : t('notice.appUpdate.rowOld', { update: a.update ?? '' })}
+              ? t('notice.appUpdate.row', { version: shownVersion(a.version), update: shownVersion(a.update ?? '') })
+              : t('notice.appUpdate.rowOld', { update: shownVersion(a.update ?? '') })}
           </span>
           <span className="glim-num truncate text-stone-textMuted">
             {a.lastSeen > 0 ? fmtDate(new Date(a.lastSeen * 1000).toISOString()) : ''}

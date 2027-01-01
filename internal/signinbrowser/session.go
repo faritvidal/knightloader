@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
@@ -54,6 +55,12 @@ type Viewer interface {
 	Send(msg any) error
 }
 
+// Route resolves names and connects on a way of its own, such as a VPN.
+type Route interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+	DialContext(ctx context.Context, network, address string) (net.Conn, error)
+}
+
 // Config sets up a Manager.
 type Config struct {
 	// Binary is the Chromium to start.
@@ -64,13 +71,20 @@ type Config struct {
 	// NoSandbox starts Chromium without its sandbox, which cannot be built in
 	// a container under Docker's default seccomp profile.
 	NoSandbox bool
+	// Host, when set, starts the browser under an account of its own. It keeps
+	// the profile then, under the last element of Profile.
+	Host *browserhost.Host
 	// Session hears the site's cookies as a cookies.txt when the browser comes
 	// to hold a sign-in and when the window closes holding one, and an empty
 	// jar when a sign-in it held is gone. What it returns is shown in the
 	// window.
 	Session func(site sitelogin.Site, jar string) any
+	// Route is where the window open for site sends its requests, asked for
+	// each connection. Nil, or an answer of nil, is the machine's own.
+	Route func(site sitelogin.Site) Route
 
 	start   func(ctx context.Context, args []string) (transport, func(), error)
+	clear   func() error
 	lookup  func(context.Context, string) httpx.Scope
 	resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	connect func(ctx context.Context, network, address string) (net.Conn, error)
@@ -84,19 +98,32 @@ type Manager struct {
 	ctx context.Context
 	cfg Config
 
-	// mu keeps one Open or Close at a time, and cmu guards cur, which input reads
-	// while a window starts.
+	// mu keeps one Open or Close at a time, and cmu guards cur and out, which
+	// input and Redial read while a window starts. out is the proxy of the
+	// newest window, there before the window is current.
 	mu  sync.Mutex
 	cmu sync.Mutex
 	cur *session
+	out *egress
 }
 
 // NewManager makes a Manager whose browsers end with ctx.
 func NewManager(ctx context.Context, cfg Config) *Manager {
+	if h := cfg.Host; h != nil {
+		name := filepath.Base(cfg.Profile)
+		cfg.Profile = filepath.Join(h.Dir(), name)
+		cfg.start = func(ctx context.Context, args []string) (transport, func(), error) {
+			return launchHosted(ctx, h, name, args)
+		}
+		cfg.clear = func() error { return h.Clear(name) }
+	}
 	if cfg.start == nil {
 		cfg.start = func(ctx context.Context, args []string) (transport, func(), error) {
 			return launch(ctx, cfg.Binary, cfg.Profile, args)
 		}
+	}
+	if cfg.clear == nil {
+		cfg.clear = func() error { return os.RemoveAll(cfg.Profile) }
 	}
 	if cfg.lookup == nil {
 		cfg.lookup = httpx.ScopeOfHost
@@ -125,6 +152,17 @@ func (m *Manager) Available() bool {
 	}
 	_, err := exec.LookPath(m.cfg.Binary)
 	return err == nil
+}
+
+// Redial ends the connections of the window that is open or opening, so the
+// browser opens them again on the route in force.
+func (m *Manager) Redial() {
+	m.cmu.Lock()
+	out := m.out
+	m.cmu.Unlock()
+	if out != nil {
+		out.drop()
+	}
 }
 
 // OpenSite is the id of the site whose window is open, or "".
@@ -179,6 +217,22 @@ func (m *Manager) Close(ctx context.Context) string {
 	return s.site.ID
 }
 
+// Forget signs the browser out of everything: its profile goes, with the
+// cookies of the sites and of the providers they sign in through. A window open
+// for siteID closes without handing its session on, one for another site hands
+// it on first.
+func (m *Manager) Forget(ctx context.Context, siteID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s := m.current(); s != nil {
+		s.mu.Lock()
+		s.dropped = s.site.ID == siteID
+		s.mu.Unlock()
+		m.stop(ctx, s, "done")
+	}
+	return m.cfg.clear()
+}
+
 // Watch streams the open window to v until ctx ends, the window closes or
 // another viewer takes it over.
 func (m *Manager) Watch(ctx context.Context, v Viewer) error {
@@ -214,10 +268,11 @@ func (m *Manager) Evaluate(ctx context.Context, siteID, expr string) (json.RawMe
 	if s == nil || s.site.ID != siteID {
 		return nil, ErrNotOpen
 	}
-	return s.evaluate(ctx, expr)
+	return s.evaluate(ctx, s.front().session, 0, expr)
 }
 
-func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, error) {
+// evaluate runs expr in the script world of page, 0 being the page's own.
+func (s *session) evaluate(ctx context.Context, page string, world int64, expr string) (json.RawMessage, error) {
 	var res struct {
 		Result struct {
 			Value json.RawMessage `json:"value"`
@@ -227,7 +282,10 @@ func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, e
 		} `json:"exceptionDetails"`
 	}
 	params := map[string]any{"expression": expr, "awaitPromise": true, "returnByValue": true}
-	if err := s.c.call(ctx, s.front().session, "Runtime.evaluate", params, &res); err != nil {
+	if world != 0 {
+		params["contextId"] = world
+	}
+	if err := s.c.call(ctx, page, "Runtime.evaluate", params, &res); err != nil {
 		return nil, err
 	}
 	if res.ExceptionDetails != nil {
@@ -306,20 +364,42 @@ func (m *Manager) switches() []string {
 	return append(args, m.cfg.args...)
 }
 
+// ways are how the window for site resolves a name and connects.
+func (m *Manager) ways(site sitelogin.Site) (func(context.Context, string) ([]netip.Addr, error), func(context.Context, string, string) (net.Conn, error)) {
+	route := func() Route {
+		if m.cfg.Route == nil {
+			return nil
+		}
+		return m.cfg.Route(site)
+	}
+	resolve := func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if r := route(); r != nil {
+			return r.LookupNetIP(ctx, "ip", host)
+		}
+		return m.cfg.resolve(ctx, host)
+	}
+	connect := func(ctx context.Context, network, address string) (net.Conn, error) {
+		if r := route(); r != nil {
+			return r.DialContext(ctx, network, address)
+		}
+		return m.cfg.connect(ctx, network, address)
+	}
+	return resolve, connect
+}
+
 func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (*session, error) {
-	if err := os.MkdirAll(m.cfg.Profile, 0o700); err != nil {
-		return nil, err
+	if m.cfg.Host == nil {
+		if err := browserhost.Prepare(m.cfg.Profile); err != nil {
+			return nil, err
+		}
 	}
-	// A browser killed with its container leaves its lock behind, and the
-	// next one would take the profile for another computer's. Only one
-	// browser of this Manager runs at a time.
-	for _, name := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
-		_ = os.Remove(filepath.Join(m.cfg.Profile, name))
-	}
-	out, err := startEgress(m.cfg.resolve, m.cfg.connect)
+	out, err := startEgress(m.ways(site))
 	if err != nil {
 		return nil, err
 	}
+	m.cmu.Lock()
+	m.out = out
+	m.cmu.Unlock()
 	// Chromium connects to loopback directly unless told otherwise, and
 	// WebRTC would send its UDP past the proxy.
 	args := append(m.switches(), "--proxy-server="+out.url(), "--proxy-bypass-list=<-loopback>",
@@ -352,7 +432,7 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	defer cancel()
 	if err := s.setup(setupCtx); err != nil {
 		s.c.close()
-		kill()
+		stop()
 		return nil, err
 	}
 	return s, nil
@@ -388,8 +468,11 @@ type session struct {
 	lastInput time.Time
 	signedIn  bool
 	closed    bool
+	// dropped closes the window without handing its session on.
+	dropped bool
 	// exchangeOf maps the paused requests Exchange sent to their exchange,
-	// and moved notes where the site redirected an exchange.
+	// and moved holds the exchanges under way and where the site redirected
+	// each.
 	exchangeOf map[string]string
 	moved      map[string]string
 
@@ -584,7 +667,12 @@ func (s *session) attached(raw json.RawMessage) {
 		// The window's own page starts streaming when the login page
 		// commits. Before that Chromium has nothing to stream.
 		if first {
-			close(s.ready)
+			select {
+			case <-s.ready:
+				// The page before this one went, so the browser is on its way out.
+			default:
+				close(s.ready)
+			}
 			return
 		}
 		go s.showFront()
@@ -1002,11 +1090,12 @@ func (s *session) stop(ctx context.Context, reason string) {
 		return
 	}
 	s.closed = true
+	dropped := s.dropped
 	s.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if jar, ok := s.jar(ctx); ok && sitelogin.HoldsSignIn(s.site, jar, s.m.cfg.now()) {
+	if jar, ok := s.jar(ctx); ok && !dropped && sitelogin.HoldsSignIn(s.site, jar, s.m.cfg.now()) {
 		s.hand(jar)
 	}
 	s.send(map[string]string{"type": "closed", "reason": reason})

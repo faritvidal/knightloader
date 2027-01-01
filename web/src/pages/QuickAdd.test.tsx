@@ -33,9 +33,10 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-async function open(query: string) {
+async function open(query: string, frontFor = 1000) {
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={[`/quickadd${query}`]}>
@@ -45,6 +46,8 @@ async function open(query: string) {
       </MemoryRouter>,
     ),
   );
+  const now = performance.now.bind(performance);
+  vi.spyOn(performance, 'now').mockImplementation(() => now() + frontFor);
 }
 
 const addButton = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Add')!;
@@ -80,6 +83,15 @@ describe('QuickAdd', () => {
     await act(async () => addButton().click());
     expect(host.textContent).not.toContain('Nothing was added');
     expect(host.textContent).toContain('Opening 1 protected page');
+  });
+
+  it('takes no click or held Enter that began on the page that opened it', async () => {
+    await open('?url=https%3A%2F%2Ffiles.example%2Fa.zip', 0);
+    await act(async () => addButton().click());
+    expect(posts).toEqual([]);
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    act(() => void addButton().dispatchEvent(held));
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it('opens on an empty box when nothing was handed over', async () => {

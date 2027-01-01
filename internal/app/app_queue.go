@@ -19,6 +19,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
 )
@@ -168,6 +169,7 @@ func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) Start
 	if len(toStart) > 0 && a.halted {
 		if byHand && a.manualHalt && !scheduledPause {
 			a.manualHalt = false
+			a.scriptHalt = false
 			a.halted = false
 			// As in SetHalted: a stop mark left armed would halt the queue
 			// again at the next finished download.
@@ -220,11 +222,11 @@ func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) Start
 	a.mu.Unlock()
 	a.publishTasks(copies)
 	for _, id := range stranded {
-		a.removeTask(id, false)
+		a.removeTask(id, EraseNothing)
 	}
 	out.OfflineLeft, out.DupesLeft = len(held.offlineLeft), len(held.dupesLeft)
-	out.OfflineRemoved = len(a.RemoveTasks(held.offlineRemoved, false))
-	out.DupesRemoved = len(a.RemoveTasks(held.dupesRemoved, false))
+	out.OfflineRemoved = len(a.RemoveTasks(held.offlineRemoved, EraseNothing))
+	out.DupesRemoved = len(a.RemoveTasks(held.dupesRemoved, EraseNothing))
 	if len(toStart) > 0 {
 		// Links left the collector, which may be all a countdown was waiting
 		// for.
@@ -330,6 +332,8 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 		// taken does the same for a path another row records, which a file
 		// deleted by hand freed for the next download of the name.
 		taken bool
+		// early marks a task restarted before its wait was over.
+		early bool
 	}
 	var targets []reset
 	var transferring []string
@@ -345,7 +349,7 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 		}
 		if restartable && (all || want[id]) {
 			carry := t.Status == core.StatusError && a.carriesOnLocked(t)
-			targets = append(targets, reset{id, a.backendFor(t.Resolver), carry, a.movedFiles[id], a.usedByOtherLocked(id, t.File)})
+			targets = append(targets, reset{id, a.backendFor(t.Resolver), carry, a.movedFiles[id], a.usedByOtherLocked(id, t.File), time.Now().Before(t.NextTry)})
 			delete(a.movedFiles, id)
 			if t.Status == core.StatusExtracting {
 				unpacks = append(unpacks, a.cancelUnpackLocked(id)...)
@@ -395,6 +399,10 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 
 	// Clear any leftover backend state before re-queuing.
 	for _, r := range targets {
+		// Whoever restarts by hand wants the site asked again.
+		if b, ok := r.be.(*xfs.Backend); ok && r.early {
+			b.ForgetPause()
+		}
 		if !r.carry {
 			r.be.Remove(r.id, !r.moved && !r.taken)
 		}
@@ -451,14 +459,14 @@ var bins sync.Map // token -> *bin
 // RemoveTasksUndoable is RemoveTasks for a removal pressed by hand: it removes
 // the same rows and keeps a copy for UndoWindow.
 //
-// With deleteFiles there is no token. The bytes are gone, and an undo that only
+// Once files are erased there is no token. The bytes are gone, and an undo that only
 // brought the row back would restart the transfer from zero.
 //
 // The bin lives in memory only. A restart is not an undo, and a deletion coming
 // back after an update would be a nasty surprise.
-func (a *App) RemoveTasksUndoable(ids []string, deleteFiles bool) (removed []string, token string) {
-	if deleteFiles {
-		removed = a.RemoveTasks(ids, true)
+func (a *App) RemoveTasksUndoable(ids []string, erase Erase) (removed []string, token string) {
+	if erase != EraseNothing {
+		removed = a.RemoveTasks(ids, erase)
 		a.forgetDownloaded(removed, true)
 		return removed, ""
 	}
@@ -484,7 +492,7 @@ func (a *App) RemoveTasksUndoable(ids []string, deleteFiles bool) (removed []str
 	token = newID()
 	bins.Store(token, b)
 
-	removed = a.RemoveTasks(ids, false)
+	removed = a.RemoveTasks(ids, EraseNothing)
 	a.forgetDownloaded(removed, true)
 	// Only what the removal really took, in case another caller removed a row
 	// in between.
@@ -734,7 +742,7 @@ func listGroup(t *core.Task) string {
 	return t.Name
 }
 
-// The seven priorities, JDownloader's set. Priority only orders the wait queue:
+// The seven priorities. Priority only orders the wait queue:
 // no backend reads it, it buys no bandwidth, and the highest priority still
 // waits for a free slot.
 const (
@@ -1151,6 +1159,7 @@ func (a *App) SetHalted(halted bool) {
 	// so a stop by hand survives the end of a window. The runner is not woken,
 	// so a release inside a pause window holds until the next boundary.
 	a.manualHalt = halted
+	a.scriptHalt = false
 	a.halted = halted
 	// The switch is the newer word on the whole queue, so a link still
 	// waiting on "Start now" waits for it too.
@@ -1185,13 +1194,14 @@ func (a *App) SetStopMark(id string) {
 //     or each stopped task's freed slot would be refilled at once;
 //   - the ids are copied out, since StopBack takes a.mu and completion events
 //     write a.active from backend goroutines;
-//   - the backends are told last, outside the lock, since stopping a JD or
-//     debrid task goes over the network.
+//   - the backends are told last, outside the lock, since stopping a debrid
+//     task goes over the network.
 //
 // It returns the ids it stopped.
 func (a *App) StopAll() []string {
 	a.mu.Lock()
 	a.manualHalt = true
+	a.scriptHalt = false
 	a.halted = true
 	clear(a.startNow)
 	ids := make([]string, 0, len(a.active))
@@ -1259,8 +1269,8 @@ func (a *App) StopCost() StopCost {
 // not an eighth priority; a forced link must never wait behind a high-priority
 // package.
 //
-// On a stopped queue the selection starts all the same and nothing else does,
-// as JDownloader's forced start works: the master switch is a decision about
+// On a stopped queue the selection starts all the same and nothing else does:
+// the master switch is a decision about
 // the whole box and stays where it is (see App.startNow). Staged links go
 // through StartTasks, where the collector's rules apply. How the flag counts
 // against the limits once the download runs is said where dispatchLocked
@@ -1453,13 +1463,9 @@ func (a *App) applySchedule(st schedule.State) {
 	// at boot, where this is the first dispatch.
 	a.dispatchLocked()
 	a.mu.Unlock()
-	// applyBudget shares the limit in force between the three meters
+	// applyBudget shares the limit in force between the meters
 	// (app_budget.go), which is why it was recorded above first.
 	a.applyBudget()
-	// JD is told over the network, so off this goroutine; a.spawn so Close
-	// waits for it, since it reads a.jd. The limit in force, so JD honours quiet
-	// mode without waiting for the next budget tick.
-	a.spawn(func() { a.pushJDSpeedLimit(limit) })
 	if quietChanged {
 		if err := a.pushTorrentConfig(); err != nil {
 			log.Printf("quiet mode's upload limit not applied: %v", err)

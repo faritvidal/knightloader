@@ -7,7 +7,6 @@ import {
   checkButton,
   componentRows,
   designRow,
-  licenseLink,
   numberLink,
   updateAction,
   updateLine,
@@ -49,28 +48,6 @@ export function VersionNumber({ row, unreleased }: { row: Pick<ComponentRow, 've
         openExternal(href);
       }}
       className="glim-num glim-version-number"
-    >
-      {shown}
-    </a>
-  );
-}
-
-/** The licence's short name, opening its text where the row names one. */
-function LicenseName({ row }: { row: ComponentRow }) {
-  const license = licenseLink(row);
-  if (!license) return null;
-  const { shown, href } = license;
-  if (!href) return <span className="glim-version-license">{shown}</span>;
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
-        e.preventDefault();
-        openExternal(href);
-      }}
-      className="glim-version-license"
     >
       {shown}
     </a>
@@ -215,8 +192,12 @@ export interface InfoComponentsCardProps {
   rows: ComponentsCardRow[];
   autoUpdate?: boolean;
   onAutoUpdateChange?: (on: boolean) => void;
+  /** Why KnightLoader updates none of the rows, which refuses the switch and the button. */
+  updatesRefused?: string;
   onUpdate?: () => void;
   updating?: boolean;
+  /** Switches of the app's own, above the one for the updates. */
+  switches?: ReactNode;
   /** Each bump shakes "Update components" once, after an update that failed somewhere. */
   shake?: number;
   /** Stands under the rows where they wait for something, such as how this instance runs. */
@@ -236,8 +217,10 @@ export function InfoComponentsCard({
   rows,
   autoUpdate,
   onAutoUpdateChange,
+  updatesRefused,
   onUpdate,
   updating = false,
+  switches,
   shake,
   children,
   hue,
@@ -263,21 +246,27 @@ export function InfoComponentsCard({
               )}
               <span className="glim-version-tail">
                 {row.actions && <span className="glim-version-row-actions">{row.actions}</span>}
-                <LicenseName row={row} />
                 <VersionNumber row={row} unreleased={text.unreleased} />
               </span>
             </span>
           </li>
         ))}
       </ul>
+      {switches}
       {autoUpdate !== undefined && (
         <div data-new="components-switch">
-          <ToggleRow label={text.auto} hint={withApp(text.autoHint, name)} checked={autoUpdate} onChange={(on) => onAutoUpdateChange?.(on)} />
+          <ToggleRow
+            label={text.auto}
+            hint={withApp(text.autoHint, name)}
+            checked={autoUpdate && !updatesRefused}
+            onChange={(on) => onAutoUpdateChange?.(on)}
+            refused={updatesRefused}
+          />
         </div>
       )}
       {onUpdate && (
         <div className="glim-version-actions">
-          <Button kind="secondary" icon={<IconUpdate />} disabled={updating} aria-busy={updating || undefined} shake={shake} onClick={onUpdate}>
+          <Button kind="secondary" icon={<IconUpdate />} disabled={updating || !!updatesRefused} aria-busy={updating || undefined} shake={shake} onClick={onUpdate}>
             {text.update}
           </Button>
         </div>

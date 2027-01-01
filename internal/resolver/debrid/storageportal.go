@@ -38,7 +38,7 @@ func NewStoragePortal(key string) *StoragePortal {
 	return &StoragePortal{
 		key:       key,
 		base:      "https://www.storage-portal.com/api/external/v1",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		maxPoll:   time.Minute,
 		chunkCaps: map[string]int{},
 	}
@@ -161,7 +161,7 @@ func (s *StoragePortal) Hosts(ctx context.Context) (map[string]bool, error) {
 		if left, sized := mydebridBytes(h.TrafficLeft); !h.Working || (sized && left <= 0) {
 			continue
 		}
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if !h.Resumable {
 			chunks = 1
 		}

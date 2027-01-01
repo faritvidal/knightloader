@@ -7,18 +7,24 @@ import (
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/buzzheavier"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fuckingfast"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kvs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/moddb"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
+	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // browserCheckDomains are the domains of the hosters behind a browser check,
 // which the hosters' window may show.
 func browserCheckDomains() []string {
-	var out []string
+	out := hostalias.Names(moddb.Host)
 	for _, s := range xfsSites {
 		if s.Browser {
 			out = append(out, hostalias.Names(s.Host)...)
@@ -34,6 +40,8 @@ func browserCheckDomains() []string {
 			out = append(out, s.Domains...)
 		}
 	}
+	out = append(out, hostalias.Names(buzzheavier.Site)...)
+	out = append(out, fuckingfast.Site)
 	slices.Sort(out)
 	return slices.Compact(out)
 }
@@ -44,14 +52,18 @@ func browserCheckDomains() []string {
 // person signing in.
 func (a *App) browserCheck() *browsercheck.Transport {
 	a.browserCheckOnce.Do(func() {
-		base := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}).Transport
+		base := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true}).Transport
 		var w browsercheck.Window
 		if b, ok := signInBrowserBinary(); ok {
-			w = signinbrowser.NewManager(a.ctx, signinbrowser.Config{
+			m := signinbrowser.NewManager(a.ctx, signinbrowser.Config{
 				Binary:    b.Path,
 				Profile:   filepath.Join(a.signInBrowserDir(), "hosters-"+strings.ReplaceAll(strings.ToLower(b.Name), " ", "-")),
 				NoSandbox: buildinfo.InContainer(),
+				Host:      browserhost.Running(),
+				Route:     func(sitelogin.Site) signinbrowser.Route { return a.windowRoute(vpnconn.Hosters) },
 			})
+			a.browserCheckWindow.Store(m)
+			w = m
 		}
 		a.browserChecks = browsercheck.New(base, w, browserCheckDomains())
 	})
@@ -60,7 +72,7 @@ func (a *App) browserCheck() *browsercheck.Transport {
 
 // hosterHTTP is the client a hoster client reads pages with.
 func (a *App) hosterHTTP() *http.Client {
-	hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true})
 	hc.Transport = a.browserCheck()
 	return hc
 }

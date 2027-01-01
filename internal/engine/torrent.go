@@ -653,6 +653,24 @@ func (e *Engine) RunningTorrents() []string {
 	return out
 }
 
+// UsesTorrents reports whether a torrent runs in the client or is on its way
+// there.
+func (e *Engine) UsesTorrents() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, s := range e.starting {
+		if s.torrent {
+			return true
+		}
+	}
+	for _, run := range e.runs {
+		if !run.paused && !run.closed {
+			return true
+		}
+	}
+	return false
+}
+
 // runOf is the run of a task's torrent, or nil.
 func (e *Engine) runOf(taskID string) *torrentRun {
 	e.mu.Lock()

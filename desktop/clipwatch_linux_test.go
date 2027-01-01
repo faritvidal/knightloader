@@ -70,7 +70,7 @@ func TestOpenClipboardOnWaylandFallsBackWithoutDataControl(t *testing.T) {
 
 func TestWlPasteSkipsATextOverTheLimit(t *testing.T) {
 	w := &wlPaste{texts: make(chan string, 1)}
-	huge := strings.Repeat("x", wlPasteMax+10)
+	huge := strings.Repeat("x", clipTextMax+10)
 	w.forward(strings.NewReader(huge + "\x00https://host.example/a\x00"))
 	if text := <-w.texts; text != "https://host.example/a" {
 		t.Fatalf("got %d bytes starting %q", len(text), text[:min(len(text), 20)])

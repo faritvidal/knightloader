@@ -4,6 +4,7 @@ package nzb
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -14,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/nntp"
 )
 
 // NZB is one parsed .nzb.
@@ -58,76 +61,139 @@ func (f File) Bytes() int64 {
 // ErrEmpty is an .nzb that lists no file with an article in it.
 var ErrEmpty = errors.New("nzb: the file lists nothing to download")
 
-type xmlNZB struct {
-	Head struct {
-		Meta []struct {
-			Type  string `xml:"type,attr"`
-			Value string `xml:",chardata"`
-		} `xml:"meta"`
-	} `xml:"head"`
-	Files []struct {
-		Poster   string   `xml:"poster,attr"`
-		Date     string   `xml:"date,attr"`
-		Subject  string   `xml:"subject,attr"`
-		Groups   []string `xml:"groups>group"`
-		Segments []struct {
-			Bytes  int64  `xml:"bytes,attr"`
-			Number int    `xml:"number,attr"`
-			ID     string `xml:",chardata"`
-		} `xml:"segments>segment"`
-	} `xml:"file"`
+type xmlMeta struct {
+	Type  string `xml:"type,attr"`
+	Value string `xml:",chardata"`
 }
+
+type xmlSegment struct {
+	Bytes  int64  `xml:"bytes,attr"`
+	Number int    `xml:"number,attr"`
+	ID     string `xml:",chardata"`
+}
+
+// maxMeta is how many <head> entries are kept. Indexers write a handful.
+const maxMeta = 1000
 
 // Parse reads an .nzb. Files without articles are left out, and a segment
 // listed twice is kept once. Two files of one name get a number added to the
 // second, so neither overwrites the other on disk.
+//
+// It reads element by element, since a document of empty elements takes many
+// times its own size as a whole.
 func Parse(data []byte) (*NZB, error) {
-	var raw xmlNZB
 	d := xml.NewDecoder(bytes.NewReader(data))
 	// Indexers write ISO-8859-1 as often as UTF-8; the names that matter are
 	// ASCII either way.
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	d.Strict = false
-	if err := d.Decode(&raw); err != nil {
-		return nil, fmt.Errorf("nzb: %w", err)
-	}
+
 	out := &NZB{Meta: map[string]string{}}
-	for _, m := range raw.Head.Meta {
-		if t := strings.ToLower(strings.TrimSpace(m.Type)); t != "" {
-			out.Meta[t] = strings.TrimSpace(m.Value)
-		}
-	}
 	taken := map[string]int{}
-	for _, rf := range raw.Files {
-		f := File{Subject: strings.TrimSpace(rf.Subject), Poster: strings.TrimSpace(rf.Poster)}
-		if sec, err := strconv.ParseInt(strings.TrimSpace(rf.Date), 10, 64); err == nil && sec > 0 {
-			f.Posted = time.Unix(sec, 0).UTC()
+	var f *File
+	for depth := 0; ; {
+		tok, err := d.Token()
+		if err != nil {
+			return nil, fmt.Errorf("nzb: %w", err)
 		}
-		for _, g := range rf.Groups {
-			if g = strings.TrimSpace(g); g != "" {
-				f.Groups = append(f.Groups, g)
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch {
+			case t.Name.Local == "file":
+				f = newFile(t)
+				depth++
+			case t.Name.Local == "meta":
+				err = readMeta(d, t, out.Meta)
+			case t.Name.Local == "group" && f != nil:
+				err = f.readGroup(d, t)
+			case t.Name.Local == "segment" && f != nil:
+				err = f.readSegment(d, t)
+			default:
+				depth++
 			}
-		}
-		seen := map[int]bool{}
-		for _, s := range rf.Segments {
-			id := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(s.ID), "<"), ">")
-			if id == "" || s.Number < 1 || seen[s.Number] {
+			if err != nil {
+				return nil, fmt.Errorf("nzb: %w", err)
+			}
+		case xml.EndElement:
+			depth--
+			if t.Name.Local == "file" && f != nil {
+				if f.settle() {
+					f.Name = uniqueName(NameFromSubject(f.Subject), taken)
+					out.Files = append(out.Files, *f)
+				}
+				f = nil
+			}
+			if depth > 0 {
 				continue
 			}
-			seen[s.Number] = true
-			f.Segments = append(f.Segments, Segment{Number: s.Number, Bytes: max(s.Bytes, 0), ID: id})
+			if len(out.Files) == 0 {
+				return nil, ErrEmpty
+			}
+			return out, nil
 		}
-		if len(f.Segments) == 0 {
-			continue
+	}
+}
+
+func newFile(start xml.StartElement) *File {
+	f := &File{}
+	for _, a := range start.Attr {
+		v := strings.TrimSpace(a.Value)
+		switch a.Name.Local {
+		case "subject":
+			f.Subject = v
+		case "poster":
+			f.Poster = v
+		case "date":
+			if sec, err := strconv.ParseInt(v, 10, 64); err == nil && sec > 0 {
+				f.Posted = time.Unix(sec, 0).UTC()
+			}
 		}
-		slices.SortFunc(f.Segments, func(a, b Segment) int { return a.Number - b.Number })
-		f.Name = uniqueName(NameFromSubject(f.Subject), taken)
-		out.Files = append(out.Files, f)
 	}
-	if len(out.Files) == 0 {
-		return nil, ErrEmpty
+	return f
+}
+
+func readMeta(d *xml.Decoder, start xml.StartElement, into map[string]string) error {
+	var m xmlMeta
+	if err := d.DecodeElement(&m, &start); err != nil {
+		return err
 	}
-	return out, nil
+	if t := strings.ToLower(strings.TrimSpace(m.Type)); t != "" && len(into) < maxMeta {
+		into[t] = strings.TrimSpace(m.Value)
+	}
+	return nil
+}
+
+func (f *File) readGroup(d *xml.Decoder, start xml.StartElement) error {
+	var g string
+	if err := d.DecodeElement(&g, &start); err != nil {
+		return err
+	}
+	if g = strings.TrimSpace(g); g != "" {
+		f.Groups = append(f.Groups, g)
+	}
+	return nil
+}
+
+func (f *File) readSegment(d *xml.Decoder, start xml.StartElement) error {
+	var s xmlSegment
+	if err := d.DecodeElement(&s, &start); err != nil {
+		return err
+	}
+	id := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(s.ID), "<"), ">")
+	if id != "" && s.Number > 0 {
+		// No article is larger than the client takes, and a size made up
+		// beyond that would count towards the file's.
+		f.Segments = append(f.Segments, Segment{Number: s.Number, Bytes: min(max(s.Bytes, 0), nntp.MaxArticle), ID: id})
+	}
+	return nil
+}
+
+// settle puts the segments in part order, the first of each number, and
+// reports whether there are any.
+func (f *File) settle() bool {
+	slices.SortStableFunc(f.Segments, func(a, b Segment) int { return cmp.Compare(a.Number, b.Number) })
+	f.Segments = slices.CompactFunc(f.Segments, func(a, b Segment) bool { return a.Number == b.Number })
+	return len(f.Segments) > 0
 }
 
 var (

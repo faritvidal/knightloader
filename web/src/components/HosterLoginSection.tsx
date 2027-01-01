@@ -1,9 +1,8 @@
-// Hoster logins for the headless JD sidecar (see internal/hosterauth). Saving
-// writes the credential into JD's account config through its Remote API, and
-// JD's hoster plugin performs the login; JD's own UI is never shown. Each login
-// is a connection row in the accounts page's list that says what JD makes of
-// it, and this file adds the host picker. The picker offers no debrid service:
-// KnightLoader speaks to each of those itself. useHosterLogins holds the
+// Hoster logins for KnightLoader's own hoster clients (see internal/hosterauth),
+// which sign in with them. Each login is a connection row in the accounts
+// page's list that says what the hoster makes of it, and this file adds the
+// host picker, which offers only the hosters with such a client. Debrid
+// services have accounts of their own. useHosterLogins holds the
 // window open over the logins, so the rows and the windows can stand apart.
 //
 // The sites signed into through the browser (internal/sitelogin) are added
@@ -13,6 +12,7 @@
 import { pageLang } from '../lib/picker';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ApiError,
   type HosterHost,
   type HosterLogin,
   type SiteLogin,
@@ -33,10 +33,10 @@ import { type SignInWays, nextStep, siteForHost, signedIn, sourceNote, stateNote
 import { useToast } from '../lib/toast';
 import { Button, LabelBadge, Modal, TextInput } from './ui';
 import { type AccountTraffic, ADD_HUE, LIST_HUE, ServiceConnection, TrafficLine, placeLine, planLine, switchAction } from './AccountConnection';
-import { IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
+import { IconBack, IconCheck, IconClose, IconSave, IconSignIn } from '../lib/icons';
 import { BrandPicker, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
-import { ownLogo, ownTile } from './OwnLogos';
+import { hostBrand, ownLogo, ownTile } from './OwnLogos';
 import { DOWNLOAD_PROVIDERS, type DownloadProviderId } from '../lib/catalogs/downloadProviders';
 import { catalogEntry } from '../lib/catalogs/catalog';
 import { IconCloud } from '../lib/glyphs';
@@ -53,8 +53,8 @@ const SITE_BRAND = 'site:';
 // to active or rejected within seconds to minutes.
 const POLL_MS = 8000;
 
-// The login window follows a login JD is still checking more closely, since
-// somebody is looking at it.
+// The login window follows a login the hoster is still checking more closely,
+// since somebody is looking at it.
 const TEST_POLL_MS = 2000;
 
 /** The window open over the logins and the sites. */
@@ -63,9 +63,7 @@ export type HosterWindow =
   | { kind: 'edit'; login: HosterLogin }
   | { kind: 'site'; site: SiteLogin }
   | { kind: 'browseSite'; site: SiteLogin }
-  | { kind: 'browseLogin'; login: HosterLogin }
-  | { kind: 'removeLogin'; login: HosterLogin }
-  | { kind: 'removeSite'; site: SiteLogin };
+  | { kind: 'browseLogin'; login: HosterLogin };
 
 /** HosterLogins is the logins, the sites signed into through the browser and the host list. */
 export interface HosterLogins {
@@ -130,7 +128,7 @@ export function useHosterLogins(onEnabledHosts?: (hosts: string) => void): Hoste
       .catch(() => {});
   }, []);
 
-  // Optimistic; the reload corrects the rows once JD has reconciled.
+  // Optimistic; the reload corrects the rows.
   async function switchHosts(hosts: string[], enabled: boolean) {
     const changing = new Set(hosts);
     setLogins((cur) => cur?.map((x) => (changing.has(x.host) ? { ...x, enabled } : x)) ?? cur);
@@ -193,7 +191,7 @@ export function useHosterLogins(onEnabledHosts?: (hosts: string) => void): Hoste
 function signInPageOf(login: HosterLogin): SiteLogin {
   return {
     id: login.signInSite ?? '',
-    name: login.host,
+    name: login.label,
     host: login.host,
     loginUrl: '',
     domains: [],
@@ -227,13 +225,13 @@ export function HosterLoginRows({ data }: { data: HosterLogins }) {
   const { setOpen } = data;
   return (
     <>
-      {[...(data.logins ?? [])].sort(byHost).map((login) => (
+      {[...(data.logins ?? [])].sort(byLabel).map((login) => (
         <HosterConnection
           key={login.host}
           login={login}
           onToggle={(v) => void data.toggle(login, v)}
           onEdit={() => setOpen({ kind: 'edit', login })}
-          onRemove={() => setOpen({ kind: 'removeLogin', login })}
+          onRemove={() => void data.remove(login.host)}
           onSignInHere={browserHere && login.signInSite ? () => setOpen({ kind: 'browseLogin', login }) : undefined}
         />
       ))}
@@ -247,7 +245,7 @@ export function HosterLoginRows({ data }: { data: HosterLogins }) {
             ways={data.ways}
             onChanged={data.putSite}
             onEdit={() => data.openSite(site)}
-            onRemove={() => setOpen({ kind: 'removeSite', site })}
+            onRemove={() => void data.removeSite(site)}
             onSignInHere={browserHere ? () => setOpen({ kind: 'browseSite', site }) : undefined}
           />
         ))}
@@ -282,71 +280,17 @@ export function HosterLoginWindows({ data }: { data: HosterLogins }) {
       return <SignInBrowserWindow site={open.site} hue={LIST_HUE} onChanged={data.putSite} onClose={close} />;
     case 'browseLogin':
       return <SignInBrowserWindow site={signInPageOf(open.login)} hue={LIST_HUE} onChanged={() => void data.load()} onClose={close} />;
-    case 'removeLogin':
-      return (
-        <ConfirmRemoveLogin
-          name={open.login.host}
-          onCancel={close}
-          onConfirm={() => {
-            close();
-            void data.remove(open.login.host);
-          }}
-        />
-      );
-    case 'removeSite':
-      return (
-        <ConfirmRemoveLogin
-          name={open.site.name}
-          onCancel={close}
-          onConfirm={() => {
-            close();
-            void data.removeSite(open.site);
-          }}
-        />
-      );
     default:
       return null;
   }
 }
 
-function byHost(a: HosterLogin, b: HosterLogin): number {
-  return a.host.localeCompare(b.host, pageLang(), { sensitivity: 'base' });
+function byLabel(a: HosterLogin, b: HosterLogin): number {
+  return a.label.localeCompare(b.label, pageLang(), { sensitivity: 'base' });
 }
 
 function byName(a: SiteLogin, b: SiteLogin): number {
   return a.name.localeCompare(b.name, pageLang(), { sensitivity: 'base' });
-}
-
-/** ConfirmRemoveLogin asks first, since a stored password or session cannot be read back. */
-function ConfirmRemoveLogin({
-  name,
-  onCancel,
-  onConfirm,
-}: {
-  name: string;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useT();
-  return (
-    <Modal
-      title={t('accounts.remove')}
-      hue={LIST_HUE}
-      onClose={onCancel}
-      footer={
-        <>
-          {/* Matches the debrid card's confirmation footer. */}
-          <span className="flex-1" />
-          <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
-          <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={onConfirm}>
-            {t('accounts.remove')}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name })}</p>
-    </Modal>
-  );
 }
 
 /**
@@ -439,11 +383,11 @@ function SiteConnection({
 }
 
 /**
- * HosterConnection is one login as a connection row: once JD has signed in
- * with it, its badge says so with the plan and how long it runs behind it, and
- * a bar shows what is left of its traffic; otherwise the row says why not. A
- * login waiting for a code or a sign-in has its own word, since that names the
- * person's next step.
+ * HosterConnection is one login as a connection row: once KnightLoader has
+ * signed in with it, its badge says so with the plan and how long it runs
+ * behind it, and a bar shows what is left of its traffic; otherwise the row
+ * says why not. A login waiting for a code or a sign-in has its own word, since
+ * that names the person's next step.
  */
 function HosterConnection({
   login,
@@ -474,8 +418,8 @@ function HosterConnection({
       <LabelBadge tone="fail" label={t(refused)} />
     </span>
   ) : login.status === 'queued' ? (
-    // 'queued' covers both "not yet confirmed" and "not yet validated" by
-    // JD; the line under the name says which.
+    // 'queued' covers both "not yet confirmed" and "not yet checked"; the
+    // line under the name says which.
     <LabelBadge label={t('accounts.hoster.status.queued')} />
   ) : (
     <LabelBadge tone="ok" label={t('accounts.connected')} tip={plan} />
@@ -483,7 +427,7 @@ function HosterConnection({
   const why = !off && login.status !== 'active' ? loginDetail(t, login) : undefined;
   return (
     <ServiceConnection
-      name={login.host}
+      name={login.label}
       catalogMark={catalogEntry(DOWNLOAD_PROVIDERS, login.host)?.mark}
       host={login.host}
       badges={badge}
@@ -496,11 +440,9 @@ function HosterConnection({
       onRemove={onRemove}
     >
       {why && <p className="glim-connection-status">{why}</p>}
-      {/* JD reports bytes left and max. A hoster that names only the remainder,
-          Keep2Share's daily traffic, still shows that figure and when it refills. */}
+      {/* A hoster that names only the remainder, Keep2Share's daily traffic,
+          still shows that figure and when it refills. */}
       <TrafficLine traffic={hosterTraffic(login)} />
-      {/* Why JD has a login KnightLoader signs in with itself. */}
-      {login.handedOver && <p className="glim-connection-status">{t('accounts.hoster.handedOver', { host: login.host })}</p>}
     </ServiceConnection>
   );
 }
@@ -557,13 +499,13 @@ function HosterLoginDialog({
   const { t } = useT();
   const [last, setLast] = useState<string>();
   const [picked, setPicked] = useState<HosterHost | null>(
-    editing ? { id: editing.host, label: editing.host } : null,
+    editing ? { id: editing.host, label: editing.label } : null,
   );
   const [username, setUsername] = useState(editing?.username ?? '');
   const [password, setPassword] = useState(editing ? REDACTED : '');
   const [saving, setSaving] = useState(false);
-  // The row the last save came back with, followed while JD checks it. A
-  // login opened while a code could get it in starts out on its own row.
+  // The row the last save came back with, followed while the hoster checks
+  // it. A login opened while a code could get it in starts out on its own row.
   const [tested, setTested] = useState<HosterLogin | null>(offersCode(editing) ? editing! : null);
   // The fields as last saved, so a connected login offers Save again once
   // either changes.
@@ -597,12 +539,14 @@ function HosterLoginDialog({
   }, [waitingOn]);
 
   // A site signed into through the browser is offered until it is added, and
-  // stands in for JD's entry of the same host, whose password login the site
-  // does not take.
+  // stands in for a password login of the same host, which the site does not
+  // take.
   // GlimStone's catalog names the hosters it knows and gives their marks, by
   // the domain a login is filed under; the rest bring the logo their site has.
+  // The name is the server's for all of them, as the window and the row have it.
   const configured = new Set(existing.map((e) => e.host));
   const offered = hosts.filter((h) => !configured.has(h.id) && !siteForHost(h.id, sites));
+  const labels = new Map(offered.map((h) => [h.id, h.label]));
   const known = new Set<string>(DOWNLOAD_PROVIDERS.entries.filter((e) => e.group === 'hoster').map((e) => e.id));
   // A bundled wordmark is drawn four times as wide as a mark, so its tile has to make room.
   const wide = (site: string) => !!ownLogo(site)?.info.wordmark;
@@ -617,7 +561,9 @@ function HosterLoginDialog({
       },
       undefined,
       (id, mark) => ownTile(mark, id),
-    ).flatMap((g) => g.brands),
+    )
+      .flatMap((g) => g.brands)
+      .map((b) => ({ ...b, name: labels.get(b.id) ?? b.name })),
     ...offered
       .filter((h) => !known.has(h.id))
       .map((h) => ({ id: h.id, name: h.label, host: h.id, wordmark: wide(h.id) })),
@@ -649,7 +595,14 @@ function HosterLoginDialog({
       await onSaved();
     } catch (e) {
       // The code stays, since the hoster never saw it.
-      if (mounted.current) setFailure(e instanceof Error ? e.message : String(e));
+      if (!mounted.current) return;
+      setFailure(
+        e instanceof ApiError && e.code === 'noClient'
+          ? t('accounts.hoster.detail.noClient')
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      );
     } finally {
       if (mounted.current) setSaving(false);
     }
@@ -685,14 +638,12 @@ function HosterLoginDialog({
 
   return (
     <Modal
+      logo={picked ? hostBrand(picked.id, picked.label, catalogEntry(DOWNLOAD_PROVIDERS, picked.id)?.mark) : undefined}
       title={title}
       // While adding, the window says what the card it fills is for.
       hint={editing ? undefined : t('accounts.hoster.hint')}
       hue={editing ? LIST_HUE : ADD_HUE}
-      // The picker's window, which the form of the picked hoster stays in, and
-      // an edit opens the same form in the same window.
-      wide
-      pick={!editing}
+      pick={!picked}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}

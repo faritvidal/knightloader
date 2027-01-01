@@ -9,6 +9,7 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   // A peer refuses what a member of its group may not do, such as erasing
   // files or picking a folder of its own.
   ownLoginNeeded: 'list.ownLoginNeeded',
+  'pathProblem.watchOverlap': 'settings.pathProblem.watchOverlap',
 };
 
 /**

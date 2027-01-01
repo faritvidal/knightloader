@@ -1,8 +1,7 @@
-// Package swisstransfer downloads SwissTransfer transfers itself, so they
-// need no JDownloader. A transfer opens into one row per file from the page
-// data of its download page, and each file comes from the signed link the
-// site's API hands out for it. A debrid service that carries SwissTransfer
-// stays ahead of it.
+// Package swisstransfer downloads SwissTransfer transfers itself. A transfer
+// opens into one row per file from the page data of its download page, and each
+// file comes from the signed link the site's API hands out for it. A debrid
+// service that carries SwissTransfer stays ahead of it.
 //
 // The page data, the file call and the password post follow the
 // SwisstransferCom plugins of JDownloader (GPLv3).
@@ -24,9 +23,8 @@ import (
 // ResolverID is the routing id of the resolver and its backend.
 const ResolverID = "swisstransfer"
 
-// prio puts the client below every debrid service (43 and up) and above
-// JDownloader's own free mode (41), as every free client of KnightLoader's
-// own.
+// prio puts the client below every debrid service (43 and up), as every free
+// client of KnightLoader's own.
 const prio = 42
 
 // A transfer link is /dl/ and a UUID, or /d/ on the older links.
@@ -139,11 +137,12 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 	if root == "" {
 		root = l.id
 	}
-	out := make([]resolver.Listing, 0, len(t.Files))
-	for _, f := range t.Files {
+	files := t.Files[:min(len(t.Files), resolver.MaxListing)]
+	out := make([]resolver.Listing, 0, len(files))
+	for _, f := range files {
 		dir := root
 		if d := path.Dir(f.Path); d != "." {
-			dir = path.Join(root, d)
+			dir = resolver.Subfolder(root, d)
 		}
 		out = append(out, resolver.Listing{URL: link{id: l.id, file: f.ID}.String(), Name: path.Base(f.Path), Size: f.Size, Folder: dir})
 	}

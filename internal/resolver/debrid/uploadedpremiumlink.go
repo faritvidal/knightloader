@@ -32,7 +32,7 @@ func NewUploadedPremiumLink(key string) *UploadedPremiumLink {
 	return &UploadedPremiumLink{
 		key:     key,
 		base:    "https://api.uploadedpremiumlink.net/wp-json/api",
-		hc:      httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:      httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		maxPoll: 15 * time.Second,
 	}
 }
@@ -160,8 +160,8 @@ func (u *UploadedPremiumLink) Hosts(ctx context.Context) (map[string]bool, error
 		return nil, err
 	}
 	premium := got.premium()
-	// JDownloader takes these as any JSON number, so a fraction has to read
-	// as well as a whole one.
+	// These come as any JSON number, so a fraction has to read as well as a
+	// whole one.
 	num := func(raw json.RawMessage) int64 { n, _ := mydebridBytes(raw); return n }
 	set := map[string]bool{}
 	for _, h := range got.Hosters {

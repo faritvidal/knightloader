@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HeldLinks } from './HeldLinks';
 import { addLinksWithOptions, uploadContainer } from '../lib/api';
 import { containerRefusal, isEditableTarget, message, stagedReport } from '../lib/intake';
 import { readUIState } from '../lib/uistate';
@@ -26,6 +27,9 @@ export function GlobalIntake() {
   // The target reads as this instance until the stored one arrives, and a
   // watch started before that would lease here first and then move.
   const [targetRead, setTargetRead] = useState(false);
+  // The links the open question names, and those copied since for the next one,
+  // so a yes never covers a link that came after it was read.
+  const [held, setHeld] = useState<string[][]>([]);
   useEffect(() => {
     let live = true;
     readUIState().then(() => live && setTargetRead(true));
@@ -50,9 +54,7 @@ export function GlobalIntake() {
     async function stageFile(file: File) {
       try {
         const r = await uploadContainer(file);
-        if (r.handedTo === 'jd') {
-          toast(t('container.handed', { file: file.name, n: r.expiresIn }), 'info');
-        } else if (r.handedTo === 'usenet') {
+        if (r.handedTo === 'usenet') {
           toast(r.own ? t('container.usenetOwn', { file: file.name }) : t('container.usenet', { file: file.name, service: r.service }), 'info');
         } else if (r.created.length > 0) {
           toast(t('container.staged', { n: r.created.length, file: file.name }), 'ok');
@@ -133,6 +135,16 @@ export function GlobalIntake() {
         case 'none':
           // Usually a re-copied link already in the collector.
           break;
+        case 'held':
+          // The desktop app's corner popup asks, with the window hidden too.
+          if (isDesktop() && popup) break;
+          setHeld((waiting) => {
+            const fresh = o.links.filter((link) => !waiting.flat().includes(link));
+            if (fresh.length === 0) return waiting;
+            const [open, next = []] = waiting;
+            return open ? [open, [...next, ...fresh]] : [fresh];
+          });
+          break;
         case 'denied':
           setWatch(false);
           toast(t('intake.clipboardWatchDenied', { reason: o.reason }), 'fail');
@@ -157,5 +169,6 @@ export function GlobalIntake() {
     };
   }, [watch, setWatch, target, targetRead]);
 
-  return null;
+  const [asked] = held;
+  return asked ? <HeldLinks key={asked[0]} links={asked} target={target} onClose={() => setHeld((waiting) => waiting.slice(1))} /> : null;
 }

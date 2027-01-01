@@ -9,7 +9,7 @@ import type { Way } from '../../../components/pictures/WaysIn';
 import { fetchConnect } from '../../../lib/api';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import { useResource } from '../../../lib/useResource';
-import { useFeatures } from '../context';
+import { useDraft, useFeatures } from '../context';
 import type { Feature } from '../features';
 import { requestJump } from '../jump';
 import { moduleDetail, useTx } from '../tx';
@@ -46,6 +46,7 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
   const { tx } = useTx();
   const navigate = useNavigate();
   const { features } = useFeatures();
+  const { cfg } = useDraft();
   const { data: group } = useResource(fetchConnect);
 
   const ways: Way[] = [
@@ -65,8 +66,15 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
   if (folder) ways.push({ id: 'watch', name: t('settings.module.watch'), thing: 'folder', ...switched(folder) });
   const crawler = shipped('crawler');
   if (crawler) ways.push({ id: 'crawler', name: t('settings.module.crawler'), thing: 'globe', ...switched(crawler) });
-  const feeds = shipped('feeds');
-  if (feeds) ways.push({ id: 'feeds', name: t('settings.module.feeds'), thing: 'feed', ...switched(feeds) });
+  const feeds = cfg.feeds ?? [];
+  const followed = feeds.filter((row) => !row.disabled).length;
+  ways.push({
+    id: 'feeds',
+    name: t('settings.module.feeds'),
+    thing: 'feed',
+    state: followed > 0 ? 'on' : feeds.length > 0 ? 'off' : 'unset',
+    detail: t(followed === 1 ? 'settings.feeds.countOne' : 'settings.feeds.count', { n: followed }),
+  });
 
   // A phone or a browser sends links once it has joined the group.
   const apps = group?.apps ?? [];

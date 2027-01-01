@@ -1,7 +1,7 @@
 // Package nowindow keeps the programs KnightLoader starts from opening a
 // console window. The desktop app is a GUI program without a console of its
 // own, so Windows would give every console program it starts a window, and
-// java, yt-dlp or a batch file would each flash one open.
+// yt-dlp, ffmpeg or a batch file would each flash one open.
 package nowindow
 
 import (
@@ -10,9 +10,10 @@ import (
 )
 
 // CommandContext is exec.CommandContext for a program started without a
-// console window.
+// console window. A batch file gets its arguments as plain text too.
 func CommandContext(ctx context.Context, name string, arg ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, arg...)
+	quoteBatch(cmd)
 	Apply(cmd)
 	return cmd
 }

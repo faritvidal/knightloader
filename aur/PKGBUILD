@@ -1,0 +1,33 @@
+# Maintainer: Junker der Provinz <https://github.com/junkerderprovinz>
+
+# .github/scripts/aur-package.sh fills in the version and the checksums and
+# attaches the finished package to each release.
+pkgname=knightloader-bin
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='Download from hosters, debrid services, Usenet and torrents in one queue'
+arch=('x86_64' 'aarch64')
+url='https://github.com/junkerderprovinz/knightloader'
+license=('AGPL-3.0-only')
+depends=('deno' 'ffmpeg' 'gtk3' 'hicolor-icon-theme' 'unrar' 'webkit2gtk-4.1' 'xdg-utils' 'yt-dlp')
+optdepends=('wl-clipboard: watch the clipboard on Wayland while another window is in front')
+provides=('knightloader')
+conflicts=('knightloader')
+options=('!debug' '!strip')
+source=('knightloader.sh'
+        'knightloader.desktop'
+        "knightloader-$pkgver.png::https://raw.githubusercontent.com/junkerderprovinz/knightloader/v$pkgver/desktop/installer/icon.png"
+        "LICENSE-$pkgver::https://raw.githubusercontent.com/junkerderprovinz/knightloader/v$pkgver/LICENSE")
+source_x86_64=("$url/releases/download/v$pkgver/knightloader-v$pkgver-linux-amd64.zip")
+source_aarch64=("$url/releases/download/v$pkgver/knightloader-v$pkgver-linux-arm64.zip")
+sha256sums=()
+sha256sums_x86_64=()
+sha256sums_aarch64=()
+
+package() {
+  install -Dm755 KnightLoader "$pkgdir/usr/lib/knightloader/knightloader"
+  install -Dm755 knightloader.sh "$pkgdir/usr/bin/knightloader"
+  install -Dm644 knightloader.desktop "$pkgdir/usr/share/applications/com.junkerderprovinz.knightloader.desktop"
+  install -Dm644 "knightloader-$pkgver.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/knightloader.png"
+  install -Dm644 "LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

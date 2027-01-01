@@ -24,6 +24,7 @@ let refuse: string | undefined;
 
 const row = (r: Partial<HosterLogin>): HosterLogin => ({
   host: 'rapidgator.net',
+  label: 'Rapidgator',
   username: 'john@example.com',
   status: 'active',
   enabled: true,
@@ -76,8 +77,9 @@ beforeEach(() => {
       if (url === '/api/hosterauth/logins') return reply(listed);
       if (url === '/api/hosterauth/hosts')
         return reply([
-          { id: 'rapidgator.net', label: 'rapidgator.net' },
-          { id: 'wetafiles.com', label: 'wetafiles.com' },
+          { id: 'rapidgator.net', label: 'Rapidgator' },
+          { id: 'nitroflare.com', label: 'Nitroflare' },
+          { id: 'wetafiles.com', label: 'WetaFiles' },
         ]);
       if (url === '/api/connect') return reply({ active: true, apps: [] });
       return reply([]);
@@ -122,10 +124,11 @@ async function openPicker() {
   await act(async () => button('Add')!.click());
 }
 
-const rapidgatorTile = () =>
+const tileNamed = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('.glim-readme-btn-unit')].find(
-    (li) => li.querySelector('.glim-readme-btn-name')?.textContent === 'Rapidgator',
+    (li) => li.querySelector('.glim-readme-btn-name')?.textContent === name,
   )!;
+const rapidgatorTile = () => tileNamed('Rapidgator');
 
 /** Opens the window, picks Rapidgator and fills in the login. */
 async function fillIn() {
@@ -139,6 +142,33 @@ async function fillIn() {
 const save = () => act(async () => button(en['accounts.save'])!.click());
 
 describe('the hoster login window', () => {
+  it('leads with the logo of the hoster that was picked', async () => {
+    await openPicker();
+    expect(dialog()!.querySelector('.kl-window-logo')).toBeNull();
+    const tile = rapidgatorTile();
+    await act(async () => (tile.querySelector('button') ?? tile).click());
+    expect(dialog()!.querySelector('.kl-window-stage .kl-window-logo')).not.toBeNull();
+  });
+
+  it('calls the hoster by the same name on its tile, in the window and on its row', async () => {
+    const name = 'Nitroflare';
+    await openPicker();
+    const tile = tileNamed(name);
+    await act(async () => (tile.querySelector('button') ?? tile).click());
+    expect(dialog()!.querySelector('h2')!.textContent).toContain(en['accounts.addAccountTitle'].replace('{service}', name));
+
+    answers = [{ host: 'nitroflare.com', label: name }];
+    type(document.querySelector<HTMLInputElement>('input[autocomplete="off"]')!, 'john@example.com');
+    type(passwordField()!, 'hunter2');
+    await save();
+    await act(async () => button(en['common.close'])!.click());
+    expect(host.textContent).toContain(name);
+    expect(host.textContent).not.toContain('nitroflare.com');
+
+    await act(async () => button(en['siteLogins.edit'])!.click());
+    expect(dialog()!.querySelector('h2')!.textContent).toContain(en['accounts.editCredentialTitle'].replace('{service}', name));
+  });
+
   it('shows a hoster’s name alone on its tile, as the debrid and cloud pickers do', async () => {
     await openPicker();
     expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')).toBeNull();
@@ -146,10 +176,7 @@ describe('the hoster login window', () => {
 
   it('gives a hoster outside the catalog its bundled wordmark the width of one', async () => {
     await openPicker();
-    const tile = [...document.querySelectorAll<HTMLElement>('.glim-readme-btn-unit')].find(
-      (li) => li.querySelector('.glim-readme-btn-name')?.textContent === 'wetafiles.com',
-    )!;
-    expect(tile.querySelector('.glim-readme-btn-mark--wordmark')).not.toBeNull();
+    expect(tileNamed('WetaFiles').querySelector('.glim-readme-btn-mark--wordmark')).not.toBeNull();
   });
 
   it('stays open after Save and says Connected once the hoster takes the login', async () => {

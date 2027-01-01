@@ -3,8 +3,12 @@ package nzb
 import (
 	"errors"
 	"os"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/nntp"
 )
 
 func TestParseRelease(t *testing.T) {
@@ -110,5 +114,37 @@ func TestIsRecoveryVolume(t *testing.T) {
 		if IsRecoveryVolume(name) != want {
 			t.Errorf("%s: want %v", name, want)
 		}
+	}
+}
+
+func TestEmptyElementsTakeNoMemory(t *testing.T) {
+	doc := []byte("<nzb>" + strings.Repeat("<file/>", 500_000) +
+		`<file subject="a.bin"><segments>` + strings.Repeat("<segment/>", 500_000) +
+		`<segment number="1">a@x</segment></segments></file></nzb>`)
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	n, err := Parse(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if len(n.Files) != 1 || len(n.Files[0].Segments) != 1 {
+		t.Fatalf("got %d files", len(n.Files))
+	}
+	if grown := int64(after.HeapSys) - int64(before.HeapSys); grown > 48<<20 {
+		t.Errorf("a document of %d MB grew the heap by %d MB", len(doc)>>20, grown>>20)
+	}
+}
+
+func TestASegmentIsNoLargerThanAnArticleCanBe(t *testing.T) {
+	n, err := Parse([]byte(`<nzb><file subject="a.bin"><segments>` +
+		`<segment bytes="5764607523034234880" number="1">a@x</segment>` +
+		`<segment bytes="5764607523034234880" number="2">b@x</segment></segments></file></nzb>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := n.Files[0].Bytes(); got != 2*nntp.MaxArticle {
+		t.Errorf("the file counts %d bytes, want two articles' worth", got)
 	}
 }

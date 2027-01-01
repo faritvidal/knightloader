@@ -26,7 +26,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // Scope is one right a token can carry.
@@ -150,7 +150,7 @@ func Open(dir string) (*Store, error) {
 		byID:       map[string]*record{},
 		byHash:     map[string]*record{},
 	}
-	b, err := os.ReadFile(s.path)
+	b, err := sealed.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return s, nil
@@ -190,7 +190,7 @@ func Open(dir string) (*Store, error) {
 // they stop working instead.
 func (s *Store) readScopes(recs []stored) (map[string][]Scope, error) {
 	granted := map[string][]Scope{}
-	b, err := os.ReadFile(s.scopesPath)
+	b, err := sealed.ReadFile(s.scopesPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return granted, nil
@@ -300,6 +300,14 @@ func (s *Store) Revoke(id string) error {
 	return nil
 }
 
+// Hold runs f while no token is issued, changed or revoked, for a caller that
+// reads both files of the store and needs them to match.
+func (s *Store) Hold(f func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return f()
+}
+
 // RevokeAll clears every stored token. It runs whenever the instance password
 // is set, changed or removed, because a token minted under the old state
 // would otherwise bypass the new protection.
@@ -368,7 +376,7 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	return fsretry.Replace(path, b, 0o600)
+	return sealed.Replace(path, b, 0o600)
 }
 
 // newSecret returns a new plaintext token. The "kl_" prefix makes a leaked

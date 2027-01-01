@@ -57,6 +57,7 @@ extension/src/_metadata/
 /flatpak/.state/
 /flatpak/.build/
 /flatpak/.repo/
+/flatpak/.dlc-ldflags
 *.flatpak
 
 # local secrets (DLC key for compose.yaml)

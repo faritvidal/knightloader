@@ -20,6 +20,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -102,6 +103,7 @@ func (c *Client) Resume(cookies string) *Session {
 	if list, err := http.ParseCookie(cookies); err == nil {
 		for _, ck := range list {
 			ck.Path = "/"
+			ck.Secure = c.base.Scheme == "https"
 		}
 		s.jar.SetCookies(c.base, list)
 	}
@@ -137,6 +139,7 @@ func (s *Session) do(ctx context.Context, method, target string, fields url.Valu
 	if err != nil {
 		return reply{}, err
 	}
+	req.URL = httpx.KeepTLS(s.c.base, req.URL)
 	if fields != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -216,9 +219,9 @@ var (
 	deletedText = regexp.MustCompile(`>\s*Status\s*:?\s*</[^>]*>\s*<[^>]*>\s*(?:Deleted|Usuni.to|Usuni.ty|Silindi)\s*</`)
 )
 
-// trouble is why the script's error message msg holds the download back.
-// first is set for the file page, where a message the client does not know
-// means the file is gone, as JDownloader reads it.
+// trouble is why the script's error message msg holds the download back. first
+// is set for the file page, where a message the client does not know means the
+// file is gone.
 func (c *Client) trouble(msg string, first bool) error {
 	switch {
 	case msg == "":
@@ -487,6 +490,9 @@ func (c *Client) SignIn(ctx context.Context, user, password string, solve func(h
 	}
 	if err != nil {
 		return nil, ownlogin.Account{}, fmt.Errorf("%s: the sign-in form goes nowhere: %w", c.site.Name, err)
+	}
+	if c.base.Scheme == "https" && httpx.KeepTLS(c.base, action).Scheme != "https" {
+		return nil, ownlogin.Account{}, errors.New(c.site.Name + ": the sign-in form leads to an unencrypted address")
 	}
 	r, err = s.do(ctx, http.MethodPost, action.String(), fields, r.at, false)
 	if err == nil && r.location != nil && s.onSite(r.location) {

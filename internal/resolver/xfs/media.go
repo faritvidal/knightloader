@@ -233,6 +233,11 @@ func (c *Client) play(ctx context.Context, s *Session, r reply, code, name strin
 	if err != nil {
 		return &Page{Name: name, URL: r.at}, err
 	}
+	// The address goes to other programs, which would read some texts as an
+	// option or a file of this machine.
+	if u, err := url.Parse(st.URL); err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
+		return &Page{Name: name, URL: r.at}, ErrNoPlayer
+	}
 	st.ID, st.Referer = code, r.at
 	st.Title = cmp.Or(trimExt(name), trimExt(st.Title), code)
 	return &Page{Name: st.FileName(), Direct: st.URL, Stream: &st, URL: r.at}, nil
@@ -297,9 +302,8 @@ func picture(body, pageURL, code, name string) (*Page, error) {
 	return &Page{Name: st.FileName(), Direct: st.URL, Stream: &st, URL: pageURL}, nil
 }
 
-// originalWait is how long the form of the video download wants before it
-// goes in. Sent sooner, the script answers with a security error, which is
-// why JDownloader waits as long.
+// originalWait is how long the form of the video download wants before it goes
+// in. Sent sooner, the script answers with a security error.
 const originalWait = 5 * time.Second
 
 // downloadModes are the qualities the script's video download offers, best
@@ -363,6 +367,6 @@ func (c *Client) original(ctx context.Context, s *Session, body, pageURL, code s
 	return p, nil
 }
 
-// ErrNoPlayer is a page the client finds neither a download nor a player
-// nor a picture on that it can read, which JDownloader may still read.
+// ErrNoPlayer is a page the client finds neither a download nor a player nor a
+// picture on that it can read.
 var ErrNoPlayer = errors.New("the page has neither a download nor a player nor a picture the client can read")

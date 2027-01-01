@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"path"
 	"sync"
 	"time"
 
@@ -34,8 +36,8 @@ const maxCaptchaTries = 3
 const maxSteps = 4
 
 // answerLife is how long a captcha's answer is sure to be taken. A countdown
-// longer than that is sat out mostly before the captcha is asked, as
-// JDownloader does, so the answer is still fresh when the form goes in.
+// longer than that is sat out mostly before the captcha is asked, so the
+// answer is still fresh when the form goes in.
 const answerLife = 100 * time.Second
 
 // LoginState is what the backend found out about the stored login.
@@ -74,8 +76,6 @@ type Kept struct {
 // the engine. A wait keeps the task running with the time left in its note.
 type Backend struct {
 	*hoster.Runs
-	// Handback gives the login to JDownloader when the client cannot use it.
-	ownlogin.Handback
 
 	client   *Client
 	site     *Site
@@ -98,6 +98,10 @@ type Backend struct {
 	OnLogin func(LoginState)
 	// Sleep sits out a wait. Tests shorten it.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// Now is the clock. Tests move it along with their waits.
+	Now func() time.Time
+
+	pause *sitePause
 
 	// signMu lets one sign-in run at a time, so downloads that start together
 	// share its captcha.
@@ -117,7 +121,7 @@ type Backend struct {
 }
 
 func NewBackend(c *Client, eng Downloader, onUpdate func(taskID string, u core.Update)) *Backend {
-	b := &Backend{client: c, site: c.site, eng: eng, onUpdate: onUpdate, Sleep: hoster.Sleep}
+	b := &Backend{client: c, site: c.site, eng: eng, onUpdate: onUpdate, Sleep: hoster.Sleep, Now: time.Now, pause: newSitePause()}
 	b.Runs = hoster.NewRuns(eng, onUpdate, b.run, func(ctx context.Context, d time.Duration) error { return b.Sleep(ctx, d) })
 	return b
 }
@@ -126,13 +130,13 @@ func NewBackend(c *Client, eng Downloader, onUpdate func(taskID string, u core.U
 func (b *Backend) Client() *Client { return b.client }
 
 // Premium reports whether the stored login was last found with premium and
-// traffic left, and is not with JDownloader. It asks nothing, so the app may
+// traffic left. It asks nothing, so the app may
 // call it holding its lock.
 func (b *Backend) Premium() bool {
 	b.stateMu.Lock()
 	defer b.stateMu.Unlock()
 	st := b.state
-	return b.known && !st.Refused && st.Premium && (st.TrafficLeft > 0 || st.TrafficMax == 0 && !st.TrafficKnown) && !b.Handed()
+	return b.known && !st.Refused && st.Premium && (st.TrafficLeft > 0 || st.TrafficMax == 0 && !st.TrafficKnown)
 }
 
 // LoginStatus is what is known about the stored login, and whether a sign-in
@@ -153,7 +157,6 @@ func (b *Backend) Forget() {
 	b.stateMu.Lock()
 	b.state, b.known = LoginState{}, false
 	b.stateMu.Unlock()
-	b.Reclaim()
 }
 
 // UseSession takes up the session the user signed in to on the site's own
@@ -182,7 +185,6 @@ func (b *Backend) CheckLogin(ctx context.Context, signIn bool) {
 		}
 		if err != nil {
 			b.learn(err, nil)
-			b.Fail(err, misread(err))
 			return
 		}
 		acct, err := b.client.Account(ctx, s)
@@ -191,11 +193,23 @@ func (b *Backend) CheckLogin(ctx context.Context, signIn bool) {
 			continue
 		}
 		b.learn(err, &acct)
-		if err != nil {
-			b.Fail(err, misread(err))
-		}
 		return
 	}
+}
+
+// Look reads a link's page in the login's session, for a link check. It never
+// signs in, since nobody waits for the captcha a sign-in can ask for, and
+// returns ErrNoLogin when there is no session.
+func (b *Backend) Look(ctx context.Context, link string) (*Page, error) {
+	s, _ := b.signedIn(ctx, "", false)
+	if s == nil {
+		return nil, ErrNoLogin
+	}
+	p, err := b.client.Open(ctx, s, link)
+	if errors.Is(err, errSignedOut) {
+		b.dropSession(s)
+	}
+	return p, err
 }
 
 // signedIn returns the session to download on: the one in use, the saved one,
@@ -264,7 +278,6 @@ func (b *Backend) SignInCode(ctx context.Context, code string) {
 	}
 	if err := b.sendCode(ctx, code); err != nil {
 		b.learn(err, nil)
-		b.Fail(err, misread(err))
 		return
 	}
 	b.CheckLogin(ctx, false)
@@ -368,29 +381,32 @@ func (b *Backend) learnAccount(change func(*Account)) {
 	b.learn(nil, &acct)
 }
 
+// maxHeld is the longest wait a download sits out in its place. After a longer
+// one the queue starts it again, and other downloads run meanwhile.
+const maxHeld = 3 * time.Hour
+
 // run is one go at a download, with the connections the site allows rather
 // than those the task asks for.
 func (b *Backend) run(ctx context.Context, taskID, link string, _ int) {
-	// A download routed here before the login went to JDownloader follows
-	// the login.
-	if b.Handed() {
-		b.handBack(taskID, errors.New("the login is with JDownloader"))
-		return
-	}
 	premium := b.Premium()
 	captchas := 1
 	for {
 		direct, terms, err := b.unlock(ctx, taskID, link, premium, func(d time.Duration) error { return b.wait(ctx, taskID, d) })
 		var w *WaitError
+		var limit *limitError
 		switch {
 		case ctx.Err() != nil:
 			// Pause and Remove set the task's state themselves.
 			return
 		case err == nil:
-			if premium {
-				b.Worked()
-			}
 			b.handOn(ctx, taskID, link, direct, terms)
+			return
+		case errors.As(err, &limit):
+			b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Reason: core.ReasonLimit,
+				Retry: max(limit.wait, time.Second), KeepAddress: limit.known})
+			return
+		case errors.As(err, &w) && w.Wait > maxHeld:
+			b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Reason: core.ReasonLimit, Retry: w.Wait})
 			return
 		case errors.As(err, &w):
 			if b.wait(ctx, taskID, w.Wait) != nil {
@@ -403,11 +419,8 @@ func (b *Backend) run(ctx context.Context, taskID, link string, _ int) {
 		case errors.Is(err, ErrNoPlayer):
 			b.passOn(taskID, err)
 			return
-		case premium && (b.Fail(err, misread(err)) || b.Handed() && ownlogin.Unexplained(misread(err))):
-			b.handBack(taskID, err)
-			return
 		default:
-			b.fail(taskID, err)
+			b.fail(taskID, link, err)
 			return
 		}
 	}
@@ -422,6 +435,8 @@ type terms struct {
 	// stream is what a video site's player plays or an image host's page
 	// shows, when the link is that.
 	stream *Stream
+	// premium is set for a link the login fetched.
+	premium bool
 }
 
 // unlock fetches the download link and what it may be used for, on the
@@ -430,7 +445,7 @@ type terms struct {
 func (b *Backend) unlock(ctx context.Context, taskID, link string, premium bool, countdown func(time.Duration) error) (string, terms, error) {
 	if premium {
 		direct, err := b.unlockPremium(ctx, taskID, link)
-		return direct, terms{conns: b.site.PremiumConns}, err
+		return direct, terms{conns: b.site.PremiumConns, premium: true}, err
 	}
 	p, err := b.unlockFree(ctx, taskID, link, countdown)
 	t := terms{conns: b.site.FreeConns, once: b.site.FreeOnce}
@@ -489,9 +504,32 @@ func (b *Backend) unlockPremium(ctx context.Context, taskID, link string) (strin
 
 var errTooManySteps = errors.New("the site kept answering with another form and never with the download")
 
-// unlockFree returns the page that hands out the download link.
+// unlockFree returns the page that hands out the download link, on the stored
+// login for a site that is MembersOnly.
 func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown func(time.Duration) error) (*Page, error) {
-	p, err := b.open(ctx, taskID, b.client.NewSession(), link)
+	if !b.site.MembersOnly {
+		return b.unlockFreeIn(ctx, nil, taskID, link, countdown)
+	}
+	for try := 0; ; try++ {
+		s, err := b.signedIn(ctx, taskID, true)
+		if err != nil {
+			b.learn(err, nil)
+			return nil, err
+		}
+		p, err := b.unlockFreeIn(ctx, s.asFree(), taskID, link, countdown)
+		if !errors.Is(err, errSignedOut) {
+			return p, err
+		}
+		b.dropSession(s)
+		if try > 0 {
+			return nil, ErrSignInFailed
+		}
+	}
+}
+
+// unlockFreeIn is unlockFree in s, nil for an anonymous visit.
+func (b *Backend) unlockFreeIn(ctx context.Context, s *Session, taskID, link string, countdown func(time.Duration) error) (*Page, error) {
+	p, err := b.openFree(ctx, s, taskID, link)
 	for step := 0; err == nil; step++ {
 		if p.Direct != "" {
 			return p, nil
@@ -500,8 +538,19 @@ func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown
 			return nil, errTooManySteps
 		}
 		var answer string
-		if answer, err = b.pass(ctx, taskID, p, countdown); err == nil {
+		if answer, err = b.passFree(ctx, taskID, p, countdown); err == nil {
+			solved := p.Captcha != nil
 			p, err = p.Send(ctx, Input{Password: b.password(taskID), Answer: answer})
+			var w *WaitError
+			if solved && errors.As(err, &w) {
+				if w.Day {
+					var limit *limitError
+					if _, again := b.openFree(ctx, s, taskID, link); errors.As(again, &limit) {
+						return nil, limit
+					}
+				}
+				b.pause.start(b.Now().Add(w.Wait))
+			}
 		}
 	}
 	return nil, err
@@ -579,7 +628,9 @@ func (b *Backend) handOn(ctx context.Context, taskID, link, direct string, t ter
 		return
 	}
 	relink := func(ctx context.Context) (string, error) {
-		direct, _, err := b.unlock(ctx, taskID, link, b.Premium(), func(d time.Duration) error { return b.Sleep(ctx, d) })
+		// A premium download whose traffic has run out fails with that, so
+		// the app decides whether it may go on as a free one.
+		direct, _, err := b.unlock(ctx, taskID, link, t.premium || b.Premium(), func(d time.Duration) error { return b.Sleep(ctx, d) })
 		return direct, err
 	}
 	if t.once {
@@ -613,7 +664,7 @@ func (b *Backend) handStream(taskID, link string, s Stream, conns int) {
 }
 
 // passOn hands the task to the next backend, for a video or picture the
-// client cannot fetch while JDownloader may.
+// client cannot fetch while another backend may.
 func (b *Backend) passOn(taskID string, err error) {
 	b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Unsupported: true})
 }
@@ -653,15 +704,14 @@ func (b *Backend) save(k Kept) {
 }
 
 // fail reports err, named after the site, with the cause the backend knows.
-func (b *Backend) fail(taskID string, err error) {
-	b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Reason: reasonOf(err)})
-}
-
-// handBack hands the download to the next backend, which is JDownloader on
-// the login once the reconciler has given it there.
-func (b *Backend) handBack(taskID string, err error) {
-	b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(),
-		Unsupported: true, Takeover: b.site.Name})
+func (b *Backend) fail(taskID, link string, err error) {
+	var none *noLinkError
+	final := errors.As(err, &none) && none.captcha
+	if final {
+		norm, _ := b.site.Normalize(link)
+		log.Printf("%s: no download link after the captcha for file %s: %s", b.site.ID, path.Base(norm), none.page)
+	}
+	b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Reason: reasonOf(err), Final: final})
 }
 
 func reasonOf(err error) core.Reason {
@@ -682,14 +732,4 @@ func reasonOf(err error) core.Reason {
 		return core.ReasonUnavailable
 	}
 	return core.ReasonUnknown
-}
-
-// misread is how a failure on the login is weighed (see ownlogin.Handback):
-// by its cause, except a sign-in the site neither took nor turned down in
-// words the client knows, which may be the client misreading the page.
-func misread(err error) core.Reason {
-	if errors.Is(err, ErrSignInFailed) {
-		return core.ReasonUnknown
-	}
-	return reasonOf(err)
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -100,7 +101,7 @@ func TestAWrongAnswerAtSignInIsTriedOnceAndLeavesTheLoginStanding(t *testing.T) 
 	if n := srv.Logins(); n != 2 || len(a.captchas) != 1 {
 		t.Errorf("signed in %d times on %d captchas, want one answer and no second one", n, len(a.captchas))
 	}
-	if st := b.Status(); st.Refused || st.Handed || !b.Ready() || len(eng.handoffs()) > 0 {
+	if st := b.Status(); st.Refused || !b.Ready() || len(eng.handoffs()) > 0 {
 		t.Errorf("the login reads as %+v, want it still standing for the next try", st)
 	}
 }
@@ -116,7 +117,7 @@ func TestACaptchaNobodyAnswersAtSignInFailsAsACaptcha(t *testing.T) {
 	b.SetLogin(email, password)
 
 	st := b.Check(context.Background())
-	if st.Refused || st.Handed || !b.Ready() || srv.Logins() != 1 {
+	if st.Refused || !b.Ready() || srv.Logins() != 1 {
 		t.Errorf("the login reads as %+v after %d sign-ins, want it standing without a second one", st, srv.Logins())
 	}
 }
@@ -143,5 +144,26 @@ func TestACaptchaAtSignInWithoutASolverRefusesTheLogin(t *testing.T) {
 				t.Errorf("signed in %d times, want once", n)
 			}
 		})
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTheCaptchasPageIsReadOnTheAPIsHost(t *testing.T) {
+	for page, read := range map[string]bool{"/captcha": true, "@other.example/captcha": false} {
+		fetched := false
+		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host != "api.example" {
+				t.Errorf("%s: asked %s", page, r.URL)
+			}
+			fetched = fetched || r.Method == http.MethodGet
+			body := `{"status":"success","code":200,"challenge":"c","captcha_url":"` + page + `"}`
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		})}
+		if _, _, _, err := NewClient("https://api.example", hc).recaptcha(t.Context()); err == nil || fetched != read {
+			t.Errorf("%s: the page was read = %v (%v), want %v", page, fetched, err, read)
+		}
 	}
 }

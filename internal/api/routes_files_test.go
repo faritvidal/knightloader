@@ -269,7 +269,6 @@ func TestTaskFileStatusMapping(t *testing.T) {
 		{"a torrent without media", app.ErrTaskFileNoMedia, http.StatusNotFound},
 		{"a stopped download", app.ErrTaskFileIncomplete, http.StatusConflict},
 		{"a download being mended", app.ErrTaskFileMending, http.StatusServiceUnavailable},
-		{"not this app's file", app.ErrTaskFileNotLocal, http.StatusBadRequest},
 		{"escape", app.ErrTaskFileEscape, http.StatusForbidden},
 	}
 	for _, c := range cases {
@@ -288,7 +287,7 @@ func playLink(t *testing.T, srvURL, id, secret string) string {
 	req, _ := http.NewRequest(http.MethodPost, srvURL+"/api/tasks/"+id+"/play", nil)
 	if strings.HasPrefix(secret, kitSession+"=") {
 		req.Header.Set("Cookie", secret)
-	} else {
+	} else if secret != "" {
 		req.Header.Set("Authorization", "Bearer "+secret)
 	}
 	resp, err := http.DefaultClient.Do(req)
@@ -402,7 +401,11 @@ func TestAnExpiredPlayLinkIsRefused(t *testing.T) {
 	}
 	id := putFile(t, a, base, "movie.mkv", []byte("frames"))
 	setPassword(t, a, "a-good-password")
-	ticket := playTicket(id, "", "", signInEpoch(a), time.Now().Add(-time.Minute))
+	tok, _, err := scopedToken(a, "phone", []apitoken.Scope{apitoken.ScopeRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ticket := playTicket(id, "", tok.ID, time.Now().Add(-time.Minute))
 	if got := getStatus(t, srv.URL+"/api/tasks/"+id+"/file?ticket="+ticket); got != http.StatusUnauthorized {
 		t.Fatalf("an expired play link answered %d, want 401", got)
 	}
@@ -455,6 +458,24 @@ func TestAPlayLinkEndsWithTheCredentialsThatMadeIt(t *testing.T) {
 	}
 	if !opens(tokenLink) {
 		t.Error("signing out everywhere ended a token's link")
+	}
+}
+
+func TestAPlayLinkOfAnOpenAppEndsWithTheFirstPassword(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	base := t.TempDir()
+	if _, err := a.ApplySettings(settings.Settings{MaxConcurrent: 2, MaxPerHost: 1, DownloadDir: base}); err != nil {
+		t.Fatal(err)
+	}
+	link := playLink(t, srv.URL, putFile(t, a, base, "movie.mkv", []byte("frames")), "")
+	if got := getStatus(t, srv.URL+link); got != http.StatusOK {
+		t.Fatalf("a play link of an open app answered %d, want 200", got)
+	}
+	setPassword(t, a, "a-good-password")
+	if got := getStatus(t, srv.URL+link); got != http.StatusUnauthorized {
+		t.Fatalf("a play link from before the password answered %d, want 401", got)
 	}
 }
 
@@ -596,7 +617,7 @@ func TestMediaKindsAreWhatTheRouteServesAsAudioOrVideo(t *testing.T) {
 func TestAPlayLinkOpensOnlyTheFileItWasMadeFor(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	ticket := playTicket("t1", "1", "", signInEpoch(a), time.Now().Add(time.Hour))
+	ticket := playTicket("t1", "1", "", time.Now().Add(time.Hour))
 	opens := func(query string) bool {
 		r := httptest.NewRequest(http.MethodGet, "/api/tasks/t1/file?ticket="+ticket+query, nil)
 		return playTicketOpens(a, r)
@@ -608,5 +629,40 @@ func TestAPlayLinkOpensOnlyTheFileItWasMadeFor(t *testing.T) {
 		if opens(query) {
 			t.Errorf("the link for file 1 opens %q", query)
 		}
+	}
+}
+
+func TestARunningAnswerEndsWithTheTokenThatAskedForIt(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	base := t.TempDir()
+	if _, err := a.ApplySettings(settings.Settings{MaxConcurrent: 2, MaxPerHost: 1, DownloadDir: base}); err != nil {
+		t.Fatal(err)
+	}
+	const size = 64 << 20
+	id := putFile(t, a, base, "film.mp4", make([]byte, size))
+	setPassword(t, a, "a-good-password")
+	tok, secret, err := scopedToken(a, "lost phone", []apitoken.Scope{apitoken.ScopeRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/tasks/"+id+"/file", nil)
+	req.Header.Set("Authorization", "Bearer "+secret)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("the file = %d", resp.StatusCode)
+	}
+	if err := a.APITokens.Revoke(tok.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Nothing is read meanwhile, so the answer waits in the socket buffers.
+	time.Sleep(3 * streamRecheck)
+	if n, _ := io.Copy(io.Discard, resp.Body); n >= size {
+		t.Error("the whole file arrived after the token was revoked")
 	}
 }

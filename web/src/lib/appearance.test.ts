@@ -96,7 +96,7 @@ describe('takePageHue', () => {
     expect(tint(b!)).toContain('--rb-1');
   });
 
-  it("puts the tint on the theme's ink step, so it reads as text in both themes", () => {
+  it('darkens the tint on the light theme, since it lies over a tinted ground', () => {
     applyRainbow({ on: true });
     const [a] = buttons(1);
     takePageHue(a!);

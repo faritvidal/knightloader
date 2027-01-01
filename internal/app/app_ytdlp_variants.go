@@ -321,28 +321,30 @@ func (a *App) expandYtdlpVariants(primary *core.Task, base *ytdlp.HosterPreset, 
 			// pc.Name rather than the URL: a playlist entry is already named by
 			// the listing, and setTaskName does not rename siblings of a primary
 			// that already has a name.
-			Name:         pc.Name,
-			Package:      pc.Package,
-			Status:       core.StatusCollected,
-			Enabled:      on,
-			VariantOff:   !on,
-			Source:       pc.Source,
-			Origin:       pc.Origin,
-			AddedByAdmin: pc.AddedByAdmin,
-			Host:         pc.Host,
-			Resolver:     pc.Resolver,
-			ResolverPin:  pc.ResolverPin,
-			Variant:      r.variant,
-			PickSent:     r.key(),
-			AudioBitrate: r.bitrate,
-			AudioLang:    r.lang,
-			Ext:          fixedVariantExt(r.kind, sub),
-			CreatedAt:    pc.CreatedAt,
-			Dir:          pc.Dir,
-			Category:     pc.Category,
-			Priority:     pc.Priority,
-			Comment:      pc.Comment,
-			AutoExtract:  copyBool(pc.AutoExtract),
+			Name:          pc.Name,
+			Package:       pc.Package,
+			Status:        core.StatusCollected,
+			Enabled:       on,
+			VariantOff:    !on,
+			Source:        pc.Source,
+			Origin:        pc.Origin,
+			AddedByAdmin:  pc.AddedByAdmin,
+			FromClipboard: pc.FromClipboard,
+			Reach:         pc.Reach,
+			Host:          pc.Host,
+			Resolver:      pc.Resolver,
+			ResolverPin:   pc.ResolverPin,
+			Variant:       r.variant,
+			PickSent:      r.key(),
+			AudioBitrate:  r.bitrate,
+			AudioLang:     r.lang,
+			Ext:           fixedVariantExt(r.kind, sub),
+			CreatedAt:     pc.CreatedAt,
+			Dir:           pc.Dir,
+			Category:      pc.Category,
+			Priority:      pc.Priority,
+			Comment:       pc.Comment,
+			AutoExtract:   copyBool(pc.AutoExtract),
 
 			DownloadedCheck: pc.DownloadedCheck,
 		}
@@ -677,7 +679,7 @@ func (a *App) probeOnce(tp titleProber, rawurl string) {
 		delete(a.reprobing, rawurl)
 		a.mu.Unlock()
 	}()
-	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersForLink(rawurl), a.linkAddedByAdmin(rawurl))
+	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersForLink(rawurl), a.linkAddedByAdmin(rawurl), a.heldToInternet(rawurl))
 	if err != nil {
 		a.failProbe(rawurl, err.Error())
 		return

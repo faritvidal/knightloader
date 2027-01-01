@@ -128,11 +128,11 @@ func TestRemovingTheVideoOrASideRowLeavesNoMarkedFile(t *testing.T) {
 	finish(t, a, dir, thumb, sideFile(thumb, ".jpg"))
 	finish(t, a, dir, desc, sideFile(desc, ".description"))
 
-	a.Remove(desc, false)
+	a.Remove(desc, EraseNothing)
 	if _, err := os.Stat(filepath.Join(dir, "Clip.description")); err != nil {
 		t.Errorf("the removed description row left no Clip.description: %v", err)
 	}
-	a.Remove(video, false)
+	a.Remove(video, EraseNothing)
 	if got, want := taskOf(t, a, thumb).File, filepath.Join(dir, "Clip (2).jpg"); got != want {
 		t.Errorf("thumbnail at %q, want %q beside the earlier Clip.jpg", got, want)
 	}

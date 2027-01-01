@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -406,6 +408,29 @@ func TestSubscribeCallsAddRatherThanReplace(t *testing.T) {
 
 // The way back out of a narrowed stream without a client having to enumerate
 // every kind this build knows.
+func TestAClientCannotGrowWhatTheHubRemembers(t *testing.T) {
+	h := New()
+	for n := range 100 {
+		c := newFakeConn()
+		h.Add(c)
+		h.SetVisible(c, true)
+		kinds := []string{strings.Repeat("x", 1<<16)}
+		for i := range 1000 {
+			kinds = append(kinds, fmt.Sprint(n, "-", i))
+		}
+		h.Subscribe(c, kinds)
+		h.mu.Lock()
+		if got := len(h.clients[c].subs); got > maxKinds {
+			t.Errorf("a connection holds %d kinds, want at most %d", got, maxKinds)
+		}
+		h.mu.Unlock()
+		h.Remove(c)
+	}
+	if got := len(h.lastSeen); got > maxSeen+maxKinds {
+		t.Errorf("%d kinds are remembered after their viewers left", got)
+	}
+}
+
 func TestSubscribeWildcardResetsToEverything(t *testing.T) {
 	h := New()
 	c := newFakeConn()

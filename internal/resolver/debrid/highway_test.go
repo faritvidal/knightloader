@@ -15,7 +15,7 @@ import (
 // answers a wrong login with code 1 and a missing session with code 2.
 
 const (
-	highwayTestUser = "knight-jd"
+	highwayTestUser = "knight-dl"
 	highwayTestPass = "s3cret-pass"
 )
 
@@ -262,5 +262,18 @@ func TestHighWayAuthenticateWithoutALoginAsksForOne(t *testing.T) {
 
 	if err := h.Authenticate(context.Background()); err == nil || !strings.Contains(err.Error(), "username and a password are required") {
 		t.Fatalf("Authenticate = %v, want it to ask for both", err)
+	}
+}
+
+func TestHighWaysLoginStaysWithHighWay(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, _, ok := r.BasicAuth(); ok {
+			t.Error("another server was sent the login")
+		}
+		_, _ = io.WriteString(w, `{"code":0}`)
+	}))
+	defer other.Close()
+	if err := highwayAt("https://high-way.example").do(t.Context(), http.MethodGet, "cache", other.URL+"/cache", nil, nil); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -10,18 +10,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/vpn"
 )
 
@@ -84,6 +84,10 @@ type ProviderState struct {
 	ForwardedAddress string `json:"forwardedAddress,omitempty"`
 	Error            string `json:"error,omitempty"`
 	ErrorCode        string `json:"errorCode,omitempty"`
+	// Configs are the WireGuard files kept for a provider that takes them,
+	// and ConfigInUse the ID of the one the tunnel holds or starts with.
+	Configs     []ConfigName `json:"configs,omitempty"`
+	ConfigInUse string       `json:"configInUse,omitempty"`
 }
 
 // State is the VPN card's whole state (web/src/lib/api.ts, VpnState).
@@ -159,9 +163,19 @@ type Manager struct {
 	// op keeps to one Connect, Disconnect, Forget or Close at a time, so a run
 	// is never started while another is still being stopped.
 	op sync.Mutex
+	// saveAgain is the next try of a write of StatePath that failed. Guarded by
+	// op.
+	saveAgain *time.Timer
+	// keep serialises changes to a provider's kept WireGuard files, which the
+	// run makes too when the tunnel came up on another one.
+	keep sync.Mutex
 
 	mu     sync.Mutex
 	active string
+	// use is the kept file the tunnel holds, for a provider that keeps them.
+	use string
+	// conf is the configuration the tunnel was last given.
+	conf   vpn.Config
 	routes Routes
 	resume string
 	fail   *failure
@@ -198,23 +212,28 @@ func New(opts Options) (*Manager, error) {
 	if opts.Tunnel.Logf == nil {
 		opts.Tunnel.Logf = opts.Logf
 	}
-	m := &Manager{opts: opts, tun: vpn.New(opts.Tunnel), providers: catalogue(), routes: DefaultRoutes}
-	if b, err := os.ReadFile(opts.StatePath); err == nil {
-		var k kept
-		if err := json.Unmarshal(b, &k); err != nil {
-			m.holdUnread(err)
-		} else {
-			m.resume = k.Active
-			if k.Routes != nil {
-				m.routes = *k.Routes
-			}
+	m := &Manager{opts: opts, providers: catalogue(), routes: DefaultRoutes}
+	opts.Tunnel.Refresh = m.refresh
+	m.tun = vpn.New(opts.Tunnel)
+	var k kept
+	b, err := sealed.ReadFile(opts.StatePath)
+	if err == nil {
+		err = json.Unmarshal(b, &k)
+	}
+	switch {
+	case err == nil:
+		m.resume = k.Active
+		if k.Routes != nil {
+			m.routes = *k.Routes
 		}
+	case !errors.Is(err, fs.ErrNotExist):
+		m.holdUnread(err)
 	}
 	m.tun.Watch(func(vpn.State) { m.opts.OnChange() })
 	return m, nil
 }
 
-// holdUnread stands in for a state file that is there but does not parse,
+// holdUnread stands in for a state file that is there but does not read,
 // which leaves no record of the provider in use or of what went through it.
 // Starting with no VPN would send all of it out over the machine's own
 // connection, so the first provider with a stored login is taken up again and
@@ -260,9 +279,15 @@ func (m *Manager) ForwardedPort() int {
 func (m *Manager) State() State {
 	stored := map[string]bool{}
 	locations := map[string]string{}
+	configs := map[string]configList{}
 	for _, id := range m.opts.Store.AccountIDs(Service) {
 		stored[id] = true
-		if p := m.provider(id); p != nil && slices.Contains(p.Fields, "location") {
+		p := m.provider(id)
+		switch {
+		case p == nil:
+		case p.keepsConfigs():
+			configs[id], _ = m.configs(id)
+		case slices.Contains(p.Fields, "location"):
 			login, _ := m.login(id)
 			locations[id] = login["location"]
 		}
@@ -276,7 +301,18 @@ func (m *Manager) State() State {
 			ID: p.ID, Name: p.Name, Fields: slices.Clone(p.Fields), PortForwarding: p.PortForwarding, PortManual: p.port == manualPort,
 			Configured: stored[p.ID], Location: locations[p.ID], State: "idle",
 		}
+		if l, ok := configs[p.ID]; ok {
+			for _, c := range l.Configs {
+				ps.Configs = append(ps.Configs, ConfigName{ID: c.ID, Name: c.Name})
+			}
+			if c, ok := l.inUse(); ok {
+				ps.ConfigInUse = c.ID
+			}
+		}
 		if p.ID == m.active {
+			if m.use != "" {
+				ps.ConfigInUse = m.use
+			}
 			m.fillActive(&ps, p, ts)
 		}
 		out.Providers = append(out.Providers, ps)
@@ -329,14 +365,45 @@ func (m *Manager) connect(id string, fields map[string]string) (State, error) {
 		return State{}, &Refusal{Status: http.StatusNotImplemented, Code: "vpn-unsupported",
 			Text: fmt.Sprintf("KnightLoader cannot log in to %s yet", p.Name)}
 	}
+	var login Login
+	var use string
+	var err error
+	if p.keepsConfigs() {
+		login, use, err = m.takeConfig(p, fields)
+	} else {
+		login, err = m.takeLogin(p, fields)
+	}
+	if err != nil {
+		return State{}, err
+	}
+	m.stop()
+	// The tunnel of the provider before would go on carrying the traffic for
+	// as long as this one does not come up.
+	m.tun.Disconnect()
+	m.mu.Lock()
+	m.active, m.use, m.fail, m.exitIP, m.port, m.portAddr = id, use, nil, "", 0, netip.Addr{}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.stopRun, m.runDone = cancel, make(chan struct{})
+	done := m.runDone
+	m.mu.Unlock()
+	m.saveActive()
+	go m.run(ctx, done, *p, login)
+	m.opts.OnChange()
+	return m.State(), nil
+}
+
+// takeLogin is connect's part for a provider that logs in: fields merge into
+// the stored login, and an empty one keeps what is stored.
+func (m *Manager) takeLogin(p *Provider, fields map[string]string) (Login, error) {
+	id := p.ID
 	login, err := m.login(id)
 	if err != nil {
-		return State{}, fmt.Errorf("the stored login of %s cannot be read: %w", p.Name, err)
+		return nil, fmt.Errorf("the stored login of %s cannot be read: %w", p.Name, err)
 	}
 	changed := false
 	for k, v := range fields {
 		if !slices.Contains(p.Fields, k) {
-			return State{}, &Refusal{Status: http.StatusBadRequest, Code: "vpn-field-unknown", Field: k,
+			return nil, &Refusal{Status: http.StatusBadRequest, Code: "vpn-field-unknown", Field: k,
 				Text: fmt.Sprintf("%s asks for no %s", p.Name, k)}
 		}
 		blank := strings.TrimSpace(v) == ""
@@ -356,27 +423,17 @@ func (m *Manager) connect(id string, fields map[string]string) (State, error) {
 	}
 	for _, f := range p.Fields {
 		if f != "location" && strings.TrimSpace(login[f]) == "" {
-			return State{}, &Refusal{Status: http.StatusBadRequest, Code: "vpn-field-missing", Field: f, Text: f + " is missing"}
+			return nil, &Refusal{Status: http.StatusBadRequest, Code: "vpn-field-missing", Field: f, Text: f + " is missing"}
 		}
 	}
 	// Sealed only when it changed, so a full or read-only disk does not keep a
 	// stored login from connecting.
 	if changed {
 		if err := m.seal(id, login); err != nil {
-			return State{}, err
+			return nil, err
 		}
 	}
-	m.stop()
-	m.mu.Lock()
-	m.active, m.fail, m.exitIP, m.port, m.portAddr = id, nil, "", 0, netip.Addr{}
-	ctx, cancel := context.WithCancel(context.Background())
-	m.stopRun, m.runDone = cancel, make(chan struct{})
-	done := m.runDone
-	m.mu.Unlock()
-	m.saveActive(id)
-	go m.run(ctx, done, *p, login)
-	m.opts.OnChange()
-	return m.State(), nil
+	return login, nil
 }
 
 // Disconnect ends the connection; torrents go back to the machine's own.
@@ -390,9 +447,9 @@ func (m *Manager) disconnect() State {
 	m.stop()
 	m.tun.Disconnect()
 	m.mu.Lock()
-	m.active, m.fail, m.exitIP, m.port, m.portAddr = "", nil, "", 0, netip.Addr{}
+	m.active, m.use, m.fail, m.exitIP, m.port, m.portAddr = "", "", nil, "", 0, netip.Addr{}
 	m.mu.Unlock()
-	m.saveActive("")
+	m.saveActive()
 	m.opts.OnChange()
 	return m.State()
 }
@@ -401,6 +458,10 @@ func (m *Manager) disconnect() State {
 func (m *Manager) Forget(id string) (State, error) {
 	m.op.Lock()
 	defer m.op.Unlock()
+	return m.forget(id)
+}
+
+func (m *Manager) forget(id string) (State, error) {
 	if m.provider(id) == nil {
 		return State{}, &Refusal{Status: http.StatusNotFound, Code: "vpn-unknown", Text: fmt.Sprintf("no VPN provider %q", id)}
 	}
@@ -449,11 +510,12 @@ func (m *Manager) Resume() {
 
 // SetRoutes says which traffic goes through the VPN.
 func (m *Manager) SetRoutes(r Routes) State {
+	m.op.Lock()
+	defer m.op.Unlock()
 	m.mu.Lock()
 	m.routes = r
-	active := m.active
 	m.mu.Unlock()
-	m.saveActive(active)
+	m.saveActive()
 	m.opts.OnChange()
 	return m.State()
 }
@@ -526,6 +588,9 @@ func (m *Manager) LookupNetIP(ctx context.Context, network, host string) ([]neti
 func (m *Manager) Close() {
 	m.op.Lock()
 	defer m.op.Unlock()
+	if m.saveAgain != nil {
+		m.saveAgain.Stop()
+	}
 	m.stop()
 	m.tun.Disconnect()
 }
@@ -560,41 +625,33 @@ func (m *Manager) seal(id string, login Login) error {
 	return m.opts.Store.SetCredential(Service, id, accounts.Credential{APIKey: string(b)})
 }
 
-func (m *Manager) saveActive(id string) {
+// saveRetry is how long a write of the provider in use waits after one that
+// failed.
+var saveRetry = time.Minute
+
+// saveActive keeps the provider in use and the routes for the next start. The
+// caller holds op. Without them a restart would send everything out over the
+// machine's own connection, so a write that fails is tried again until it works.
+func (m *Manager) saveActive() {
 	if m.opts.StatePath == "" {
 		return
 	}
+	if m.saveAgain != nil {
+		m.saveAgain.Stop()
+		m.saveAgain = nil
+	}
 	m.mu.Lock()
 	routes := m.routes
+	b, _ := json.Marshal(kept{Active: m.active, Routes: &routes})
 	m.mu.Unlock()
-	b, _ := json.Marshal(kept{Active: id, Routes: &routes})
-	if err := writeReplacing(m.opts.StatePath, b); err != nil {
-		m.opts.Logf("vpn: keeping the provider in use: %v", err)
+	if err := sealed.Replace(m.opts.StatePath, b, 0o600); err != nil {
+		m.opts.Logf("vpn: keeping the provider in use, which is tried again in %s: %v", saveRetry, err)
+		m.saveAgain = time.AfterFunc(saveRetry, func() {
+			m.op.Lock()
+			defer m.op.Unlock()
+			m.saveActive()
+		})
 	}
-}
-
-// writeReplacing puts b at path in one step, so a full disk or a power cut
-// leaves the previous file rather than an empty or half-written one.
-func writeReplacing(path string, b []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, err = f.Write(b)
-	if err == nil {
-		err = f.Sync()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp, path)
-	}
-	if err != nil {
-		_ = os.Remove(tmp)
-	}
-	return err
 }
 
 func (m *Manager) setFail(f *failure) {
@@ -677,6 +734,9 @@ func (m *Manager) open(ctx context.Context, p Provider, login *Login) (*session,
 	if err != nil {
 		return nil, err
 	}
+	m.mu.Lock()
+	m.conf = sess.cfg
+	m.mu.Unlock()
 	if err := m.tun.Connect(octx, sess.cfg); err != nil {
 		endSoon(sess)
 		if errors.Is(err, vpn.ErrResolve) {
@@ -713,6 +773,7 @@ func (m *Manager) serve(ctx context.Context, p Provider, sess *session) {
 		}
 	}
 	m.setFail(nil)
+	m.keepInUse(p.ID)
 
 	// Whatever the session started ends before serve returns, so nothing of it
 	// reports or sets a port once the run is stopped.
@@ -750,6 +811,12 @@ func (m *Manager) serve(ctx context.Context, p Provider, sess *session) {
 		case <-tick.C:
 		}
 		if m.tun.State().Status == vpn.Connected {
+			if !downSince.IsZero() {
+				// Back, perhaps on another server or another of the
+				// provider's files.
+				m.keepInUse(p.ID)
+				jobs.Go(func() { m.lookUpExitIP(pctx) })
+			}
 			downSince = time.Time{}
 			continue
 		}

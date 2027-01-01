@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"path"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // The fake FTP server speaks just enough RFC 959 for the client this package
@@ -393,4 +396,134 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestFTPConnectionsAreOpenedTheWayTheAppSays(t *testing.T) {
+	s := newFakeFTP(t, "alice", "secret", ftpTree())
+	opened := 0
+	r := Resolver{
+		Accounts: Logins{s.host(): {Username: "alice", Password: "secret"}},
+		Dialer: Dialer{Net: func(ctx context.Context, network, address string) (net.Conn, error) {
+			opened++
+			return httpx.DialContext(ctx, network, address)
+		}},
+	}
+	if _, err := r.List(t.Context(), LinkOf(s.target("/pub"))); err != nil {
+		t.Fatal(err)
+	}
+	if opened < 2 {
+		t.Errorf("%d connections went through the app's dialler, want the control and the data connections", opened)
+	}
+}
+
+// ftpServer answers each command with the reply say gives for it.
+func ftpServer(t *testing.T, say func(cmd string) string) Target {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				_, _ = io.WriteString(c, "220 ready\r\n")
+				in := bufio.NewScanner(c)
+				for in.Scan() {
+					cmd, _, _ := strings.Cut(in.Text(), " ")
+					_, _ = io.WriteString(c, say(cmd))
+				}
+			}()
+		}
+	}()
+	at := ln.Addr().(*net.TCPAddr)
+	return Target{Kind: KindFTP, Host: "127.0.0.1", Port: at.Port, Path: "/pub"}
+}
+
+func TestASilentFTPServerIsLeftWhenTheContextEnds(t *testing.T) {
+	target := ftpServer(t, func(cmd string) string {
+		switch cmd {
+		case "USER":
+			return "230 in\r\n"
+		case "EPSV", "PASV":
+			return ""
+		}
+		return "200 ok\r\n"
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := Resolver{}.List(ctx, LinkOf(target))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("a listing the server never sent came back without an error")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the listing still waits for a server that says nothing")
+	}
+}
+
+func TestAnFTPServersLongRefusalIsCutShort(t *testing.T) {
+	long := " " + strings.Repeat("no ", 10_000) + "\r\n"
+	for name, say := range map[string]func(string) string{
+		"of the user": func(string) string { return "530" + long },
+		"of the password": func(cmd string) string {
+			if cmd == "USER" {
+				return "331 password\r\n"
+			}
+			return "530" + long
+		},
+	} {
+		_, err := Dialer{}.Dial(t.Context(), ftpServer(t, say), Login{})
+		if err == nil || len(err.Error()) > 1000 {
+			t.Errorf("the refusal %s came as %.100v", name, err)
+		}
+	}
+}
+
+func TestAConnectionReadsNoMoreThanItMayAndWaitsNoLongerThanItMay(t *testing.T) {
+	near, far := net.Pipe()
+	t.Cleanup(func() { _ = far.Close() })
+	c := &serverConn{Conn: near, release: func() bool { return true }, wait: 50 * time.Millisecond, most: 4}
+	go func() { _, _ = far.Write([]byte("four")) }()
+	if b, err := io.ReadAll(c); string(b) != "four" || !errors.Is(err, errEndless) {
+		t.Errorf("read %q, %v; want the four bytes and then a refusal", b, err)
+	}
+	c.most = 0
+	if _, err := c.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("reading from a silent server gave %v, want the wait to end", err)
+	}
+}
+
+// emptyFolders is a tree without files in which every folder holds ten more.
+type emptyFolders struct {
+	FS
+	listed int
+}
+
+func (f *emptyFolders) List(context.Context, string) ([]Entry, error) {
+	f.listed++
+	out := make([]Entry, 10)
+	for i := range out {
+		out[i] = Entry{Name: strconv.Itoa(i), Dir: true}
+	}
+	return out, nil
+}
+
+func TestATreeOfFoldersIsWalkedToALimitedNumberOfThem(t *testing.T) {
+	fs := &emptyFolders{}
+	folders := 0
+	var out []Listing
+	if err := walk(t.Context(), fs, Target{}, "/", 0, &folders, &out); err != nil || fs.listed != maxListingEntries {
+		t.Errorf("listed %d folders, %v; want %d", fs.listed, err, maxListingEntries)
+	}
 }

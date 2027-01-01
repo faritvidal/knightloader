@@ -57,14 +57,14 @@ const { default: DownloadsScreen } = compile(join(here, 'src', 'screens', 'Downl
   '../components/PackageList': { __esModule: true, default: 'PackageList' },
   '../components/TaskActions': { useTaskActions: () => ({ retryFailed: null, remove() {}, open() {}, layer: null }) },
   '../components/TaskEdit': { TaskEdit: 'TaskEdit' },
-  '../components/glim': { GlimButton: 'GlimButton', WellSelector: 'WellSelector' },
+  '../components/ButtonRow': { ButtonRow: 'ButtonRow' },
+  '../components/glim': { GlimButton: 'GlimButton', NotchCard: 'NotchCard', WellSelector: 'WellSelector' },
+  '../components/shell': { AppHead: 'AppHead', Fab: 'Fab', HeadIcon: 'HeadIcon', useToast: () => () => {} },
   '../components/CaptchaWatch': { useCaptchas: () => ({ list: [] }) },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', accentInk: '', accentContrast: '', corners: {} }) },
-  '../theme/layout': { useScreenTop: () => 56 },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', accentGlyph: '', accentContrast: '', corners: {} }) },
   '../theme/tokens': { TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t: (key) => key }) },
-  '../components/IconBadge': { __esModule: true, default: 'IconBadge', Back: 'Back', SpeedLimit: 'SpeedLimit', Trash: 'Trash' },
-  '../components/InfoTip': { Tip: 'Tip' },
+  '../components/IconBadge': { __esModule: true, default: 'IconBadge', SpeedLimit: 'SpeedLimit' },
   '../components/SpeedGraph': { __esModule: true, default: 'SpeedGraph' },
   '../components/speedPlot': { uploadOf: () => 0 },
   '../components/Text': { Text: 'Text' },
@@ -92,20 +92,23 @@ const { default: DownloadsScreen } = compile(join(here, 'src', 'screens', 'Downl
   },
   '../api/savedViews': { sanitiseViews: (v) => v ?? [] },
   '../components/SavedViews': { SavedViews: 'SavedViews' },
-  '../theme/MotionContext': { usePress: () => ({ scale: 1, onPressIn() {}, onPressOut() {} }) },
 });
 
 const conn = { kind: 'relay', id: 'c1', name: 'Bottich', relayUrl: 'wss://r', relayKey: 'k', relayFrameKey: 'f', instanceId: 'i1' };
 let reached = 0;
-const screen = mount(() =>
+let tab = 'downloads';
+const draw = () =>
   DownloadsScreen({
     conn,
+    tab,
     onAddPress() {},
-    onSwitchConnection() {},
+    onOpenSettings() {},
     onOpenCaptchas() {},
     onReached: () => reached++,
-  }),
-);
+    onTab() {},
+    onCounts() {},
+  });
+const screen = mount(draw);
 const words = () => screen.shown().words;
 await screen.settle();
 
@@ -138,7 +141,14 @@ poll.onSnapshot([]);
 await screen.settle();
 expect('coming back reads them again', reads.views > settled.views, true);
 expect('and tells the app again', reached, 2);
+expect('the downloads carry no action button', screen.shown().elements.filter((e) => e.type === 'Fab').length, 0);
 screen.unmount();
+
+tab = 'collector';
+const collector = mount(draw);
+await collector.settle();
+expect('the link collector carries it', collector.shown().elements.filter((e) => e.type === 'Fab').length, 1);
+collector.unmount();
 
 if (problems.length) {
   console.error('The downloads screen hides why it is not connected or misses what came after:\n' + problems.map((p) => '  ' + p).join('\n'));

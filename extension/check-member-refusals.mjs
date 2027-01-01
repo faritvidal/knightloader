@@ -25,6 +25,8 @@ const UNREACHABLE = {
   memberKind: 'the browser goes by the id its key makes',
   // The browser's signature is held to the server's vector by check-relay-seal.mjs.
   memberSignature: 'the signature is checked against the server vector',
+  // Only an instance can have turned another one away.
+  memberUnlisted: 'the browser turns no instance away',
   // An instance takes phones and browsers, and the extension joins as a browser.
   memberKindRefused: 'the instance takes browsers',
   // Only the fortress closes a phrase to newcomers, and the browser joins the pairing.
@@ -48,12 +50,6 @@ const UNREACHABLE = {
   // A member is refused the master password's routes before they answer.
   lockAfterRange: 'a member never reaches the master password',
   masterWrong: 'a member never reaches the master password',
-  masterTooShort: 'a member never reaches the master password',
-  masterKeyFromEnv: 'a member never reaches the master password',
-  masterNoStore: 'a member never reaches the master password',
-  masterNotSet: 'a member never reaches the master password',
-  masterDamaged: 'a member never reaches the master password',
-  masterFailed: 'a member never reaches the master password',
 };
 
 const wire = read('..', 'internal', 'federation', 'wire_test.go');

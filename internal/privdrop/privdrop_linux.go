@@ -8,6 +8,8 @@ import (
 	"os/user"
 	"strconv"
 	"syscall"
+
+	"github.com/junkerderprovinz/parleyport/kit/sealedkey"
 )
 
 // Drop hands the empty, root-owned folders among dirs to PUID:PGID and
@@ -18,7 +20,10 @@ import (
 // Go applies setgroups, setgid and setuid to every thread of the process. The
 // groups go first because only root may change them, and root's supplementary
 // groups would otherwise survive the switch.
-func Drop(dirs []string) (Result, error) {
+//
+// asRoot, unless nil, runs once the folders have their owner, for what the
+// process needs root for before it gives root up.
+func Drop(dirs []string, asRoot func()) (Result, error) {
 	p, err := makePlan(os.Geteuid(), os.Getenv, dirs, look(readMounts()))
 	if err != nil || !p.drop {
 		return Result{}, err
@@ -30,6 +35,11 @@ func Drop(dirs []string) (Result, error) {
 			continue
 		}
 		res.Handed = append(res.Handed, d)
+	}
+
+	ids := sealedkey.MachineIDs()
+	if asRoot != nil {
+		asRoot()
 	}
 
 	if err := syscall.Setgroups([]int{}); err != nil {
@@ -56,7 +66,7 @@ func Drop(dirs []string) (Result, error) {
 	if err := os.Setenv("HOME", home); err != nil {
 		return Result{}, err
 	}
-	applied = true
+	applied, machine = true, ids
 	return res, nil
 }
 

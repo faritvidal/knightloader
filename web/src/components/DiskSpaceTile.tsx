@@ -4,7 +4,7 @@ import { useT } from '../lib/i18n';
 import { fmtTotal } from '../lib/format';
 import { fits, folderName, roleLabel, spaceHint, useDiskSpace } from '../lib/useDiskSpace';
 import { Vessel, type VesselMark } from './pictures/Vessel';
-import { Button, Card, InfoBubble, SectionTitle, useTooltip } from './ui';
+import { Button, Card, CardFoot, InfoBubble, SectionTitle, useTooltip } from './ui';
 import { IconSliders } from '../lib/icons';
 
 // Disk space is reported per folder, not per disk: the platform calls give no
@@ -27,7 +27,7 @@ function Chip({ label, hint, tone }: { label: string; hint?: string; tone: 'neut
       className={`inline-flex min-w-0 shrink items-center rounded-[var(--radius-pill)] px-2 py-0.5 text-meta ${ground}`}
     >
       <span className="truncate">{label}</span>
-      {hint && <InfoBubble tip={hint} label={label} />}
+      {hint && <InfoBubble tip={hint} onColor />}
     </span>
   );
 }
@@ -82,7 +82,7 @@ export function DiskVolumeRow({ v, cfg, hint }: { v: DiskVolume; cfg: Settings |
           {pathTip.node}
           <span className="flex shrink-0 items-center text-meta text-stone-textMuted">
             {roleLabel(t, v.role)}
-            {hint && <InfoBubble tip={hint} label={t('disk.title')} />}
+            {hint && <InfoBubble tip={hint} />}
           </span>
           <span className="flex-1" />
 
@@ -170,14 +170,11 @@ export function DiskSpaceTile({ settings, hue }: { settings: Settings | null; hu
         </span>
       )}
 
-      <Button
-        kind="secondary"
-        icon={<IconSliders />}
-        className="self-start"
-        onClick={() => navigate('/settings/downloads')}
-      >
-        {t('disk.limits')}
-      </Button>
+      <CardFoot>
+        <Button kind="secondary" icon={<IconSliders />} onClick={() => navigate('/settings/downloads')}>
+          {t('disk.limits')}
+        </Button>
+      </CardFoot>
     </Card>
   );
 }

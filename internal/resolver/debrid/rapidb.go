@@ -44,7 +44,7 @@ func NewRapidb(email, pass string) *Rapidb {
 		email:     email,
 		pass:      pass,
 		base:      "https://rapidb.it/api",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		mu:        newLoginLock(),
 		files:     map[string]string{},
 		pollEvery: 10 * time.Second,
@@ -297,7 +297,7 @@ func (r *Rapidb) forget(link string) {
 
 // Account reads /users/me and the plans of /system/config. Plan 0 is the free
 // one. The transfer left is the points bought plus the plan's free megabytes
-// less what of those is used, as JDownloader counts it.
+// less what of those is used.
 func (r *Rapidb) Account(ctx context.Context) (AccountInfo, error) {
 	var user struct {
 		LevelID    json.RawMessage `json:"level_id"`
@@ -316,7 +316,7 @@ func (r *Rapidb) Account(ctx context.Context) (AccountInfo, error) {
 		return AccountInfo{}, err
 	}
 	left := looseInt(user.Points) - looseInt(user.PointsUsed)
-	if int(level) <= len(cfg.Levels) {
+	if level <= int64(len(cfg.Levels)) {
 		left += looseInt(cfg.Levels[level-1].PointsFree) * 1000 * 1000
 	}
 	info := AccountInfo{Tier: "premium"}

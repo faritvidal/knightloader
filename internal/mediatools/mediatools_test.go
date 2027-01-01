@@ -63,6 +63,9 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, "[debug] JS runtimes: "+runtimes)
 			fmt.Fprintln(os.Stderr, "yt-dlp: error: You must provide at least one URL.")
 			os.Exit(2)
+		case spec == "chromiumversion":
+			fmt.Println("Chromium 159.0.8154.58 Alpine Linux")
+			os.Exit(0)
 		case spec == "denoversion":
 			fmt.Println("deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)")
 			fmt.Println("v8 14.2.231.17-rusty")
@@ -102,6 +105,7 @@ func isolate(t *testing.T) (program string) {
 	t.Helper()
 	t.Setenv("KL_YTDLP", "")
 	t.Setenv("KL_DENO", "")
+	t.Setenv("KL_CHROMIUM", "")
 	t.Setenv("PATH", t.TempDir())
 	program = t.TempDir()
 	was := programDir
@@ -692,5 +696,21 @@ func TestMuslLinuxTriesTheMuslBuild(t *testing.T) {
 				t.Errorf("%s on musl offers the glibc build %s", c.arch, name)
 			}
 		}
+	}
+}
+
+func TestTheProbeNamesTheChromiumOfTheImage(t *testing.T) {
+	isolate(t)
+	if st := NewProber(t.TempDir()).Read(); st.Chromium != nil {
+		t.Errorf("chromium = %+v without KL_CHROMIUM", st.Chromium)
+	}
+
+	bin := filepath.Join(t.TempDir(), exeName("chromium"))
+	fakeYtdlp(t, bin)
+	t.Setenv(fakeEnv, "chromiumversion")
+	t.Setenv("KL_CHROMIUM", bin)
+	got := NewProber(t.TempDir()).Read().Chromium
+	if got == nil || !got.Found || got.Version != "159.0.8154.58" || got.Source != SourceEnv {
+		t.Errorf("chromium = %+v, want 159.0.8154.58 from the environment", got)
 	}
 }

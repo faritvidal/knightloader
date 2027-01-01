@@ -30,8 +30,7 @@ func (d *DesktopFiles) RevealInFolder(taskID string) error {
 }
 
 // OpenFolder opens the file manager on the folder taskID downloads into,
-// with its file selected once there is one, as JDownloader's "open folder"
-// does for a link or a package.
+// with its file selected once there is one.
 func (d *DesktopFiles) OpenFolder(taskID string) error {
 	if f, err := d.app.SafeTaskFile(taskID); err == nil {
 		return revealInFolder(f.Path)
@@ -40,7 +39,7 @@ func (d *DesktopFiles) OpenFolder(taskID string) error {
 	if err != nil {
 		return err
 	}
-	return openNatively(dir)
+	return showFolder(dir)
 }
 
 // OpenNatively opens taskID's file with the application the OS associates with

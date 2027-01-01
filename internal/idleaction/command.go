@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io/fs"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -158,6 +159,10 @@ func allRedacted(args []string) bool {
 	return true
 }
 
+// minSecret is the length from which the value of an argument is taken for a
+// secret. Replacing every "1" or "yes" would leave the output unreadable.
+const minSecret = 4
+
 // RedactIn substitutes the stored command line out of text the program itself
 // produced, before that text reaches a log line.
 //
@@ -183,14 +188,19 @@ func (s CommandSpec) RedactIn(text string) string {
 		if strings.TrimSpace(a) != "" {
 			parts = append(parts, a)
 		}
-	}
-	for i := 0; i < len(parts); i++ {
-		for j := i + 1; j < len(parts); j++ {
-			if len(parts[j]) > len(parts[i]) {
-				parts[i], parts[j] = parts[j], parts[i]
+		// A program that took --token=VALUE or a header apart prints the value
+		// by itself.
+		for rest := a; ; {
+			i := strings.IndexAny(rest, "=: ")
+			if i < 0 {
+				break
+			}
+			if rest = rest[i+1:]; len(strings.TrimSpace(rest)) >= minSecret {
+				parts = append(parts, strings.TrimSpace(rest))
 			}
 		}
 	}
+	slices.SortStableFunc(parts, func(a, b string) int { return len(b) - len(a) })
 	for _, p := range parts {
 		text = strings.ReplaceAll(text, p, RedactedCommand)
 	}
@@ -211,10 +221,10 @@ const (
 	// ProblemEmpty is no program configured at all.
 	ProblemEmpty Problem = "empty"
 	// ProblemNotFound is a program that does not resolve. In a container this
-	// is the overwhelmingly common answer and the interface says so
-	// separately: the image ships ca-certificates, yt-dlp, ffmpeg, tzdata and
-	// a JRE on alpine (Dockerfile), so systemctl, curl, ssh, sudo and bash
-	// are all simply absent.
+	// is the overwhelmingly common answer and the interface says so separately:
+	// the image ships ca-certificates, yt-dlp, ffmpeg and tzdata on alpine
+	// (Dockerfile), so systemctl, curl, ssh, sudo and bash are all simply
+	// absent.
 	ProblemNotFound Problem = "notFound"
 	// ProblemNotExecutable is a file that is there and cannot be executed:
 	// the execute bit, or a file the running user cannot read. In the

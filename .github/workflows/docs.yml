@@ -10,7 +10,7 @@ on:
       - "docs/**"
       - "docs-theme/**"
       - "mkdocs.yml"
-      - "docs-requirements.txt"
+      - "docs-requirements.*"
       - ".github/workflows/docs.yml"
   pull_request:
     branches: [main]
@@ -18,13 +18,11 @@ on:
       - "docs/**"
       - "docs-theme/**"
       - "mkdocs.yml"
-      - "docs-requirements.txt"
+      - "docs-requirements.*"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -42,12 +40,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.x"
-      - run: pip install -r docs-requirements.txt
+      - run: pip install --require-hashes -r docs-requirements.txt
 
       # --strict turns a broken internal link into a failed build.
       - run: mkdocs build --strict
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
 
@@ -55,7 +53,10 @@ jobs:
     name: Deploy
     needs: build
     if: github.event_name != 'pull_request'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     timeout-minutes: 10
     environment:
       name: github-pages

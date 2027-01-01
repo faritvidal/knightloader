@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 )
 
@@ -327,6 +328,28 @@ func TestTheQueueEntryFollowsTheMasterSwitch(t *testing.T) {
 	tr.handleHubMessage(queueMsg(false))
 	if got := tr.items.queue.Label(); got != "Stop queue" {
 		t.Errorf("queue entry reads %q on a running queue", got)
+	}
+}
+
+func TestTheQueueEntryNeedsAnUnlockedWindow(t *testing.T) {
+	a, err := app.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.Close() })
+	tr := newTestTray(t)
+	tr.kl = a
+	locked := true
+	tr.locked = func() bool { return locked }
+	before := a.Queue().Halted
+	tr.toggleQueue()
+	if a.Queue().Halted != before {
+		t.Error("the queue switched while the window was locked")
+	}
+	locked = false
+	tr.toggleQueue()
+	if a.Queue().Halted == before {
+		t.Error("the queue did not switch once the window was unlocked")
 	}
 }
 

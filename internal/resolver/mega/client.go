@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -17,6 +18,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // DefaultAPI is the address of MEGA's API.
@@ -117,13 +120,25 @@ func apiError(code int, timeLeft int64) error {
 // call sends one command and decodes its answer into out. folder is the
 // public folder handle the command is about, or "".
 func (c *Client) call(ctx context.Context, folder string, cmd, out any) error {
+	var params url.Values
+	if folder != "" {
+		params = url.Values{"n": {folder}}
+	}
+	return c.Call(ctx, params, cmd, out)
+}
+
+// Call sends one command with params on the request, such as the transfer
+// handle transfer.it asks about its transfers by, and decodes its answer into
+// out. A proof of work MEGA asks for is answered, and a request MEGA wants
+// tried again is.
+func (c *Client) Call(ctx context.Context, params url.Values, cmd, out any) error {
 	body, err := json.Marshal([]any{cmd})
 	if err != nil {
 		return err
 	}
 	var cash string
 	for try := 0; ; try++ {
-		raw, challenge, err := c.post(ctx, folder, body, cash)
+		raw, challenge, err := c.post(ctx, params, body, cash)
 		if err != nil {
 			return err
 		}
@@ -151,10 +166,10 @@ func (c *Client) call(ctx context.Context, folder string, cmd, out any) error {
 
 // post makes one request. A 402 with a challenge comes back as the challenge
 // rather than as an error, so call can answer it.
-func (c *Client) post(ctx context.Context, folder string, body []byte, cash string) ([]byte, string, error) {
+func (c *Client) post(ctx context.Context, params url.Values, body []byte, cash string) ([]byte, string, error) {
 	q := url.Values{"id": {strconv.FormatUint(c.seq.Add(1), 10)}}
-	if folder != "" {
-		q.Set("n", folder)
+	for k, v := range params {
+		q[k] = v
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.api+"/cs?"+q.Encode(), bytes.NewReader(body))
 	if err != nil {
@@ -166,7 +181,8 @@ func (c *Client) post(ctx context.Context, folder string, body []byte, cash stri
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, "", err
+		// transfer.it's params carry the token of a link password.
+		return nil, "", fmt.Errorf("mega: %w", httpx.StripURL(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusPaymentRequired {
@@ -218,6 +234,16 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
+const (
+	// minThreshold is the hardest proof of work taken on, some 4000 tries on
+	// average. MEGA asks for about 300.
+	minThreshold = 1 << 20
+	// maxWork is how long one proof of work may take.
+	maxWork = 5 * time.Minute
+)
+
+var errHardWork = errors.New("mega: MEGA asks for a proof of work that takes too long")
+
 // solveHashcash answers the proof of work MEGA asks of a client it wants to
 // slow down. The challenge is "1:easiness:time:token"; the answer is a 4-byte
 // prefix whose SHA-256 over the prefix and the token, repeated, falls under
@@ -236,6 +262,11 @@ func solveHashcash(ctx context.Context, challenge string) (string, error) {
 		return "", fmt.Errorf("mega: a proof-of-work challenge this client does not know: %q", challenge)
 	}
 	threshold := uint32((easiness&63)<<1+1) << ((easiness>>6)*7 + 3)
+	if threshold < minThreshold {
+		return "", errHardWork
+	}
+	ctx, cancel := context.WithTimeout(ctx, maxWork)
+	defer cancel()
 	const copies, slot = 262144, 48
 	buf := make([]byte, 4+copies*slot)
 	for i := range copies {
@@ -243,6 +274,9 @@ func solveHashcash(ctx context.Context, challenge string) (string, error) {
 	}
 	for n := uint32(1); n != 0; n++ {
 		if n%64 == 0 && ctx.Err() != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return "", errHardWork
+			}
 			return "", ctx.Err()
 		}
 		binary.LittleEndian.PutUint32(buf, n)
@@ -280,16 +314,23 @@ type folderAnswer struct {
 	} `json:"f"`
 }
 
-// folder lists the shared folder l belongs to, the whole tree at once.
+func folderID(l Link) string { return l.Handle + "#" + string(l.Key) }
+
+// folder is the tree of the shared folder l belongs to, from a listing up to
+// folderTTL old.
 func (c *Client) folder(ctx context.Context, l Link) (*tree, error) {
-	id := l.Handle + "#" + string(l.Key)
 	c.mu.Lock()
-	cached, ok := c.folders[id]
+	cached, ok := c.folders[folderID(l)]
 	c.mu.Unlock()
 	if ok && time.Since(cached.at) < folderTTL {
 		return cached.tree, nil
 	}
+	return c.listFolder(ctx, l)
+}
 
+// listFolder asks MEGA for the shared folder l belongs to, the whole tree at
+// once.
+func (c *Client) listFolder(ctx context.Context, l Link) (*tree, error) {
 	var ans folderAnswer
 	if err := c.call(ctx, l.Handle, map[string]any{"a": "f", "c": 1, "ca": 1, "r": 1}, &ans); err != nil {
 		return nil, err
@@ -340,14 +381,36 @@ func (c *Client) folder(ctx context.Context, l Link) (*tree, error) {
 		return nil, errBadKey
 	}
 
+	c.keep(folderID(l), t)
+	return t, nil
+}
+
+// maxCachedNodes caps the files and folders of all kept listings together.
+const maxCachedNodes = 200_000
+
+// keep holds a listing for folderTTL, in place of all others when they are too
+// many together, as a listing is cheap to fetch again.
+func (c *Client) keep(id string, t *tree) {
 	c.mu.Lock()
-	// Emptied whole when full, as a listing is cheap to fetch again.
-	if len(c.folders) >= 64 {
+	defer c.mu.Unlock()
+	c.dropOld()
+	nodes := len(t.nodes)
+	for _, f := range c.folders {
+		nodes += len(f.tree.nodes)
+	}
+	if nodes > maxCachedNodes {
 		clear(c.folders)
 	}
 	c.folders[id] = cachedTree{tree: t, at: time.Now()}
-	c.mu.Unlock()
-	return t, nil
+	time.AfterFunc(folderTTL, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.dropOld()
+	})
+}
+
+func (c *Client) dropOld() {
+	maps.DeleteFunc(c.folders, func(_ string, f cachedTree) bool { return time.Since(f.at) >= folderTTL })
 }
 
 // nodeKey opens a node's key from the listing, which is "owner:key", several

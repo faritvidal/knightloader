@@ -3,9 +3,11 @@ package torrents
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent"
 )
@@ -247,8 +249,11 @@ func (q qbit) Configure(ctx context.Context, p Prefs) error {
 	// proxy that takes a login; later versions name it.
 	_, legacy := before["proxy_type"].(float64)
 	m := prefsOf(p, legacy)
+	var unbound error
 	if p.Proxy != nil {
-		m["current_network_interface"] = loopback(ctx, c)
+		if m["current_network_interface"], unbound = loopback(ctx, c); unbound != nil {
+			m["current_network_interface"] = NoInterface
+		}
 	} else {
 		m["current_network_interface"] = interfaceValue(ctx, c, p.Interface)
 	}
@@ -258,19 +263,34 @@ func (q qbit) Configure(ctx context.Context, p Prefs) error {
 	if p.Proxy == nil {
 		return nil
 	}
+	if unbound != nil {
+		return fmt.Errorf("the torrents are tied to no interface and wait: %w", unbound)
+	}
 	after, err := c.Preferences(ctx)
 	if err != nil || !proxyHolds(after, p.Proxy) {
-		if err := c.SetPreferences(ctx, map[string]any{"current_network_interface": NoInterface}); err != nil {
+		if err := untie(ctx, c); err != nil {
 			return err
 		}
 		return errors.New("qBittorrent did not take the proxy, so its torrents are tied to no interface and wait")
 	}
-	if proxyHolds(before, p.Proxy) {
+	if proxyHolds(before, p.Proxy) && before["current_network_interface"] != NoInterface {
 		return nil
 	}
 	// A connection opened before stays where it was, so every torrent that
-	// runs drops its own and connects again through the proxy.
-	return restart(ctx, c)
+	// runs drops its own and connects again through the proxy. NoInterface is
+	// left behind where that failed, and has the next Configure do it.
+	if err := restart(ctx, c); err != nil {
+		return errors.Join(err, untie(ctx, c))
+	}
+	return nil
+}
+
+// untie leaves the torrents no interface to go out on. It has a time of its own,
+// since what failed before it may have been ctx running out.
+func untie(ctx context.Context, c *qbittorrent.Client) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	return c.SetPreferences(ctx, map[string]any{"current_network_interface": NoInterface})
 }
 
 // prefsOf is p in qBittorrent's keys, with the rules qBittorrent would apply
@@ -377,20 +397,23 @@ func interfaceValue(ctx context.Context, c *qbittorrent.Client, name string) str
 }
 
 // loopback is qBittorrent's name for the interface of 127.0.0.1, so that with
-// a proxy on loopback nothing can leave the machine but through it. Without
-// one the proxy alone carries the torrents.
-func loopback(ctx context.Context, c *qbittorrent.Client) string {
+// a proxy on loopback nothing can leave the machine but through it. Where
+// qBittorrent lists none the proxy alone carries the torrents.
+func loopback(ctx context.Context, c *qbittorrent.Client) (string, error) {
 	list, err := c.NetworkInterfaces(ctx)
 	if err != nil {
-		return ""
+		return "", err
 	}
+	var failed error
 	for _, i := range list {
 		addrs, err := c.InterfaceAddresses(ctx, i.Value)
-		if err == nil && slices.Contains(addrs, "127.0.0.1") {
-			return i.Value
+		if err != nil {
+			failed = err
+		} else if slices.Contains(addrs, "127.0.0.1") {
+			return i.Value, nil
 		}
 	}
-	return ""
+	return "", failed
 }
 
 // restart stops and starts every torrent that runs.

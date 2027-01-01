@@ -199,7 +199,9 @@ func (e *BarredError) Error() string { return "extract: nothing may be unpacked 
 func (e *BarredError) Unwrap() error { return e.Err }
 
 // into is the target an extraction into dest writes through.
-func (o Options) into(dest string) target { return target{dir: dest, barred: o.BarredFile} }
+func (o Options) into(dest string) target {
+	return target{dir: dest, barred: o.BarredFile, collision: o.Collision}
+}
 
 // Extract unpacks path under these options and reports what it wrote.
 //
@@ -273,11 +275,9 @@ func attempt(path string, dest target, password string) (*Result, error) {
 // unknown size. Here it means very nearly the opposite, so it is handled by not
 // asking.
 //
-// One case escapes the policy: a single compressed stream that turns out not to
-// hold a tar is written beside the archive under the payload's name, which the
-// reader settles from the decompressed bytes. Nothing out here can know it in
-// advance, so such a file still replaces a namesake. The help text is worded
-// for the folder so it does not claim otherwise.
+// A single compressed stream that turns out not to hold a tar is written beside
+// the archive under the payload's name, which the reader settles from the
+// decompressed bytes, so the policy is applied to that file there.
 func (o Options) destination(path string) (string, error) {
 	dest := o.baseDest(path)
 	if o.Barred != nil {

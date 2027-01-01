@@ -19,7 +19,11 @@ var scriptMaxAge = time.Hour
 
 // scriptTimeout bounds one run of the script, which comes from the network
 // and so could loop.
-const scriptTimeout = 5 * time.Second
+var scriptTimeout = 5 * time.Second
+
+// maxCallStack bounds the script's calls into each other, which otherwise grow
+// until the process is out of memory.
+const maxCallStack = 512
 
 // maxScript caps how much of the script is read. Gofile's is about 40 KB.
 const maxScript = 1 << 20
@@ -48,16 +52,39 @@ func (c *Client) websiteToken(ctx context.Context, token string) (string, error)
 		}
 		c.signer = s
 	}
-	vm := c.signer.vm
-	timer := time.AfterFunc(scriptTimeout, func() { vm.Interrupt("gofile: the signing script ran too long") })
-	v, err := c.signer.sign(goja.Undefined(), vm.ToValue(token))
-	timer.Stop()
-	vm.ClearInterrupt()
+	s := c.signer
+	var signature string
+	err := s.run(func() error {
+		v, err := s.sign(goja.Undefined(), s.vm.ToValue(token))
+		if err != nil {
+			return err
+		}
+		// Only a plain string, as writing out an object runs its toString.
+		var ok bool
+		if signature, ok = v.Export().(string); !ok {
+			return errors.New("generateWT returned no text")
+		}
+		return nil
+	})
 	if err != nil {
 		c.signer = nil
 		return "", fmt.Errorf("gofile: the website's signing script failed: %w", err)
 	}
-	return v.String(), nil
+	return signature, nil
+}
+
+// run calls do, which may run the script, for no longer than scriptTimeout. A
+// getter of the script that throws comes out of goja as a panic.
+func (s *signer) run(do func() error) (err error) {
+	timer := time.AfterFunc(scriptTimeout, func() { s.vm.Interrupt("it ran too long") })
+	defer func() {
+		timer.Stop()
+		s.vm.ClearInterrupt()
+		if recover() != nil {
+			err = errors.New("it threw an error")
+		}
+	}()
+	return do()
 }
 
 func (c *Client) loadSigner(ctx context.Context) (*signer, error) {
@@ -85,16 +112,20 @@ func (c *Client) loadSigner(ctx context.Context) (*signer, error) {
 	nav.Set("language", language)
 	vm.Set("navigator", nav)
 	vm.Set("window", vm.GlobalObject())
-	timer := time.AfterFunc(scriptTimeout, func() { vm.Interrupt("gofile: the signing script ran too long") })
-	_, err = vm.RunString(string(src))
-	timer.Stop()
-	vm.ClearInterrupt()
+	vm.SetMaxCallStackSize(maxCallStack)
+	s := &signer{vm: vm, fetched: c.now()}
+	err = s.run(func() error {
+		if _, err := vm.RunString(string(src)); err != nil {
+			return err
+		}
+		var ok bool
+		if s.sign, ok = goja.AssertFunction(vm.Get("generateWT")); !ok {
+			return errors.New("it has no generateWT")
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("gofile: the website's signing script does not run: %w", err)
 	}
-	sign, ok := goja.AssertFunction(vm.Get("generateWT"))
-	if !ok {
-		return nil, errors.New("gofile: the website's signing script has no generateWT")
-	}
-	return &signer{vm: vm, sign: sign, fetched: c.now()}, nil
+	return s, nil
 }

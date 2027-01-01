@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -16,9 +16,9 @@ import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
 import { NUM, TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
+import { ButtonRow } from './ButtonRow';
 import { GlimButton, GlimToggle } from './glim';
 import { Check, Cross, Folder, Plus } from './IconBadge';
-import { InfoTip } from './InfoTip';
 import { Text } from './Text';
 
 /** A torrent of several files waiting for its selection; selected runs like tree.files. */
@@ -32,19 +32,22 @@ interface Pending {
  * The Add links screen's way in for a file: a .torrent, a link container or an
  * .nzb picked on the phone goes where the web UI's file drop sends it, and a
  * torrent of several files shows them for a choice first. `pkg` names the
- * package the links land in.
+ * package the links land in, and `children` are the screen's own buttons, which
+ * share the section's row.
  */
 export function AddFileSection({
   conn,
   base,
   pkg = '',
   onAdded,
+  children,
 }: {
   conn: ServerConnection;
   base: string;
   pkg?: string;
   /** Called once something reached the instance. */
   onAdded?: () => void;
+  children?: ReactNode;
 }) {
   const { t } = useT();
   const { c, card, corners } = useAppearance();
@@ -124,18 +127,6 @@ export function AddFileSection({
 
   return (
     <View style={styles.box}>
-      <View style={styles.chooseRow}>
-        <GlimButton
-          tone="quiet"
-          label={t('addFile.choose')}
-          icon={(ink) => <Folder color={ink} />}
-          disabled={!!pending}
-          busy={busy && !pending}
-          onPress={() => void choose()}
-        />
-        <InfoTip text={t('addFile.hint', { max: fmtBytes(MAX_FILE_BYTES) })} />
-      </View>
-
       {busy && !pending && <Text style={[styles.line, { color: c.textMuted }]}>{t('addFile.uploading')}</Text>}
 
       {pending && (
@@ -155,7 +146,7 @@ export function AddFileSection({
               </Text>
             )}
           </View>
-          <View style={styles.actions}>
+          <ButtonRow>
             <GlimButton
               tone="quiet"
               label={t('addFile.selectAll')}
@@ -168,7 +159,7 @@ export function AddFileSection({
               icon={(ink) => <Cross color={ink} />}
               onPress={() => setPending({ ...pending, selected: pending.tree.files.map(() => false) })}
             />
-          </View>
+          </ButtonRow>
           <ScrollView style={styles.files} nestedScrollEnabled>
             {pending.tree.files.map((f, i) => (
               <View key={f.path} style={styles.file}>
@@ -187,7 +178,7 @@ export function AddFileSection({
               </View>
             ))}
           </ScrollView>
-          <View style={styles.confirm}>
+          <ButtonRow>
             <GlimButton
               tone="quiet"
               label={t('addDownload.cancel')}
@@ -203,7 +194,7 @@ export function AddFileSection({
               disabled={count === 0}
               onPress={() => void confirm()}
             />
-          </View>
+          </ButtonRow>
         </View>
       )}
 
@@ -215,6 +206,19 @@ export function AddFileSection({
           </Text>
         );
       })}
+
+      <ButtonRow>
+        <GlimButton
+          tone="quiet"
+          label={t('addFile.choose')}
+          icon={(ink) => <Folder color={ink} />}
+          disabled={!!pending}
+          busy={busy && !pending}
+          hint={t('addFile.hint', { max: fmtBytes(MAX_FILE_BYTES) })}
+          onPress={() => void choose()}
+        />
+        {children}
+      </ButtonRow>
     </View>
   );
 }
@@ -222,17 +226,13 @@ export function AddFileSection({
 // Colours and radii are applied inline from the resolved tokens, because a
 // stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  box: { marginTop: 12, gap: 8 },
-  chooseRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  box: { marginTop: 16, gap: 8 },
   line: { fontSize: TYPE.subline },
   review: { padding: 14, gap: 10 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   headText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: TYPE.body, fontWeight: '600' },
   badge: { fontSize: TYPE.meta, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
-  actions: { flexDirection: 'row', gap: 10 },
-  // One above the other: the adding label is too long to share a row.
-  confirm: { gap: 10 },
   files: { maxHeight: 240 },
   file: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   fileText: { flex: 1, minWidth: 0, gap: 2 },

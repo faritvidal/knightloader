@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addLinksWithOptions, remove, type Task } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { stagedReport } from '../lib/intake';
+import { SETTLE_MS, stagedReport } from '../lib/intake';
 import { Button, Card, Field, TextArea } from '../components/ui';
 import { IconAdd, IconClose, IconCollector, IconDownload, IconUndo } from '../lib/icons';
 
@@ -45,6 +45,14 @@ export function QuickAdd() {
 
   const [phase, setPhase] = useState<Phase>({ kind: 'form' });
   const [manual, setManual] = useState(shared);
+  const inFrontSince = useRef(performance.now());
+  useEffect(() => {
+    const came = () => {
+      inFrontSince.current = performance.now();
+    };
+    window.addEventListener('focus', came);
+    return () => window.removeEventListener('focus', came);
+  }, []);
   const isPopup = typeof window !== 'undefined' && !!window.opener;
 
   async function stage(blob: string) {
@@ -110,7 +118,13 @@ export function QuickAdd() {
                 icon={<IconAdd />}
                 autoFocus={!!shared}
                 disabled={manual.trim() === ''}
-                onClick={() => void stage(manual)}
+                onKeyDown={(e) => {
+                  // An Enter still held from the page before is not an answer.
+                  if (e.repeat) e.preventDefault();
+                }}
+                onClick={() => {
+                  if (performance.now() - inFrontSince.current >= SETTLE_MS) void stage(manual);
+                }}
               >
                 {t('quickadd.add')}
               </Button>

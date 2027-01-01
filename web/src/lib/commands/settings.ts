@@ -58,7 +58,8 @@ export const settingsCommands: Command[] = [
     enabled: () => true,
     visible: () => true,
     run: (ctx) => {
-      ctx.navigate('/settings');
+      // A change of page puts the search bar away, so an open settings page stays.
+      if (!/^\/settings(\/|$)/.test(window.location.pathname)) ctx.navigate('/settings');
       requestSearchFocus();
     },
   },
@@ -68,7 +69,7 @@ export const settingsCommands: Command[] = [
     icon: IconUpdate,
     group: 'commands.group.settings',
     surfaces: ['global'],
-    // JDownloader 2's own shortcut for checking for updates.
+    // The shortcut desktop download managers use for checking for updates.
     defaultShortcut: 'mod+u',
     enabled: () => true,
     visible: () => true,

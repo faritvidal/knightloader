@@ -1,6 +1,7 @@
 package app
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 
@@ -35,21 +36,18 @@ type PausedAccounts struct {
 // PausedAccounts lists the benches and the accounts in use.
 func (a *App) PausedAccounts() PausedAccounts {
 	out := PausedAccounts{Benches: []PausedAccount{}, On: []string{}}
+	key := a.Accounts.Keyring()
 	for _, st := range a.AccountStates() {
 		if !st.Enabled {
 			continue
 		}
-		account := opaque(st.ID)
+		account := opaque(key, st.ID)
 		out.On = append(out.On, account)
-		name := st.Service
-		if svc, ok := accounts.Lookup(st.Service); ok {
-			name = svc.Label
-		}
 		for _, p := range st.Paused {
 			out.Benches = append(out.Benches, PausedAccount{
-				ID:      opaque(st.ID + "\x00" + p.Host),
+				ID:      opaque(key, st.ID+"\x00"+p.Host),
 				Account: account,
-				Service: name,
+				Service: accounts.LabelOf(st.Service),
 				Host:    p.Host,
 				Volume:  p.Volume,
 				Until:   p.Until,
@@ -59,7 +57,10 @@ func (a *App) PausedAccounts() PausedAccounts {
 	return out
 }
 
-func opaque(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:8])
+// opaque names an account to callers that may not know its id. An id can be a
+// server's address, so a plain hash could be guessed back.
+func opaque(key []byte, s string) string {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("paused account\x00" + s))
+	return hex.EncodeToString(mac.Sum(nil)[:8])
 }

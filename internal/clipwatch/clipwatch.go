@@ -50,12 +50,26 @@ type Watcher struct {
 	// Instance is the instance the watcher sends its links to. The registry
 	// leaves it empty; a listing across the group fills it in.
 	Instance string `json:"instance,omitempty"`
+	// Holder is who renews the lease, a token or a member of the group, and
+	// empty for the owner. The ids are no secret, so nobody else renews or
+	// ends it.
+	Holder string `json:"-"`
 }
 
 type entry struct {
 	w    Watcher
 	seen time.Time
 }
+
+// stop is a pending stop. The file does not keep the holder, so anybody may
+// take one read back from it.
+type stop struct {
+	at     time.Time
+	holder string
+	anyone bool
+}
+
+func (s stop) takes(holder string) bool { return s.anyone || s.holder == holder }
 
 // Registry is the watchers of one instance. The zero value is not usable; call
 // New.
@@ -64,7 +78,7 @@ type Registry struct {
 	live map[string]entry
 	// stopped holds the watchers asked to stop, by id, until they renew and
 	// learn it or their lease would have run out anyway.
-	stopped map[string]time.Time
+	stopped map[string]stop
 	// path is the file stopped is kept in, empty for a registry in memory.
 	path string
 }
@@ -72,7 +86,7 @@ type Registry struct {
 // New returns an empty registry that forgets everything when the process
 // ends.
 func New() *Registry {
-	return &Registry{live: map[string]entry{}, stopped: map[string]time.Time{}}
+	return &Registry{live: map[string]entry{}, stopped: map[string]stop{}}
 }
 
 // Open returns a registry that keeps its pending stops in the file at path, so
@@ -85,7 +99,7 @@ func Open(path string, now time.Time) *Registry {
 	var ids []string
 	if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &ids) == nil {
 		for _, id := range ids {
-			r.stopped[id] = now
+			r.stopped[id] = stop{at: now, anyone: true}
 		}
 	}
 	return r
@@ -94,7 +108,7 @@ func Open(path string, now time.Time) *Registry {
 // Renew lists w until now plus Lease and reports whether it was asked to stop
 // since it last renewed. A watcher told to stop is not listed again; it shows
 // up once it renews after being switched on anew.
-func (r *Registry) Renew(w Watcher, now time.Time) (stop bool, err error) {
+func (r *Registry) Renew(w Watcher, now time.Time) (stopped bool, err error) {
 	if w.ID == "" || len(w.ID) > maxIDBytes || !knownKind(w.Kind) {
 		return false, ErrInvalid
 	}
@@ -104,12 +118,18 @@ func (r *Registry) Renew(w Watcher, now time.Time) (stop bool, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.pruneLocked(now)
-	if _, asked := r.stopped[w.ID]; asked {
-		delete(r.stopped, w.ID)
-		r.saveLocked()
+	if s, asked := r.stopped[w.ID]; asked {
+		if s.takes(w.Holder) {
+			delete(r.stopped, w.ID)
+			r.saveLocked()
+		}
 		return true, nil
 	}
-	if _, known := r.live[w.ID]; !known && len(r.live) >= maxWatchers {
+	held, known := r.live[w.ID]
+	if known && held.w.Holder != w.Holder {
+		return false, nil
+	}
+	if !known && len(r.live) >= maxWatchers {
 		r.dropStalestLocked()
 	}
 	r.live[w.ID] = entry{w: w, seen: now}
@@ -122,33 +142,41 @@ func (r *Registry) Stop(id string, now time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.pruneLocked(now)
-	if _, ok := r.live[id]; !ok {
+	e, ok := r.live[id]
+	if !ok {
 		return false
 	}
 	delete(r.live, id)
-	r.stopped[id] = now
+	r.stopped[id] = stop{at: now, holder: e.w.Holder}
 	r.saveLocked()
 	return true
 }
 
-// Leave takes id off the list, for a watcher switched off where it runs.
-func (r *Registry) Leave(id string) {
+// Leave takes holder's watcher id off the list, for one switched off where it
+// runs.
+func (r *Registry) Leave(id, holder string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.live, id)
-	if _, asked := r.stopped[id]; asked {
+	r.dropLocked(id, holder)
+	if s, asked := r.stopped[id]; asked && s.takes(holder) {
 		delete(r.stopped, id)
 		r.saveLocked()
+	}
+}
+
+func (r *Registry) dropLocked(id, holder string) {
+	if e, ok := r.live[id]; ok && e.w.Holder == holder {
+		delete(r.live, id)
 	}
 }
 
 // Pause takes id off the list but keeps a stop asked of it, for a watcher still
 // switched on that stops renewing for a while, such as a web tab that reloads.
 // Its next renewal learns of the stop.
-func (r *Registry) Pause(id string) {
+func (r *Registry) Pause(id, holder string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.live, id)
+	r.dropLocked(id, holder)
 }
 
 // Close drops the stops whose lease ran out by now. Pruning otherwise waits
@@ -185,8 +213,8 @@ func (r *Registry) pruneLocked(now time.Time) {
 		}
 	}
 	pruned := false
-	for id, at := range r.stopped {
-		if now.Sub(at) >= Lease {
+	for id, s := range r.stopped {
+		if now.Sub(s.at) >= Lease {
 			delete(r.stopped, id)
 			pruned = true
 		}

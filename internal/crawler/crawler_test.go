@@ -106,6 +106,21 @@ func TestCrawlIndexOfListing(t *testing.T) {
 	})
 }
 
+func TestCrawlCapsTheTextOfALink(t *testing.T) {
+	long := strings.Repeat("ä ", 1<<20)
+	page := `<html><body><a href="/one.zip"><object><a href="/two.zip"><object>` + long + `</object></a></object></a></body></html>`
+	srv := serve(t, "text/html; charset=utf-8", page)
+	got := crawl(t, srv.URL+"/", HTML{})
+	if len(got) != 2 {
+		t.Fatalf("%d links, want 2", len(got))
+	}
+	for _, r := range got {
+		if n := utf8.RuneCountInString(r.Name); n == 0 || n > maxTitleRunes {
+			t.Errorf("%s is named with %d runes, want at most %d", r.URL, n, maxTitleRunes)
+		}
+	}
+}
+
 func TestCrawlTitleIgnoresSVGAndCapsLength(t *testing.T) {
 	t.Run("svg title is not the page title", func(t *testing.T) {
 		page := `<html><head><title>Real page</title></head><body>

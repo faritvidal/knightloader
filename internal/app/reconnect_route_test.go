@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs/xfstest"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -34,7 +38,7 @@ func reconnectCountingApp(t *testing.T) (*App, *atomic.Int32) {
 	rc, err := reconnect.New(reconnect.Options{
 		Config: func() reconnect.Config { return cfg },
 		HTTP:   fixedAddress{},
-		Run: func(context.Context, string, ...string) error {
+		Run: func(context.Context, []string, string, ...string) error {
 			runs.Add(1)
 			return nil
 		},
@@ -101,5 +105,118 @@ func TestAFileWaitingForTheAccountsTrafficDoesNotReconnectTheRouter(t *testing.T
 	}
 	if wait := time.Until(task.NextTry); wait < 59*time.Minute {
 		t.Errorf("next try in %s, want about an hour", wait)
+	}
+}
+
+func TestALimitAlreadyMetOnThisAddressDoesNotReconnectTheRouterAgain(t *testing.T) {
+	a, runs := reconnectCountingApp(t)
+	runningOn(a, "t1", plainHost, simpleResolverID)
+
+	a.onUpdate("t1", core.Update{
+		Status: core.StatusError, Err: "the daily limit is used up",
+		Reason: core.ReasonLimit, Retry: 25 * time.Minute, KeepAddress: true,
+	})
+
+	time.Sleep(200 * time.Millisecond)
+	if runs.Load() > 0 {
+		t.Error("router reconnected for a limit it was already reconnected for")
+	}
+}
+
+// newAddress answers every address check with an address of its own.
+type newAddress struct{ last atomic.Int32 }
+
+func (n *newAddress) Do(*http.Request) (*http.Response, error) {
+	ip := "203.0.113." + strconv.Itoa(int(n.last.Add(1)))
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(ip))}, nil
+}
+
+func TestAReconnectLetsTheNextFreeFileAskForItsCaptchaInsideTheSitesWait(t *testing.T) {
+	cfg := reconnect.Config{
+		Method: reconnect.MethodCommand, Command: "reconnect-router",
+		CheckURL: "http://check.example/ip", IntervalSeconds: 5, TimeoutSeconds: 5,
+	}
+	a := retryApp(t, func(s *settings.Settings) { s.Reconnect = cfg })
+	rc, err := reconnect.New(reconnect.Options{
+		Config: func() reconnect.Config { return cfg },
+		HTTP:   &newAddress{},
+		Run:    func(context.Context, []string, string, ...string) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Reconnector = rc
+
+	srv := xfstest.New(t, katfile.Site.Host, nil)
+	srv.Captcha(xfstest.Turnstile)
+	srv.WaitAfterCaptcha(5400, 5400)
+	first := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	second := srv.Add("w8r4t6y2u5cd", xfstest.File{Name: "b.bin", Body: make([]byte, 1024)})
+	b := useXFS(a, katfile.Site, srv.URL, srv.Client())
+	var asked, waiting atomic.Int32
+	b.Solve = func(context.Context, string, xfs.Captcha) (string, error) {
+		asked.Add(1)
+		return xfstest.Token, nil
+	}
+	b.Sleep = func(ctx context.Context, _ time.Duration) error {
+		waiting.Add(1)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	t.Cleanup(func() {
+		b.Remove("t1", false)
+		b.Remove("t2", false)
+	})
+
+	b.Download("t1", first, nil, 1)
+	waitFor(t, "the first file waiting", func() bool { return asked.Load() == 1 && waiting.Load() == 1 })
+	if _, err := a.Reconnect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	b.Download("t2", second, nil, 1)
+
+	waitFor(t, "the second file asking for its captcha", func() bool { return asked.Load() == 2 })
+}
+
+func TestARouterIsNotReconnectedAgainForALimitANewAddressDidNotLift(t *testing.T) {
+	a, runs := reconnectCountingApp(t)
+	limit := core.Update{Status: core.StatusError, Err: "download limit reached", Reason: core.ReasonLimit, Retry: time.Hour}
+	settled := func(want int32) {
+		t.Helper()
+		waitFor(t, "the reconnect", func() bool { return runs.Load() >= want && !a.Reconnector.Busy() })
+		time.Sleep(200 * time.Millisecond)
+		if n := runs.Load(); n != want {
+			t.Fatalf("the router was reconnected %d times, want %d", n, want)
+		}
+		a.mu.Lock()
+		a.reconnectedAt = time.Time{}
+		a.mu.Unlock()
+	}
+	runningOn(a, "t1", plainHost, simpleResolverID)
+	a.onUpdate("t1", limit)
+	settled(1)
+
+	runningOn(a, "t2", plainHost, simpleResolverID)
+	a.onUpdate("t2", limit)
+	settled(1)
+
+	runningOn(a, "t3", plainHost, simpleResolverID)
+	a.onUpdate("t3", core.Update{Status: core.StatusDone})
+	runningOn(a, "t4", plainHost, simpleResolverID)
+	a.onUpdate("t4", limit)
+	settled(2)
+}
+
+func TestLimitsAtTwoHostsReconnectTheRouterOnce(t *testing.T) {
+	a, runs := reconnectCountingApp(t)
+	limit := core.Update{Status: core.StatusError, Err: "download limit reached", Reason: core.ReasonLimit, Retry: time.Hour}
+	runningOn(a, "t1", plainHost, simpleResolverID)
+	a.onUpdate("t1", limit)
+	waitFor(t, "the reconnect", func() bool { return runs.Load() == 1 && !a.Reconnector.Busy() })
+	runningOn(a, "t2", slowHost, slowResolverID)
+	a.onUpdate("t2", limit)
+	time.Sleep(200 * time.Millisecond)
+	if n := runs.Load(); n != 1 {
+		t.Errorf("the router was reconnected %d times within a minute", n)
 	}
 }

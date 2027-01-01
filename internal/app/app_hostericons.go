@@ -29,7 +29,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"html"
 	"image"
 	_ "image/gif"  // registers the GIF decoder for iconPixelSize
@@ -37,7 +36,6 @@ import (
 	_ "image/png"  // registers the PNG decoder for iconPixelSize
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -48,10 +46,10 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	hostericons "github.com/junkerderprovinz/knightloader/assets/hoster-icons"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // iconMaxBytes caps what is read for one image, so a hostile host cannot make
@@ -458,55 +456,17 @@ var iconPaths = [...]string{"/apple-touch-icon.png", "/favicon.ico"}
 // default agent.
 const iconUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"
 
-// iconClient is the client for every request in this file. Its dialer refuses
-// non-public addresses.
-var iconClient = &http.Client{
-	Timeout: 20 * time.Second,
-	Transport: &http.Transport{
-		DialContext:           iconDialer.DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 15 * time.Second,
-		MaxIdleConnsPerHost:   2,
-	},
-}
-
-// iconDialer checks each address right before connecting to it, after the name
-// has been resolved, so a DNS answer that changes between a check and the dial
-// cannot point the request into the local network.
-var iconDialer = &net.Dialer{
-	Timeout: 10 * time.Second,
-	ControlContext: func(_ context.Context, _, address string, _ syscall.RawConn) error {
-		host, _, err := net.SplitHostPort(address)
-		if err != nil {
-			return err
-		}
-		if !iconDialAnywhere.Load() && !publicIP(net.ParseIP(host)) {
-			return fmt.Errorf("icon: refusing to fetch from a non-public address (%s)", host)
-		}
-		return nil
-	},
-}
+// iconClient is the client for every request in this file, which browserGet
+// keeps to public addresses.
+var iconClient = httpx.New(httpx.Options{
+	Timeout: 20 * time.Second, DialTimeout: 10 * time.Second,
+	ResponseHeaderTimeout: 15 * time.Second, Class: httpx.ClassHosters,
+})
 
 // iconDialAnywhere lets tests reach an httptest server on 127.0.0.1. It is
 // atomic because the transport can still be dialing for a request that has
 // already returned.
 var iconDialAnywhere atomic.Bool
-
-// publicIP reports whether ip is routable on the public internet. Anything
-// unusual fails closed.
-func publicIP(ip net.IP) bool {
-	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() ||
-		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() ||
-		ip.IsMulticast() {
-		return false
-	}
-	// 100.64.0.0/10 (carrier-grade NAT, also Tailscale) is not covered by
-	// IsPrivate.
-	if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
-		return false
-	}
-	return true
-}
 
 // iconCandidate is one image to try. declared is the size the HTML claimed, 0
 // when none; it only orders the queue, and the real size comes from the bytes.
@@ -817,6 +777,9 @@ func resolveIconURL(base *url.URL, href string) string {
 
 // browserGet sends a GET through c with a browser's User-Agent.
 func browserGet(ctx context.Context, c *http.Client, rawURL, accept string) (*http.Response, error) {
+	if !iconDialAnywhere.Load() {
+		ctx = httpx.Confine(ctx, httpx.ScopePublic)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err

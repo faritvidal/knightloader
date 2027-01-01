@@ -17,19 +17,21 @@ import {
   nameOf,
   offersOf,
   resolveSubscription,
+  saveSubscription,
   type FeedHealth,
   type Offer,
   type Subscription,
 } from '../api/subscriptions';
-import { CardButton, EmptyState, GlimButton, NotchCard } from '../components/glim';
-import IconBadge, { Back, Paste, Plus, Save, Search } from '../components/IconBadge';
+import { ButtonRow } from '../components/ButtonRow';
+import { CardButton, EmptyState, GlimButton, GlimToggle, NotchCard } from '../components/glim';
+import { Paste, Plus, Save, Search } from '../components/IconBadge';
+import { SubHead } from '../components/shell';
 import { MovingScroll } from '../components/Moving';
 import { SubscriptionEdit, type OpenSubscription } from '../components/SubscriptionEdit';
 import { EditBox, EditField } from '../components/TaskEdit';
 import { Text } from '../components/Text';
 import { useT, type TranslationKey } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
-import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 
 /**
@@ -41,8 +43,7 @@ import { TYPE } from '../theme/tokens';
  */
 export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConnection; onBack: () => void }) {
   const { t, lang } = useT();
-  const { c, accentInk, corners } = useAppearance();
-  const top = useScreenTop();
+  const { c, accentGlyph, corners } = useAppearance();
   const [rows, setRows] = useState<Subscription[] | null>(null);
   const [health, setHealth] = useState<Record<string, FeedHealth>>({});
   const [loadError, setLoadError] = useState('');
@@ -54,6 +55,8 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
   const [open, setOpen] = useState<OpenSubscription | null>(null);
   const [moving, setMoving] = useState<'import' | 'export' | null>(null);
   const [moved, setMoved] = useState<{ text: string; trouble: boolean } | null>(null);
+  const [switching, setSwitching] = useState<{ row: Subscription; on: boolean } | null>(null);
+  const [switchError, setSwitchError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -143,6 +146,19 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
     }
   };
 
+  const flip = async (row: Subscription, on: boolean) => {
+    if (switching) return;
+    setSwitching({ row, on });
+    setSwitchError('');
+    try {
+      setRows(await saveSubscription(conn, row, { ...row, disabled: !on }));
+      void fetchFeedHealth(conn).then(setHealth, () => undefined);
+    } catch (e) {
+      setSwitchError(errorText(t, e));
+    }
+    setSwitching(null);
+  };
+
   const saved = (list: Subscription[]) => {
     setRows(list);
     if (open?.was === null) {
@@ -154,21 +170,13 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <View style={[styles.topBar, { paddingTop: top }]}>
-        <IconBadge icon={<Back color={c.textSub} />} onPress={onBack} accessibilityLabel={t('settings.back')} />
-        <View style={styles.titles}>
-          <Text style={[styles.title, { color: c.text }]}>{t('subs.title')}</Text>
-          <Text style={[styles.instance, { color: c.textMuted }]} numberOfLines={1}>
-            {conn.name}
-          </Text>
-        </View>
-      </View>
+      <SubHead title={t('subs.title')} sub={conn.name} onBack={onBack} />
 
       <MovingScroll
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={pulling} onRefresh={pull} colors={[accentInk]} progressBackgroundColor={c.surface} />
+          <RefreshControl refreshing={pulling} onRefresh={pull} colors={[accentGlyph]} progressBackgroundColor={c.surface} />
         }
       >
         {loadError ? (
@@ -189,17 +197,16 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                   keyboard="url"
                 />
               </EditField>
-              <View style={styles.actions}>
+              <ButtonRow style={styles.actions}>
                 <GlimButton tone="quiet" label={t('subs.paste')} icon={(ink) => <Paste color={ink} />} onPress={paste} />
                 <GlimButton
-                  grow
                   label={t('subs.lookUp')}
                   icon={(ink) => <Search color={ink} />}
                   busy={looking}
                   disabled={link.trim() === ''}
                   onPress={lookUp}
                 />
-              </View>
+              </ButtonRow>
               {found ? (
                 <View style={styles.found}>
                   {found.several ? (
@@ -207,16 +214,18 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                   ) : found.name ? (
                     <Text style={[styles.foundName, { color: c.text }]}>{t('subs.found', { name: found.name })}</Text>
                   ) : null}
-                  {found.offers.map((o, i) => (
-                    <GlimButton
-                      key={`${o.key}:${o.row.url}`}
-                      hue={i}
-                      tone={i === 0 ? 'solid' : 'quiet'}
-                      label={t(o.key, o.vars)}
-                      icon={(ink) => <Plus color={ink} />}
-                      onPress={() => setOpen({ was: null, row: o.row })}
-                    />
-                  ))}
+                  <ButtonRow>
+                    {found.offers.map((o, i) => (
+                      <GlimButton
+                        key={`${o.key}:${o.row.url}`}
+                        hue={i}
+                        tone={i === 0 ? 'solid' : 'quiet'}
+                        label={t(o.key, o.vars)}
+                        icon={(ink) => <Plus color={ink} />}
+                        onPress={() => setOpen({ was: null, row: o.row })}
+                      />
+                    ))}
+                  </ButtonRow>
                 </View>
               ) : null}
               {lookError ? (
@@ -227,57 +236,64 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                       <Text style={[styles.lookReason, { color: c.textMuted }]}>{lookError.reason}</Text>
                     ) : null}
                   </View>
-                  <GlimButton
-                    tone="quiet"
-                    label={t('subs.byHand')}
-                    icon={(ink) => <Plus color={ink} />}
-                    onPress={() => setOpen({ was: null, row: { url: link.trim(), intervalMinutes: 0 } })}
-                  />
+                  <ButtonRow>
+                    <GlimButton
+                      tone="quiet"
+                      label={t('subs.byHand')}
+                      icon={(ink) => <Plus color={ink} />}
+                      onPress={() => setOpen({ was: null, row: { url: link.trim(), intervalMinutes: 0 } })}
+                    />
+                  </ButtonRow>
                 </View>
               ) : null}
             </NotchCard>
 
             {rows ? (
-              <NotchCard title={t('subs.list')} hue={1}>
+              <NotchCard title={t('subs.list')} hue={1} info={rows.length === 0 ? t('subs.emptyHint') : undefined}>
                 {rows.length === 0 ? (
-                  <EmptyState art="feed" nested title={t('subs.empty')} hint={t('subs.emptyHint')} />
+                  <EmptyState art="feed" nested title={t('subs.empty')} />
                 ) : (
                   <View style={styles.rows}>
-                    {rows.map((r) => {
-                      const status = healthText(t, lang, health[r.url]);
+                    {rows.map((r, i) => {
+                      const on = switching?.row === r ? switching.on : !r.disabled;
+                      const status = on ? healthText(t, lang, health[r.url]) : { text: t('edit.off'), trouble: false };
                       const kind = t(`subs.kind.${kindOf(r)}` as TranslationKey);
                       return (
-                        <CardButton
-                          key={r.url}
-                          style={[styles.row, { backgroundColor: c.surface2, ...corners.control }]}
-                          onPress={() => setOpen({ was: r.url, row: r })}
-                          accessibilityLabel={`${nameOf(r)}, ${kind}`}
-                        >
-                          <View style={styles.rowHead}>
-                            <Text style={[styles.rowName, { color: c.text }]} numberOfLines={1}>
-                              {nameOf(r)}
-                            </Text>
-                            <Text style={[styles.rowKind, { color: c.textMuted }]}>{kind}</Text>
-                          </View>
-                          <Text
-                            style={[styles.rowStatus, { color: status.trouble ? c.statusWarnText : c.textMuted }]}
-                            numberOfLines={2}
+                        <View key={r.url} style={[styles.row, { backgroundColor: c.surface2, ...corners.control }]}>
+                          <CardButton
+                            style={[styles.rowText, on ? null : styles.rowOff]}
+                            onPress={() => setOpen({ was: r.url, row: r })}
+                            accessibilityLabel={`${nameOf(r)}, ${kind}`}
                           >
-                            {status.text}
-                          </Text>
-                        </CardButton>
+                            <View style={styles.rowHead}>
+                              <Text style={[styles.rowName, { color: c.text }]} numberOfLines={1}>
+                                {nameOf(r)}
+                              </Text>
+                              <Text style={[styles.rowKind, { color: c.textMuted }]}>{kind}</Text>
+                            </View>
+                            <Text
+                              style={[styles.rowStatus, { color: status.trouble ? c.statusWarnText : c.textMuted }]}
+                              numberOfLines={2}
+                            >
+                              {status.text}
+                            </Text>
+                          </CardButton>
+                          {r.disabled === undefined ? null : (
+                            <GlimToggle hue={i} label={t('subs.use')} value={on} onChange={(next) => void flip(r, next)} />
+                          )}
+                        </View>
                       );
                     })}
                   </View>
                 )}
+                {switchError ? <Text style={[styles.moved, { color: c.statusWarnText }]}>{switchError}</Text> : null}
               </NotchCard>
             ) : null}
 
             {rows ? (
               <NotchCard title={t('subs.opml')} hue={2} info={t('subs.opmlHint')}>
-                <View style={styles.transfer}>
+                <ButtonRow>
                   <GlimButton
-                    grow
                     tone="quiet"
                     label={t('subs.importOpml')}
                     icon={(ink) => <Plus color={ink} />}
@@ -286,7 +302,6 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                     onPress={importFile}
                   />
                   <GlimButton
-                    grow
                     tone="quiet"
                     label={t('subs.exportOpml')}
                     icon={(ink) => <Save color={ink} />}
@@ -294,7 +309,7 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                     disabled={moving !== null || rows.length === 0}
                     onPress={exportFile}
                   />
-                </View>
+                </ButtonRow>
                 {moved ? (
                   <Text style={[styles.moved, { color: moved.trouble ? c.statusWarnText : c.textSub }]}>{moved.text}</Text>
                 ) : null}
@@ -321,21 +336,18 @@ const capped = { width: '100%' as const, maxWidth: 640, alignSelf: 'center' as c
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: { ...capped, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  titles: { flex: 1, minWidth: 0 },
-  title: { fontSize: TYPE.status, fontWeight: '600' },
-  instance: { fontSize: TYPE.subline, marginTop: 2 },
   list: { ...capped, paddingHorizontal: 16, paddingBottom: 32 },
   error: { fontSize: TYPE.subline, marginTop: 8 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  actions: { marginTop: 12 },
   found: { marginTop: 14, gap: 8 },
   foundName: { fontSize: TYPE.body, fontWeight: '600' },
   lookError: { fontSize: TYPE.subline },
   lookReason: { fontSize: TYPE.meta, marginTop: 4 },
   rows: { gap: 8 },
-  transfer: { flexDirection: 'row', gap: 8 },
   moved: { fontSize: TYPE.subline, marginTop: 12 },
-  row: { paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingEnd: 14 },
+  rowText: { flex: 1, minWidth: 0, paddingStart: 14, paddingVertical: 10, gap: 2 },
+  rowOff: { opacity: 0.55 },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rowName: { flex: 1, fontSize: TYPE.body, fontWeight: '600' },
   rowKind: { fontSize: TYPE.meta },

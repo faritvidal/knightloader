@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
   IconBadge,
   NumberInput,
@@ -12,6 +13,7 @@ import {
 import { Dropdown, type DropdownOption } from '../../../components/Dropdown';
 import { IconAdd, IconBolt, IconDownload, IconRetry, IconTrash, IconWarning } from '../../../lib/icons';
 import { useT } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   fetchAccountCatalogue,
   fetchResolverPriority,
@@ -21,7 +23,7 @@ import {
 } from '../../../lib/api';
 import { resolverLabel } from '../../../lib/resolverLabels';
 import { useDraft } from '../context';
-import { SettingRow, Sheet, SubCard } from '../controls';
+import { SettingRow, Sheet, SubHead } from '../controls';
 
 // Per-host exceptions to the global counts: how many downloads one hoster may
 // have open, how many connections each gets, how a failure is retried, and
@@ -78,8 +80,8 @@ const LOGIN_ROW = 'login:';
 /**
  * useServices lists what the priority card on the Accounts page orders, named
  * the way the card names it, for a rule to prefer or leave out. A hoster login
- * has a row there but is no service of its own: JDownloader fetches through
- * it. Null until the card's rows are in.
+ * has a row there but is no service of its own: the hoster's own client signs
+ * in with it. Null until the card's rows are in.
  */
 function useServices(): DropdownOption[] | null {
   const { t } = useT();
@@ -159,14 +161,7 @@ export function HostRulesCard({ hue }: { hue: number }) {
 
   return (
     <Card hue={hue} className="flex flex-col gap-4">
-      <SectionTitle
-        hint={t('settings.hostRules.titleHint')}
-        right={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-            {t('settings.hostRules.add')}
-          </Button>
-        }
-      >
+      <SectionTitle hint={t('settings.hostRules.titleHint')}>
         {t('settings.hostRules.title')}
       </SectionTitle>
 
@@ -227,6 +222,11 @@ export function HostRulesCard({ hue }: { hue: number }) {
           ]}
         </ul>
       )}
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+          {t('settings.hostRules.add')}
+        </Button>
+      </CardFoot>
     </Card>
   );
 }
@@ -260,6 +260,7 @@ function HostRuleRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [text, setText] = useState(host);
   const [duplicate, setDuplicate] = useState(false);
   // The stored host is the typed one tidied, so the box follows it.
@@ -267,8 +268,8 @@ function HostRuleRow({
 
   const prefer = rule.prefer ?? '';
   const exclude = rule.exclude ?? [];
-  // A service the rule names that is not registered right now, such as
-  // JDownloader while it is unreachable, still shows under its own name.
+  // A service the rule names that is not registered right now, such as a
+  // debrid service whose key was removed, still shows under its own name.
   const known = services ?? [];
   const named = [prefer, ...exclude]
     .filter((id) => id !== '' && !known.some((s) => s.value === id))
@@ -344,7 +345,7 @@ function HostRuleRow({
         </button>
         <div className="flex items-center gap-1.5">
           <IconBadge
-            // A lone glyph takes half its 32px badge.
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.hostRules.remove')}
@@ -393,7 +394,8 @@ function HostRuleRow({
           </SettingRow>
 
           {switchable.length > 0 && (
-            <SubCard label={t('settings.hostRules.backends')} hint={t('settings.hostRules.backendsHint')} className="gap-3">
+            <div className="flex flex-col gap-3">
+              <SubHead label={t('settings.hostRules.backends')} hint={t('settings.hostRules.backendsHint')} />
               {switchable.map((s, i) => (
                 <ToggleRow
                   key={s.value}
@@ -403,7 +405,7 @@ function HostRuleRow({
                   onChange={(used) => setUsed(s.value, used)}
                 />
               ))}
-            </SubCard>
+            </div>
           )}
 
           <div className="flex flex-col gap-4">

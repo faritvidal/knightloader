@@ -3,8 +3,7 @@
 A companion app for Android and iOS (React Native / Expo, TypeScript). It
 does not run a download engine itself. It talks to running KnightLoader
 instances over the same REST API the web UI uses, carried through the relay
-(see "How it connects"), the way My.JDownloader's mobile app is a client of a
-JDownloader instance rather than a second JDownloader.
+(see "How it connects").
 
 ## Versions
 
@@ -20,15 +19,15 @@ the release build works it out from the version as
 the release before.
 
 **Signing.** A release APK is signed with KnightLoader's own key, which lives in
-repository secrets and never in the repository. `plugins/withReleaseSigning.js`
-picks it up from the environment, and the release workflow checks the
-certificate of the finished APK. A local build without those variables falls
-back to the Android debug key the Expo template ships, which is public and fine
-only for your own devices.
+repository secrets and never in the repository. The release workflow builds the
+APK unsigned and signs it in a job of its own that installs no packages. A local
+build takes a key from the environment (`plugins/withReleaseSigning.js`), or
+falls back to the Android debug key the Expo template ships, which is public and
+fine only for your own devices.
 
 ## Why a companion app, not a second engine
 
-KnightLoader's engine, resolvers and JD sidecar are built to run 24/7 on a
+KnightLoader's engine and resolvers are built to run 24/7 on a
 server or desktop, not on a phone that sleeps, gets killed by the OS to save
 battery, and is not always on the same network as the hosters it would need
 to reach. A remote-control app avoids re-solving all of that for a device
@@ -58,12 +57,10 @@ phone (`src/api/seedphrase.ts`), which derives the same group key the
 instances derive, and the app dials the same relay they dial. The default
 relay's address is compiled in (`DEFAULT_RELAY_URL`), which is what keeps a
 phrase to twelve words instead of a URL plus a key. A group on a self-hosted
-relay reaches the app through the QR code: an instance on its own relay puts
-that relay's address on a second line under the words (`relay.PairingCode`),
-and `src/api/pairingCode.ts` reads it back and takes it only at a `wss://`
-address. The scan fills the Relay field under the words, which can also be
-typed: empty is the default relay, and an `https://` or `wss://` address is
-dialled as the browser extension dials it (`relayAddress`).
+relay reaches the app through the QR code or the copied phrase: an instance on
+its own relay puts that relay's address on a second line under the words
+(`relay.PairingCode`), and `src/api/pairingCode.ts` reads it back and takes it
+only at a `wss://` address. Words without an address search the default relay.
 
 From there every screen makes ordinary calls, and `src/api/client.ts`'s
 `request()` sends each one as a relay frame.
@@ -123,7 +120,7 @@ the app opens it.
 
 The app follows the device's own language setting by default
 (`expo-localization`'s `getLocales()`), picking the first one it has a
-translation for and falling back to English. Settings → Language can
+translation for and falling back to English. Settings → General → Language can
 override that with a specific one instead (stored in `AsyncStorage`, a
 plain preference, unlike the connections list's own OS-keychain storage);
 picking "Automatic" there clears the override and goes back to following
@@ -159,7 +156,8 @@ for no storage permission. The file comes through `GET /api/tasks/{id}/range`
 in pieces of 4 MiB, as a stream on the instance's own network where it can
 and through the relay otherwise, and each piece is written as it arrives, so a
 large file never sits in memory (`src/api/saveCopy.ts`). A copy that is
-stopped or fails removes what it wrote.
+stopped removes what it wrote. One that fails, or whose app is closed, keeps it,
+and saving the same download again goes on from there.
 
 A single video link, typed or shared, is first shown to the instance with
 `GET /api/ytdlp/link`, and the app offers what the web's pickers offer a
@@ -209,6 +207,13 @@ instance names its address there in its hello, which the app asks for over the
 relay, and the call is tagged with the peer-auth key the app keeps from the
 phrase. It goes over a socket of its own, because `fetch` is held to the
 no-cleartext rule below, and what travels is sealed and signed as on the relay.
+An instance without an address there, such as the desktop app, connects to the
+phone instead (`src/play/dialBack.ts`). The app opens a random port on its Wi-Fi
+address, tells the instance address and token with `POST /api/connect/dial` over
+the relay, and takes only connections that start with that token. Each carries
+one call, and the instance makes the next one by itself. The port closes a
+minute after the last piece.
+
 A piece is taken only whole: every piece of the stream has to open, and the length
 and SHA-256 the instance signs at its end have to match. A connection paired
 before the app kept the peer-auth key, a peer behind the instance, and a
@@ -226,14 +231,14 @@ can:
 
 - **Picture and click captchas** are answered on the phone. Type what the
   picture says, or tap the points it asks for; the taps go out in the picture's
-  own pixels, in the shape JD takes (`clickAnswer` in `src/api/captcha.ts`).
+  own pixels (`clickAnswer` in `src/api/captcha.ts`).
 - **reCAPTCHA, hCaptcha and Cloudflare Turnstile** open the instance's own
   widget page (`internal/api/routes_captcha_widget.go`) in a WebView, on
   either kind of connection. The app asks for it on the phone's route,
   `GET /api/captcha/{id}/widget/phone` (`fetchCaptchaWidgetPage`), which the
   relay forwards like the other captcha calls. The instance looks the
   challenge up and answers JSON: the page's HTML and the hoster's page address
-  from the challenge (JD's `siteUrl`, or its `contextUrl` when that is
+  from the challenge (its `siteUrl`, or its `contextUrl` when that is
   missing). The WebView loads the HTML with `source={{ html, baseUrl }}`, so
   the page's origin is the hoster's, the one a browser on that page would
   show. That is what a site key locked to the hoster's domains needs, and
@@ -250,7 +255,7 @@ can:
 
   When the page cannot be fetched, the vendor's script does not arrive or the
   vendor reports an error, the window says who is to blame (`widgetFailure`):
-  the instance with its status, such as the 400 for a challenge JD sent
+  the instance with its status, such as the 400 for a challenge
   without a site key, an instance too old for the phone's route (a bare 403
   over the relay), the network, or the vendor with its code. It also reports
   the failure on the phone's own path (`reportCaptchaUnanswerable`,
@@ -259,7 +264,7 @@ can:
   after all, the app withdraws the report (`widgetReport`, through
   `reportWidget` in `CaptchaWatch`). A challenge answered or dropped while
   the window opened closes it (a 404 with the code `gone`).
-- Anything else shows JD's name for it and offers Cancel.
+- Anything else shows its type and offers Cancel.
 
 The list comes from `/api/captcha`, the route the web UI's `CaptchaModal` reads,
 polled every five seconds while the app is in front (`CaptchaWatch`), over
@@ -368,6 +373,8 @@ stop, how fast to look) live in `src/watch/rules.ts`, which
   colour from Android 12 on, read again when the app comes back to the front
   and when Android reports a new palette. It is the wand swatch's colour on the
   Settings screen's accent row, chosen on the phone alone.
+- `modules/navigation-bar/`: gives Android's navigation bar the app's light or
+  dark look where it differs from the phone's.
 - `src/storage/connections.ts`: every saved connection plus which one is
   active, in the OS keychain.
 - `src/api/seedphrase.ts`: twelve words to the group key, entirely on the
@@ -446,6 +453,9 @@ Android refuses plain HTTP to an app whose `targetSdk` is 28 or higher (this
 one targets 36), and `app.json` leaves it at that. Everything the app opens
 goes to a relay over `wss://`: the default relay, or the one an instance's QR
 code names, which `src/api/pairingCode.ts` refuses unless it is `wss://`.
+The one exception is 127.0.0.1, the phone itself, where the Remote Control
+window reads its page: `modules/remote-window` opens that address to plain HTTP
+in release builds.
 Debug builds allow cleartext anyway, because Expo turns it on for the dev
 server, so only a release build shows what is blocked.
 
@@ -472,6 +482,9 @@ image is right, but Android's own masking still needs the extra padding on
 the exported foreground layer specifically, a different requirement than the
 plain `icon.png`/`favicon.png` a square source is otherwise already correct
 for.
+
+The same script draws `assets/app-mark.png`, the logo in one ink for the cards
+of the group's members, from `.github/assets/knightloader-mark.svg`.
 
 The logo is the author's own drawing and falls under the repository's licence,
 AGPL-3.0-only, like the code. The KnightLoader name and logo remain the author's

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -36,6 +37,16 @@ func TestSettingsWithoutSecretsHoldNone(t *testing.T) {
 	}
 	if got := Defaults().SecretGroups(); len(got) != 0 {
 		t.Errorf("a fresh install holds secrets in %v", got)
+	}
+}
+
+func TestABackupWithoutSecretsKeepsAnAddressWithNothingToHide(t *testing.T) {
+	s := everySecret().WithoutSecrets()
+	if s.Torrent.QBittorrent.URL != "http://qbittorrent:8080" || s.Torrent.ExtraTrackers[0] != "udp://open.example:1337/announce" {
+		t.Errorf("the qBittorrent address is %q and the first tracker %q", s.Torrent.QBittorrent.URL, s.Torrent.ExtraTrackers[0])
+	}
+	if want := "http://media.example.invalid:8096"; s.PlaybackServers[0].URL != want {
+		t.Errorf("the media server is %q, want %q", s.PlaybackServers[0].URL, want)
 	}
 }
 
@@ -77,6 +88,12 @@ func TestARestoreKeepsTheInstancesOwnSecrets(t *testing.T) {
 		"idle action":       {got.IdleAction, live.IdleAction},
 		"event programs":    {got.EventPrograms, live.EventPrograms},
 		"archive passwords": {got.ArchivePasswords, live.ArchivePasswords},
+		"extra trackers":    {got.Torrent.ExtraTrackers, live.Torrent.ExtraTrackers},
+		"tracker list":      {got.Torrent.TrackerListURL, live.Torrent.TrackerListURL},
+		"media hooks":       {got.MediaHooks, live.MediaHooks},
+		"media servers":     {got.PlaybackServers, live.PlaybackServers},
+		"indexers":          {got.UsenetIndexers, live.UsenetIndexers},
+		"relay":             {got.RelayURL, live.RelayURL},
 	} {
 		if !reflect.DeepEqual(pair[0], pair[1]) {
 			t.Errorf("the %s come back as %+v, want %+v", name, pair[0], pair[1])
@@ -153,5 +170,25 @@ func TestASecretTheInstanceLacksToo(t *testing.T) {
 	}
 	if !slices.Contains(missing, SecretsRouter) {
 		t.Errorf("missing = %v, want the router, which the instance has no password for either", missing)
+	}
+}
+
+func TestParkedModulesLoseTheirSecrets(t *testing.T) {
+	s := everySecret()
+	doc, err := json.Marshal(map[string]any{"feeds": s.Feeds, "eventtargets": s.NotifyChannels, "watch": "/srv/watch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParkedWithoutSecrets(string(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"feed-key", "hook-token", "real-token", "body-token"} {
+		if strings.Contains(got, secret) {
+			t.Errorf("the parked modules hold %q", secret)
+		}
+	}
+	if !strings.Contains(got, `"/srv/watch"`) || !strings.Contains(got, `"kind":"webhook"`) {
+		t.Errorf("the parked modules read %s, want the watch folder and the channel kept", got)
 	}
 }

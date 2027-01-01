@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/testenv"
 )
 
 const remotePassword = "correct horse battery"
@@ -25,6 +28,8 @@ type linksBody struct {
 	Links     string   `json:"links"`
 	Package   string   `json:"package"`
 	Origin    string   `json:"origin"`
+	Page      string   `json:"page"`
+	Clipboard bool     `json:"clipboard"`
 	Passwords []string `json:"passwords"`
 }
 
@@ -37,6 +42,7 @@ type containerUpload struct {
 	filename string
 	data     []byte
 	pkg      string
+	page     string
 }
 
 // fakeRemote stands in for a KnightLoader instance. It records what the
@@ -54,15 +60,18 @@ type fakeRemote struct {
 	links        []linksBody
 	options      []optionsBody
 	ids          []string // the task ids POST /api/links reports back
+	held         []string // the clipboard links it reports as not added
 
 	containerAttempts int // every POST /api/containers, including the ones answered 401
 	containers        []containerUpload
-	// containerFails makes /api/containers answer like an instance without a
-	// JD backend.
+	// containerFails makes /api/containers answer like an instance that cannot
+	// open the container.
 	containerFails bool
 	// cookiePath is where the session cookie applies, the base path of a
 	// remote behind a proxy that mounts it under one.
 	cookiePath string
+	// twoFactor makes the login ask for a code after the password.
+	twoFactor bool
 }
 
 func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
@@ -73,7 +82,7 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok", "version": "test"})
 	})
-	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/signin/v1/login", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Password string `json:"password"`
 		}
@@ -85,13 +94,17 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 			http.Error(w, "wrong password", http.StatusUnauthorized)
 			return
 		}
+		if f.twoFactor {
+			writeJSON(w, map[string]string{"step": "code"})
+			return
+		}
 		f.mu.Lock()
 		f.logins++
 		f.session = fmt.Sprintf("session-%d", f.logins)
 		token, path := f.session, f.cookiePath
 		f.mu.Unlock()
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: path})
-		writeJSON(w, map[string]bool{"enabled": true, "authenticated": true})
+		writeJSON(w, map[string]bool{"signedIn": true})
 	})
 	mux.HandleFunc("POST /api/links", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -107,8 +120,12 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 		}
 		f.mu.Lock()
 		f.links = append(f.links, body)
-		ids := slices.Clone(f.ids)
+		ids, held := slices.Clone(f.ids), f.held
 		f.mu.Unlock()
+		if body.Clipboard {
+			writeJSON(w, map[string]any{"tasks": []string{}, "held": held})
+			return
+		}
 
 		out := make([]map[string]string, 0, len(ids))
 		for _, id := range ids {
@@ -125,7 +142,7 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 			return
 		}
 		if fails {
-			http.Error(w, "this container is encrypted, and only the headless JDownloader backend can open it; none is configured", http.StatusServiceUnavailable)
+			http.Error(w, "this container cannot be opened here", http.StatusUnprocessableEntity)
 			return
 		}
 		file, header, err := r.FormFile("file")
@@ -140,9 +157,9 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 			return
 		}
 		f.mu.Lock()
-		f.containers = append(f.containers, containerUpload{filename: header.Filename, data: data, pkg: r.FormValue("package")})
+		f.containers = append(f.containers, containerUpload{filename: header.Filename, data: data, pkg: r.FormValue("package"), page: r.FormValue("page")})
 		f.mu.Unlock()
-		writeJSON(w, map[string]any{"kind": "dlc", "handedTo": "jd", "expiresIn": 120})
+		writeJSON(w, map[string]any{"kind": "dlc", "links": 1})
 	})
 	mux.HandleFunc("POST /api/tasks/options", func(w http.ResponseWriter, r *http.Request) {
 		if !f.authorize(w, r) {
@@ -242,7 +259,7 @@ func TestAddLinksCnLPostsLinksAndPackage(t *testing.T) {
 	f := newFakeRemote(t, false)
 	b := newBridge(t, f, "")
 
-	b.AddLinksCnL([]string{"https://a.example/1", "https://b.example/2"}, "MySite", nil)
+	b.AddLinksCnL([]string{"https://a.example/1", "https://b.example/2"}, "MySite", nil, "")
 
 	_, _, links, options := f.snapshot()
 	if len(links) != 1 {
@@ -266,7 +283,7 @@ func TestAddLinksCnLIgnoresEmptySubmission(t *testing.T) {
 	f := newFakeRemote(t, false)
 	b := newBridge(t, f, "")
 
-	b.AddLinksCnL(nil, "MySite", nil)
+	b.AddLinksCnL(nil, "MySite", nil, "")
 
 	if _, attempts, _, _ := f.snapshot(); attempts != 0 {
 		t.Fatalf("POST /api/links attempted %d times for an empty submission, want 0", attempts)
@@ -277,7 +294,7 @@ func TestLockedRemoteIsLoggedInThenLinksGoThrough(t *testing.T) {
 	f := newFakeRemote(t, true, "task-1")
 	b := newBridge(t, f, remotePassword)
 
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil, "")
 
 	logins, attempts, links, _ := f.snapshot()
 	if logins != 1 {
@@ -305,13 +322,13 @@ func TestExpiredSessionTriggersExactlyOneReLogin(t *testing.T) {
 		t.Fatalf("logins after Check = %d, want 1", logins)
 	}
 
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil, "")
 	if logins, attempts, _, _ := f.snapshot(); logins != 1 || attempts != 1 {
 		t.Fatalf("logins=%d attempts=%d after a submission on a healthy session, want 1 and 1", logins, attempts)
 	}
 
 	f.expire()
-	b.AddLinksCnL([]string{"https://a.example/2"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://a.example/2"}, "CnL", nil, "")
 
 	logins, attempts, links, _ := f.snapshot()
 	if logins != 2 {
@@ -342,7 +359,7 @@ func TestConcurrentSubmissionsShareOneReLogin(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			b.AddLinksCnL([]string{fmt.Sprintf("https://a.example/%d", i)}, "CnL", nil)
+			b.AddLinksCnL([]string{fmt.Sprintf("https://a.example/%d", i)}, "CnL", nil, "")
 		}()
 	}
 	close(start)
@@ -354,6 +371,16 @@ func TestConcurrentSubmissionsShareOneReLogin(t *testing.T) {
 	}
 	if len(links) != submissions {
 		t.Fatalf("delivered %d of %d submissions, want every one to survive the expiry", len(links), submissions)
+	}
+}
+
+func TestTwoFactorIsReportedAsWhatStopsTheBridge(t *testing.T) {
+	f := newFakeRemote(t, true)
+	f.twoFactor = true
+	b := newBridge(t, f, remotePassword)
+
+	if err := b.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "two-factor") {
+		t.Errorf("Check error = %v, want it to name the two-factor sign-in", err)
 	}
 }
 
@@ -370,7 +397,7 @@ func TestWrongPasswordIsReportedNotRetried(t *testing.T) {
 		t.Fatalf("Check error = %v, want it to name the rejected password", err)
 	}
 
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil, "")
 	if _, attempts, links, _ := f.snapshot(); attempts != 1 || len(links) != 0 {
 		t.Fatalf("attempts=%d delivered=%d, want a single rejected attempt", attempts, len(links))
 	}
@@ -395,7 +422,7 @@ func TestPasswordsRideWithTheLinks(t *testing.T) {
 			f := newFakeRemote(t, false, "id-1", "id-2")
 			b := newBridge(t, f, "")
 
-			b.AddLinksCnL([]string{"https://a.example/1", "https://a.example/2"}, "CnL", tc.passwords)
+			b.AddLinksCnL([]string{"https://a.example/1", "https://a.example/2"}, "CnL", tc.passwords, "")
 
 			_, _, links, options := f.snapshot()
 			if len(options) != 0 {
@@ -422,7 +449,7 @@ func TestDeadRemoteLogsAndDoesNotPanic(t *testing.T) {
 	}
 	buf := captureLog(t)
 
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", []string{"secret"})
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", []string{"secret"}, "")
 
 	logged := buf.String()
 	if !strings.Contains(logged, addr) {
@@ -482,7 +509,7 @@ func TestUnlockedRemoteNeverLogsIn(t *testing.T) {
 	if err := b.Check(context.Background()); err != nil {
 		t.Fatalf("Check against an open remote: %v", err)
 	}
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil, "")
 
 	logins, attempts, links, _ := f.snapshot()
 	if logins != 0 {
@@ -507,8 +534,8 @@ func TestARemoteUnderABasePathKeepsItsPrefix(t *testing.T) {
 	if err := b.Check(context.Background()); err != nil {
 		t.Fatalf("Check against a remote under /kl: %v", err)
 	}
-	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil)
-	if err := b.AddContainerCnL([]byte("rsa-encrypted-stand-in"), "CnL"); err != nil {
+	b.AddLinksCnL([]string{"https://a.example/1"}, "CnL", nil, "")
+	if err := b.AddContainerCnL([]byte(standInDLC), "CnL", ""); err != nil {
 		t.Fatalf("AddContainerCnL against a remote under /kl: %v", err)
 	}
 
@@ -524,12 +551,15 @@ func TestARemoteUnderABasePathKeepsItsPrefix(t *testing.T) {
 	}
 }
 
+// standInDLC has the shape of a DLC and holds none.
+var standInDLC = strings.Repeat("QUJD", 30)
+
 func TestAddContainerCnLPostsMultipartUpload(t *testing.T) {
 	f := newFakeRemote(t, false)
 	b := newBridge(t, f, "")
 
-	payload := []byte("rsa-encrypted-stand-in")
-	if err := b.AddContainerCnL(payload, "CryptedSite"); err != nil {
+	payload := []byte(standInDLC)
+	if err := b.AddContainerCnL(payload, "CryptedSite", ""); err != nil {
 		t.Fatalf("AddContainerCnL: %v", err)
 	}
 
@@ -555,7 +585,7 @@ func TestAddContainerCnLIgnoresEmptySubmission(t *testing.T) {
 	f := newFakeRemote(t, false)
 	b := newBridge(t, f, "")
 
-	if err := b.AddContainerCnL(nil, "MySite"); err != nil {
+	if err := b.AddContainerCnL(nil, "MySite", ""); err != nil {
 		t.Fatalf("AddContainerCnL(nil, ...): %v", err)
 	}
 	if attempts, _ := f.snapshotContainers(); attempts != 0 {
@@ -568,8 +598,43 @@ func TestAddContainerCnLSurfacesARemoteFailure(t *testing.T) {
 	f.containerFails = true
 	b := newBridge(t, f, "")
 
-	if err := b.AddContainerCnL([]byte("payload"), "MySite"); err == nil {
-		t.Fatal("AddContainerCnL against a remote with no JD backend returned no error")
+	err := b.AddContainerCnL([]byte(standInDLC), "MySite", "")
+	if err == nil {
+		t.Fatal("AddContainerCnL against a remote that cannot open the container returned no error")
+	}
+	// The listener hands the error to the site that posted.
+	if strings.Contains(err.Error(), f.srv.URL) || strings.Contains(err.Error(), "cannot be opened here") {
+		t.Errorf("the site reads %q, which tells it about the remote", err)
+	}
+}
+
+func TestOnlyADLCGoesToTheRemoteAsAContainer(t *testing.T) {
+	f := newFakeRemote(t, false)
+	b := newBridge(t, f, "")
+	for _, payload := range []string{
+		"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+		"<?xml version=\"1.0\"?>\n<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\"></nzb>",
+	} {
+		if err := b.AddContainerCnL([]byte(payload), "MySite", "https://site.example"); err == nil {
+			t.Errorf("%.20q went through as a container", payload)
+		}
+	}
+	if attempts, _ := f.snapshotContainers(); attempts != 0 {
+		t.Errorf("%d payloads that are no DLC reached the remote", attempts)
+	}
+}
+
+func TestTheRemoteLearnsWhichPageChoseTheLinks(t *testing.T) {
+	f := newFakeRemote(t, false)
+	b := newBridge(t, f, "")
+	b.AddLinksCnL([]string{"https://a.example/1"}, "MySite", nil, "https://site.example")
+	if err := b.AddContainerCnL([]byte(standInDLC), "MySite", "https://site.example"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, links, _ := f.snapshot()
+	_, uploads := f.snapshotContainers()
+	if len(links) != 1 || links[0].Page != "https://site.example" || len(uploads) != 1 || uploads[0].page != "https://site.example" {
+		t.Errorf("the remote got links %+v and containers %+v, want the page with both", links, uploads)
 	}
 }
 
@@ -577,7 +642,7 @@ func TestAddContainerCnLRetriesLoginOn401(t *testing.T) {
 	f := newFakeRemote(t, true)
 	b := newBridge(t, f, remotePassword)
 
-	if err := b.AddContainerCnL([]byte("payload"), "CnL"); err != nil {
+	if err := b.AddContainerCnL([]byte(standInDLC), "CnL", ""); err != nil {
 		t.Fatalf("AddContainerCnL against a locked remote: %v", err)
 	}
 
@@ -591,5 +656,49 @@ func TestAddContainerCnLRetriesLoginOn401(t *testing.T) {
 	}
 	if len(uploads) != 1 {
 		t.Fatalf("uploads = %d, want the one that landed after the login", len(uploads))
+	}
+}
+
+func TestAWebsitesLinkIntoTheHomeNetworkIsNotRelayed(t *testing.T) {
+	f := newFakeRemote(t, false)
+	b := newBridge(t, f, "")
+
+	b.AddLinksCnL([]string{"http://192.168.1.1/config.bin", "https://203.0.113.9/film.bin"}, "MySite", nil, "")
+
+	_, _, links, _ := f.snapshot()
+	if len(links) != 1 || links[0].Links != "https://203.0.113.9/film.bin" {
+		t.Errorf("relayed %+v, want only the public link", links)
+	}
+}
+
+func TestAPublicNameThatPointsHomeIsNoPageAtHome(t *testing.T) {
+	was := net.DefaultResolver
+	defer func() { net.DefaultResolver = was }()
+	testenv.NoDNS()
+	const inside = "http://192.168.1.1/config.bin"
+	for page, relayed := range map[string]int{
+		"https://" + testenv.ReboundName: 0,
+		"http://192.168.1.20:8080":       1,
+		"http://localhost":               1,
+	} {
+		f := newFakeRemote(t, false)
+		newBridge(t, f, "").AddLinksCnL([]string{inside}, "MySite", nil, page)
+		if _, _, links, _ := f.snapshot(); len(links) != relayed {
+			t.Errorf("%s had %d submissions into the home network relayed, want %d", page, len(links), relayed)
+		}
+	}
+}
+
+func TestTheRemoteLearnsThatNobodyWasAskedAboutAClipboardLink(t *testing.T) {
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	f := newFakeRemote(t, false)
+	f.held = []string{magnet}
+	out := captureLog(t)
+	newBridge(t, f, "").addClipboardLinks([]string{magnet})
+	if _, _, links, _ := f.snapshot(); len(links) != 1 || !links[0].Clipboard || links[0].Links != magnet {
+		t.Errorf("the remote got %+v, want the link marked as off the clipboard", links)
+	}
+	if !strings.Contains(out.String(), "were not added") {
+		t.Errorf("the log hides that the link was not added: %s", out)
 	}
 }

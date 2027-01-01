@@ -15,6 +15,7 @@ export const TRIGGER_LABEL_KEY: Record<string, TranslationKey> = {
   'link.added': 'settings.scripts.trigger.linkAdded',
   'package.done': 'settings.scripts.trigger.packageDone',
   'extract.done': 'settings.scripts.trigger.extractDone',
+  'extract.event': 'settings.scripts.trigger.extractEvent',
   'checksum.failed': 'settings.scripts.trigger.checksumFailed',
   'reconnect.done': 'settings.scripts.trigger.reconnectDone',
   'account.expired': 'settings.scripts.trigger.accountExpired',

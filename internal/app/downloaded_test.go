@@ -125,7 +125,7 @@ func TestADownloadRemovedByHandCanBeAddedAgain(t *testing.T) {
 	downloadedBefore(t, a, "old", link, "film.mkv", 4096)
 	inTheList(a, "old", link, "film.mkv")
 
-	if removed, _ := a.RemoveTasksUndoable([]string{"old"}, false); len(removed) != 1 {
+	if removed, _ := a.RemoveTasksUndoable([]string{"old"}, EraseNothing); len(removed) != 1 {
 		t.Fatalf("the removal took %v, want the download", removed)
 	}
 	got := onlyTask(t, a.AddLinks([]string{link}, ""))
@@ -144,7 +144,7 @@ func TestAnUndoneRemovalKeepsTheLinkADuplicate(t *testing.T) {
 	downloadedBefore(t, a, "old", link, "film.mkv", 4096)
 	inTheList(a, "old", link, "film.mkv")
 
-	_, token := a.RemoveTasksUndoable([]string{"old"}, false)
+	_, token := a.RemoveTasksUndoable([]string{"old"}, EraseNothing)
 	if back := a.UndoRemove(token); len(back) != 1 {
 		t.Fatalf("the undo brought back %v, want the download", back)
 	}
@@ -162,7 +162,7 @@ func TestADownloadTakenOutOnItsOwnStaysADuplicate(t *testing.T) {
 	downloadedBefore(t, a, "old", link, "film.mkv", 4096)
 	inTheList(a, "old", link, "film.mkv")
 
-	a.RemoveTasks([]string{"old"}, false)
+	a.RemoveTasks([]string{"old"}, EraseNothing)
 	got := onlyTask(t, a.AddLinksFrom([]string{link}, "", OriginFeed))
 	if !got.Skipped || got.SkipCode != skipDownloaded {
 		t.Errorf("the link was staged (skipped=%v, code=%q), want it rejected as downloaded", got.Skipped, got.SkipCode)

@@ -18,9 +18,17 @@ on:
         description: qBittorrent version
         default: "5.0.5"
         required: true
+      qbittorrent-commit:
+        description: The commit of that qBittorrent version
+        default: "4b794a9930435a8c011601365667b9f7de9d1e64"
+        required: true
       libtorrent:
         description: libtorrent version
         default: "2.0.11"
+        required: true
+      libtorrent-commit:
+        description: The commit of that libtorrent version
+        default: "9d7443f467147d1784fb7516d2a882db1abb5a8b"
         required: true
       publish:
         description: Put the builds into the knightloader-nox package
@@ -47,8 +55,16 @@ jobs:
       - id: pick
         env:
           QBT: ${{ inputs.qbittorrent }}
+          QBT_COMMIT: ${{ inputs.qbittorrent-commit }}
           LT: ${{ inputs.libtorrent }}
-        run: echo "pins=[{\"qbittorrent\":\"$QBT\",\"libtorrent\":\"$LT\"}]" >> "$GITHUB_OUTPUT"
+          LT_COMMIT: ${{ inputs.libtorrent-commit }}
+        # Built by commit, since a tag can be moved after it was looked at.
+        run: |
+          for c in "$QBT_COMMIT" "$LT_COMMIT"; do
+            [[ "$c" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$c is not a full commit"; exit 1; }
+          done
+          jq -cn --arg q "$QBT" --arg qc "$QBT_COMMIT" --arg l "$LT" --arg lc "$LT_COMMIT" \
+            '"pins=" + ([{qbittorrent: $q, qbittorrentCommit: $qc, libtorrent: $l, libtorrentCommit: $lc}] | tojson)' -r >> "$GITHUB_OUTPUT"
 
   windows:
     name: windows-amd64 ${{ matrix.pin.qbittorrent }}
@@ -62,12 +78,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: qbittorrent/qBittorrent
-          ref: release-${{ matrix.pin.qbittorrent }}
+          ref: ${{ matrix.pin.qbittorrentCommit }}
           path: qbittorrent
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: arvidn/libtorrent
-          ref: v${{ matrix.pin.libtorrent }}
+          ref: ${{ matrix.pin.libtorrentCommit }}
           path: libtorrent
           submodules: recursive
       - name: Developer prompt
@@ -150,12 +166,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: qbittorrent/qBittorrent
-          ref: release-${{ matrix.pin.qbittorrent }}
+          ref: ${{ matrix.pin.qbittorrentCommit }}
           path: qbittorrent
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: arvidn/libtorrent
-          ref: v${{ matrix.pin.libtorrent }}
+          ref: ${{ matrix.pin.libtorrentCommit }}
           path: libtorrent
           submodules: recursive
       - name: Dependencies
@@ -226,13 +242,25 @@ jobs:
           path: dist
           pattern: "*-${{ matrix.pin.qbittorrent }}"
           merge-multiple: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: qbittorrent/qBittorrent
+          ref: ${{ matrix.pin.qbittorrentCommit }}
+          path: sources/qBittorrent-${{ matrix.pin.qbittorrent }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: arvidn/libtorrent
+          ref: ${{ matrix.pin.libtorrentCommit }}
+          path: sources/libtorrent-${{ matrix.pin.libtorrent }}
+          submodules: recursive
+          persist-credentials: false
       - name: Sources
         # GPL section 6: the sources go out beside the programs built from them.
         run: |
-          curl -fsSL -o "dist/qBittorrent-${{ matrix.pin.qbittorrent }}-source.tar.gz" \
-            "https://github.com/qbittorrent/qBittorrent/archive/refs/tags/release-${{ matrix.pin.qbittorrent }}.tar.gz"
-          curl -fsSL -o "dist/libtorrent-${{ matrix.pin.libtorrent }}-source.tar.gz" \
-            "https://github.com/arvidn/libtorrent/releases/download/v${{ matrix.pin.libtorrent }}/libtorrent-rasterbar-${{ matrix.pin.libtorrent }}.tar.gz"
+          for d in "qBittorrent-${{ matrix.pin.qbittorrent }}" "libtorrent-${{ matrix.pin.libtorrent }}"; do
+            tar -C sources --exclude=.git -czf "dist/$d-source.tar.gz" "$d"
+          done
           cd dist && sha256sum * > "qbittorrent-nox-${{ matrix.pin.qbittorrent }}-SHA256SUMS" && cat qbittorrent-nox-*-SHA256SUMS
       # One tag per file in the knightloader-nox package, which no release list
       # shows. nox-assets.sh takes them from there for every release.

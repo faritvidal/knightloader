@@ -51,6 +51,7 @@ type poller struct {
 	src   Sources
 	state State
 	onJob func(Job)
+	turns chan struct{} // see Runner.turns
 
 	// ctx bounds this poller's fetches and is cancelled by close as well as
 	// by shutdown, so a settings save that removes a subscription does not
@@ -99,6 +100,7 @@ func newPoller(r *Runner, s Subscription) *poller {
 		src:    r.src,
 		state:  r.state,
 		onJob:  r.onJob,
+		turns:  r.turns,
 		ctx:    ctx,
 		cancel: cancel,
 		sub:    s,
@@ -204,7 +206,13 @@ func (p *poller) poll() {
 	}
 	sub, m := p.config()
 	w := p.window(sub)
+	select {
+	case p.turns <- struct{}{}:
+	case <-p.ctx.Done():
+		return
+	}
 	f, err := p.src.read(p.ctx, sub, w.q)
+	<-p.turns
 	if err != nil {
 		log.Print(core.RedactText(fmt.Sprintf("feed %s was not read: %v", p.url, err)))
 		p.notePoll(err)
@@ -499,7 +507,7 @@ func scopeOf(ctx context.Context, host string) httpx.Scope {
 	case "www.youtube.com", "mediathekviewweb.de":
 		return httpx.ScopePublic
 	}
-	return httpx.ScopeOfHost(ctx, host)
+	return httpx.LimitOfHost(ctx, host)
 }
 
 // packageName is what a staged link is filed under: the entry's title, else

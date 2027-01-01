@@ -103,7 +103,10 @@ func TestStartExtractionSaysWhatItRefused(t *testing.T) {
 	a, _ := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract = false })
 	stageDone(t, a, "1", "film.mkv")
 	waiting := stageDone(t, a, "2", "set.part01.rar")
-	stageDone(t, a, "3", "set.part02.rar").Status = core.StatusRunning
+	loading := stageDone(t, a, "3", "set.part02.rar")
+	a.mu.Lock()
+	loading.Status = core.StatusRunning
+	a.mu.Unlock()
 
 	err := a.StartExtraction([]string{"1", "2"})
 	if err == nil {
@@ -255,5 +258,27 @@ func TestASpannedZipIsNumberedWithItsZipLast(t *testing.T) {
 		if c.ArchivePart != want[c.Name] {
 			t.Errorf("%s is part %d, want %d", c.Name, c.ArchivePart, want[c.Name])
 		}
+	}
+}
+
+func TestUnpackingLeavesTheReservedSpaceFree(t *testing.T) {
+	installVolume(t, 100*mib, true)
+	a, base := newRuleApp(t, func(s *settings.Settings, _ string) {
+		s.Extract, s.VerifyChecksums, s.DiskReserve = false, false, gib
+	})
+	writeZip(t, filepath.Join(base, "release.zip"), "inside.txt", "unpacked")
+	task := stageDone(t, a, "1", "release.zip")
+	if err := a.StartExtraction([]string{task.ID}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the job settling", func() bool {
+		j, ok := jobFor(a, task.ID)
+		return ok && (j.Status == ExtractDone || j.Status == ExtractFailed || j.Status == ExtractCancelled)
+	})
+	if j, _ := jobFor(a, task.ID); j.Status != ExtractFailed {
+		t.Errorf("the job ended as %q, want it failed for lack of room", j.Status)
+	}
+	if _, err := os.Stat(filepath.Join(base, "release")); err == nil {
+		t.Error("what was unpacked stayed on the full disk")
 	}
 }

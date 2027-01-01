@@ -30,10 +30,18 @@ func readLanguage(path string) string {
 }
 
 // startURL is the main window's first page, carrying lang for the page to
-// take while it has no language of its own.
-func startURL(lang string) string {
-	if lang == "" {
+// take while it has no language of its own, and frame=system where the window
+// manager draws the title bar and the page leaves its own out.
+func startURL(lang string, systemFrame bool) string {
+	q := url.Values{}
+	if lang != "" {
+		q.Set("lang", lang)
+	}
+	if systemFrame {
+		q.Set("frame", "system")
+	}
+	if len(q) == 0 {
 		return "/"
 	}
-	return "/?" + url.Values{"lang": {lang}}.Encode()
+	return "/?" + q.Encode()
 }

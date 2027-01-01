@@ -27,11 +27,12 @@ import (
 // over in, path its own folder or, for a single file, that file, and files every
 // file it has, relative to dir with "/". nest is the folder made for it when
 // its own name was taken, and empty otherwise. before is what dir held when
-// the torrent was placed in it, by folded name (see settleTorrent).
+// the torrent was placed in it, each name by its folded one (see
+// settleTorrent).
 type torrentRoot struct {
 	dir, path, nest string
 	files           []string
-	before          map[string]bool
+	before          map[string]string
 }
 
 // placeTorrent returns the folder a torrent of j is handed over in, dir or
@@ -103,9 +104,24 @@ func placeOf(dir, root string) torrentRoot {
 // inside the torrent. Only those files go, finished or still being written,
 // with the folders they leave empty.
 func DeleteTorrentFiles(dir, root string, paths []string) {
-	if root == "" {
-		return
+	if root != "" {
+		leftAt(dir, root, paths).remove()
 	}
+}
+
+// TorrentFiles lists the files DeleteTorrentFiles deletes for the same
+// arguments, whether or not they are on disk.
+func TorrentFiles(dir, root string, paths []string) []string {
+	r := leftAt(dir, root, paths)
+	var out []string
+	for _, rel := range r.files {
+		out = append(out, r.onDisk(rel)...)
+	}
+	return out
+}
+
+// leftAt is the place of a torrent that landed at root, with its files.
+func leftAt(dir, root string, paths []string) torrentRoot {
 	r := placeOf(dir, root)
 	if fi, err := os.Lstat(root); err == nil && fi.IsDir() {
 		for _, p := range paths {
@@ -114,7 +130,14 @@ func DeleteTorrentFiles(dir, root string, paths []string) {
 	} else {
 		r.files = []string{filepath.Base(root)}
 	}
-	r.remove()
+	return r
+}
+
+// onDisk is where the file rel of the torrent is, finished or still being
+// written.
+func (r torrentRoot) onDisk(rel string) []string {
+	p := filepath.Join(r.dir, filepath.FromSlash(rel))
+	return []string{p, p + ".part"}
 }
 
 // expectedName is the name a torrent's folder or file will have, as far as
@@ -156,10 +179,10 @@ func (e *Engine) claimedLocked(taskID, p string) bool {
 
 // namesIn is what dir holds, by folded name, or nil when it cannot be read.
 // A folder not made yet holds nothing.
-func namesIn(dir string) map[string]bool {
+func namesIn(dir string) map[string]string {
 	f, err := os.Open(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]bool{}
+		return map[string]string{}
 	}
 	if err != nil {
 		return nil
@@ -169,9 +192,9 @@ func namesIn(dir string) map[string]bool {
 	if err != nil {
 		return nil
 	}
-	out := make(map[string]bool, len(names))
+	out := make(map[string]string, len(names))
 	for _, n := range names {
-		out[strings.ToLower(n)] = true
+		out[strings.ToLower(n)] = n
 	}
 	return out
 }
@@ -186,8 +209,50 @@ func (e *Engine) landsOnAnotherLocked(taskID string, r torrentRoot, rel string) 
 	if r.before == nil {
 		return e.takenLocked(taskID, root)
 	}
-	top, _, _ := strings.Cut(strings.ToLower(rel), "/")
-	return r.before[top] || r.before[top+".part"] || e.claimedLocked(taskID, root)
+	top, _, _ := strings.Cut(rel, "/")
+	for _, name := range []string{strings.ToLower(top), strings.ToLower(top) + ".part"} {
+		if _, ok := r.before[name]; ok {
+			return true
+		}
+	}
+	return r.heldAs(top) || e.fetchedInto(taskID, filepath.Join(r.dir, top)) || e.claimedLocked(taskID, root)
+}
+
+// heldAs reports whether top is one of the entries dir held before under a name
+// the disk takes for the same, as with two spellings of one accent.
+func (r torrentRoot) heldAs(top string) bool {
+	fi, err := os.Lstat(filepath.Join(r.dir, top))
+	if err != nil {
+		return false
+	}
+	for _, name := range r.before {
+		if was, err := os.Lstat(filepath.Join(r.dir, name)); err == nil && os.SameFile(fi, was) {
+			return true
+		}
+	}
+	return false
+}
+
+// fetchedInto reports whether a download other than a torrent writes to p or
+// into it, one begun while a magnet's name was still unknown included.
+func (e *Engine) fetchedInto(taskID, p string) bool {
+	p = strings.ToLower(p)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for id, gid := range e.toGopeed {
+		file := e.files[gid]
+		if id == taskID || file == "" {
+			continue
+		}
+		if j := e.jobs[id]; j.WorkDir != "" {
+			file = filepath.Join(j.Dir, filepath.Base(file))
+		}
+		file = strings.ToLower(file)
+		if file == p || strings.HasPrefix(file, p+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // settleTorrent records where a torrent lands and which files are its own,
@@ -244,8 +309,14 @@ func (e *Engine) settleModes(taskID string) {
 	}
 	var failed int
 	var first error
-	settle := func(p string) {
-		if err := filemode.Settle(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	root, err := os.OpenRoot(r.dir)
+	if err != nil {
+		log.Printf("could not set the modes of %s: %v", r.path, err)
+		return
+	}
+	defer root.Close()
+	settle := func(name string) {
+		if err := filemode.Settle(root, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			if failed == 0 {
 				first = err
 			}
@@ -254,9 +325,9 @@ func (e *Engine) settleModes(taskID string) {
 	}
 	folders := map[string]bool{}
 	for _, rel := range r.files {
-		p := filepath.Join(r.dir, filepath.FromSlash(rel))
+		p := filepath.Clean(filepath.FromSlash(rel))
 		settle(p)
-		for d := filepath.Dir(p); len(d) > len(r.dir); d = filepath.Dir(d) {
+		for d := filepath.Dir(p); d != "."; d = filepath.Dir(d) {
 			folders[d] = true
 		}
 	}
@@ -299,7 +370,7 @@ func (r torrentRoot) remove() {
 	folders := map[string]bool{}
 	for _, rel := range r.files {
 		p := filepath.Join(r.dir, filepath.FromSlash(rel))
-		for _, f := range []string{p, p + ".part"} {
+		for _, f := range r.onDisk(rel) {
 			if err := removeSoon(f); err != nil {
 				log.Printf("could not delete %s: %v", f, err)
 			}

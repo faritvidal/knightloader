@@ -32,6 +32,7 @@ Object.assign(SVGSVGElement.prototype, { pauseAnimations() {}, unpauseAnimations
 
 const waiting = {
   host: 'katfile.com',
+  label: 'KatFile',
   username: 'fox',
   status: 'rejected',
   code: 'ownSignInHere',
@@ -78,7 +79,7 @@ it('says a hoster login waits for a sign-in on the site’s own page and offers 
     ),
   );
 
-  const row = host.querySelector('[data-glim="ConnectionRow"][aria-label="katfile.com"]')!;
+  const row = host.querySelector('[data-glim="ConnectionRow"][aria-label="KatFile"]')!;
   expect(row.textContent).toContain('Needs a sign-in');
   await act(async () => row.querySelector<HTMLButtonElement>('[data-connection="edit"]')!.click());
 

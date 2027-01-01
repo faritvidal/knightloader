@@ -3,12 +3,15 @@
 // Kept free of the socket so check-cnl.mjs runs it.
 import { cbc } from '@noble/ciphers/aes.js';
 import { base64Decode, bytesToUtf8, utf8ToBytes } from '../api/base64';
+import { atHome, hostOf, localHost } from '../net/localHost';
 
 export interface CnlRequest {
   method: string;
   path: string;
   query: string;
   body: string;
+  /** The origin of the page that asks, '' where the browser does not say. */
+  origin: string;
 }
 
 /** The links a page handed over, waiting for a tap to go to an instance. */
@@ -16,6 +19,8 @@ export interface CnlSubmission {
   links: string[];
   package: string;
   passwords: string[];
+  /** The page's origin, 'null' for one that names none. */
+  page: string;
 }
 
 export interface CnlAnswer {
@@ -36,6 +41,7 @@ const REASON: Record<number, string> = {
   405: 'Method Not Allowed',
   413: 'Content Too Large',
   501: 'Not Implemented',
+  503: 'Service Unavailable',
 };
 
 /**
@@ -49,11 +55,8 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
   const [line, ...headers] = text.slice(0, end).split('\r\n');
   const m = /^([A-Z]+) (\S+) HTTP\/1\.[01]$/.exec(line);
   if (!m) return 400;
-  let length = 0;
-  for (const h of headers) {
-    const at = h.indexOf(':');
-    if (at > 0 && h.slice(0, at).trim().toLowerCase() === 'content-length') length = Number(h.slice(at + 1).trim()) || 0;
-  }
+  const header = (name: string) => headers.find((h) => h.toLowerCase().startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? '';
+  const length = Number(header('content-length')) || 0;
   if (length > MAX_BODY) return 413;
   const body = text.slice(end + 4);
   if (body.length < length) return null;
@@ -63,6 +66,7 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
     path: q < 0 ? m[2] : m[2].slice(0, q),
     query: q < 0 ? '' : m[2].slice(q + 1),
     body: body.slice(0, length),
+    origin: header('origin'),
   };
 }
 
@@ -97,9 +101,9 @@ const CROSSDOMAIN =
 /**
  * answerCnl answers one request, or refuses one cnlRequestOf could not read.
  * Submissions come by POST only: a GET is a request any image or frame on any
- * page can fire.
+ * page can fire. Without room for another one they are turned away.
  */
-export function answerCnl(req: CnlRequest | number): CnlAnswer {
+export function answerCnl(req: CnlRequest | number, room = true): CnlAnswer {
   if (typeof req === 'number') return { reply: reply(req) };
   if (req.method === 'OPTIONS') return { reply: reply(204) };
   const submits = req.path === '/flash/add' || req.path === '/flash/addcrypted2' || req.path === '/flash/addcrypted';
@@ -116,20 +120,24 @@ export function answerCnl(req: CnlRequest | number): CnlAnswer {
     case '/crossdomain.xml':
       return { reply: reply(200, CROSSDOMAIN, 'text/xml') };
     case '/flash/addcrypted':
-      // Sealed for JDownloader's own RSA key, so nothing but JDownloader opens it.
-      return { reply: reply(501, 'addcrypted needs JDownloader, the page has to use addcrypted2') };
+      // The first version carries a DLC, which the phone cannot open.
+      return { reply: reply(501, 'addcrypted (v1) is not available here; the site must use addcrypted2') };
   }
   if (!submits) return { reply: reply(404) };
+  if (!room) return { reply: reply(503, 'too many links are waiting already') };
 
   const fields = formOf(req.query, req.body);
-  const links =
+  let links =
     req.path === '/flash/add'
       ? linksIn(fields.urls ?? '')
       : cnlLinks(fields.jk ?? '', (fields.crypted ?? '').trim().replace(/ /g, '+'));
+  // A page on the web has no business in the home network, which the instance
+  // reaches and the browser may keep it from.
+  if (!atHome(req.origin)) links = links.filter((l) => !localHost(hostOf(l)));
   if (links.length === 0) return { reply: reply(400, 'no links') };
   return {
     reply: reply(200, 'success\r\n'),
-    submission: { links, package: packageOf(fields), passwords: passwordsOf(fields) },
+    submission: { links, package: packageOf(fields), passwords: passwordsOf(fields), page: req.origin || 'null' },
   };
 }
 
@@ -173,20 +181,38 @@ function passwordsOf(fields: Record<string, string>): string[] {
     .filter(Boolean);
 }
 
-const SCHEME = /https?:\/\/|ftps?:\/\/|sftp:\/\/|webdavs?:\/\//i;
+// A link, up to the first character that isURLChar in internal/linkscan refuses.
+const LINK = /(?:https?|ftps?|sftp|webdavs?):\/\/[a-z0-9\-._~:/?#[\]@!$&'()*+,;=%\x80-\uffff]*/gi;
 
 // A link starts at its scheme, so a site that sends its IV as the first block
-// does not cost the first link. Magnets stay out: any page may post here, and
-// a torrent would go on to share what it fetched.
+// does not cost the first link. The instance cuts what it is sent by the rules
+// of internal/linkscan, and any other cut here would let it find a link that
+// was never checked. Magnets stay out: any page may post here, and a torrent
+// would go on to share what it fetched.
 function linksIn(text: string): string[] {
-  const out: string[] = [];
-  for (const word of text.split(/[\x00-\x20\x7f\s]+/)) {
-    const at = word.search(SCHEME);
-    if (at < 0) continue;
-    const link = word.slice(at);
-    if (/^[a-z]+:\/\/[^/\s?#]+/i.test(link)) out.push(link);
+  return text
+    .split(/[\x00-\x20\x7f\s]+/)
+    .filter((word) => !/magnet:/i.test(word))
+    .flatMap((word) => (word.match(LINK) ?? []).map(trimmed))
+    .filter((link) => /^[a-z]+:\/\/[^/?#]/i.test(link));
+}
+
+// trimmed is trimToken of internal/linkscan: a link without the punctuation
+// and the unpaired brackets a text puts behind it.
+function trimmed(link: string): string {
+  const open: Record<string, number> = { ')': 0, ']': 0 };
+  for (const ch of link) {
+    if (ch === '(') open[')']++;
+    else if (ch === '[') open[']']++;
+    else if (ch in open) open[ch]--;
   }
-  return out;
+  let end = link.length;
+  for (; end > 0; end--) {
+    const ch = link[end - 1];
+    if (open[ch] < 0) open[ch]++;
+    else if (!".,;:!?'*‘’“”".includes(ch)) break;
+  }
+  return link.slice(0, end);
 }
 
 /**
@@ -204,8 +230,9 @@ export function cnlLinks(jk: string, crypted: string): string[] {
   if (sealed.length === 0 || sealed.length % 16 !== 0) return [];
   const plain = cbc(key, key, { disablePadding: true }).decrypt(sealed);
   // Split byte by byte first and decode each link on its own, so a stray
-  // lead byte in front of a link cannot swallow its first letters.
-  return linksIn(latin1(unpad(plain))).map((l) => bytesToUtf8(Array.from(l, (ch) => ch.charCodeAt(0))));
+  // lead byte in front of a link cannot swallow its first letters. Decoding
+  // can bring up a character that ends a link, so each is cut once more.
+  return linksIn(latin1(unpad(plain))).flatMap((l) => linksIn(bytesToUtf8(Array.from(l, (ch) => ch.charCodeAt(0)))));
 }
 
 // Zero and PKCS#7 padding both occur in the wild.

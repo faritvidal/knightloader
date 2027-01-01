@@ -67,7 +67,6 @@ export function SponsorBlockRows({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={label}
               active={choiceOf(value, cat)}

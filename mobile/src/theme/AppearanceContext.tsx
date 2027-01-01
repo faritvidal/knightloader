@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance as DeviceLook, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_ACCENT,
@@ -29,11 +29,12 @@ import {
   type Shape,
   type ToneStrength,
 } from './appearance';
+import { takeSpeedUnit } from '../api/speedUnit';
 import { SYSTEM_ACCENT, resolveAccent } from './accentSource';
 import { buildLoop } from './discoLoop';
 import { useMotion } from './MotionContext';
 import { useSystemTones, watchSystemAccent } from './systemAccent';
-import { TYPE, cornersFor, inkFor, paletteFor, type Corners, type Palette } from './tokens';
+import { TYPE, cornersFor, glyphFor, inkFor, paletteFor, type Corners, type Palette } from './tokens';
 import type { FiledLook } from '../backup/settingsFile';
 
 // Where the app's look comes from, and in which order.
@@ -70,9 +71,11 @@ export interface Appearance {
   accent: string;
   /** Ink to put on the accent, computed rather than configured. */
   accentContrast: string;
-  /** The accent used as ink, on the page's own ground, at 4.5:1 in both
-   *  themes. See tokens.inkFor. */
+  /** The accent used as ink for text, on the page's own ground, at 4.5:1 in
+   *  both themes. See tokens.inkFor. */
   accentInk: string;
+  /** The accent used for a glyph or a spinner. See tokens.glyphFor. */
+  accentGlyph: string;
   /** The accent at low opacity, for a fill behind it. */
   accentSoft: string;
   /** The shape in force, for the picker that marks it. */
@@ -249,6 +252,16 @@ function followsInstance(o: Override): boolean {
 
 const AppearanceCtx = createContext<Appearance | null>(null);
 
+/** storedLook is the filed look as the provider keeps it, for a backup made
+ *  without the screen, as the watch's background pass makes one. */
+export async function storedLook(): Promise<Omit<FiledLook, 'motion'>> {
+  const [look, shelf, disco, oled] = await Promise.all(
+    [STORE_KEY, SHELF_KEY, DISCO_KEY, OLED_KEY].map((k) => AsyncStorage.getItem(k).catch(() => null)),
+  );
+  const parsed = (raw: string | null) => (raw ? { ...sanitise(JSON.parse(raw) as Override) } : null);
+  return { look: parsed(look) ?? {}, shelf: parsed(shelf), disco: disco === 'on', oled: oled === 'on' };
+}
+
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [override, setOverride] = useState<Override>({});
@@ -267,6 +280,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const steps = motionChosen === 'off' || reduced;
   const tones = useSystemTones();
   useEffect(() => watchSystemAccent(), []);
+  // Android draws the navigation bar under a Modal, and its own pickers, by
+  // this rather than by the app's colours.
+  useEffect(() => DeviceLook.setColorScheme(override.theme ?? 'auto'), [override.theme]);
 
   // Read once at start. Not awaited before the first paint: the defaults are
   // GlimStone's own, so the worst case is one frame in Sunflower before a
@@ -297,6 +313,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         /* an unreadable switch is off */
       });
+  }, []);
+
+  const setInstanceAppearance = useCallback((a: InstanceAppearance | undefined) => {
+    if (a) takeSpeedUnit(a.speedUnit);
+    setInstance(a);
   }, []);
 
   const setOled = useCallback((on: boolean) => {
@@ -421,6 +442,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       accent,
       accentContrast: contrastOn(accent),
       accentInk: inkFor(accent, dark),
+      accentGlyph: glyphFor(accent, dark),
       accentSoft: softOn(accent),
       shape,
       corners: cornersFor(shape),
@@ -498,7 +520,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
           theme: override.theme,
         });
       },
-      setInstanceAppearance: setInstance,
+      setInstanceAppearance,
       filedLook: { look: { ...override }, shelf: shelf && { ...shelf }, disco, oled },
       // Read through the same sanitiser as the stored look, since a backup is
       // a file anybody can edit.
@@ -509,7 +531,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         setOled(filed.oled);
       },
     };
-  }, [override, shelf, instance, system, persist, shelve, rainbow, walking, walk, steps, loop, disco, setDisco, oled, setOled, tones]);
+  }, [override, shelf, instance, system, persist, shelve, rainbow, walking, walk, steps, loop, disco, setDisco, oled, setOled, tones, setInstanceAppearance]);
 
   return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
 }

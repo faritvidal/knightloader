@@ -1,10 +1,12 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import {
+  Platform,
   StyleSheet,
   Text as NativeText,
   TextInput as NativeTextInput,
   View,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type TextStyle,
@@ -62,20 +64,28 @@ export function Text(props: TextProps) {
  * Focus moves the field's wash to the focus step rather than drawing a ring
  * (GlimStone's rule 14): the caret already says where the typing goes, and a
  * ring is a line this language does not draw.
+ *
+ * On Android the text is marked from here, because React Native marks it again
+ * with the first typed character, which the second one then replaces.
  */
 export function TextInput(props: TextInputProps) {
   const ready = useContext(HouseFontReady);
   const { lang } = useT();
   const { c } = useAppearance();
   const [focused, setFocused] = useState(false);
+  const native = useRef<TextInputInstance>(null);
+  const marks = Platform.OS === 'android' && props.selectTextOnFocus;
   const style = ready ? houseFont(props.style, false, lang) : props.style;
   const { shell, field } = splitField(StyleSheet.flatten(style) ?? {});
   const input = (
     <NativeTextInput
       {...props}
+      ref={native}
+      selectTextOnFocus={props.selectTextOnFocus && !marks}
       style={field}
       onFocus={(e) => {
         setFocused(true);
+        if (marks) native.current?.setSelection(0, props.value?.length ?? 0);
         props.onFocus?.(e);
       }}
       onBlur={(e) => {

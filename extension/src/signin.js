@@ -11,6 +11,27 @@
 
 const SIGNIN_LIST = '/api/sitelogins/handover';
 
+/**
+ * The sites whose session can be passed on, those of internal/sitelogin. They
+ * ship with the extension, so an instance picks among them and cannot name a
+ * domain or a cookie of its own.
+ */
+const SIGNIN_SITES = [
+  { id: 'patreon', name: 'Patreon', loginUrl: 'https://www.patreon.com/login', domains: ['patreon.com'], signIn: ['session_id'] },
+  { id: 'twitch', name: 'Twitch', loginUrl: 'https://www.twitch.tv/login', domains: ['twitch.tv'], signIn: ['auth-token'] },
+  { id: 'vimeo', name: 'Vimeo', loginUrl: 'https://vimeo.com/log_in', domains: ['vimeo.com'], signIn: ['vimeo'] },
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    loginUrl: 'https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F',
+    domains: ['youtube.com'],
+    signIn: ['SID', '__Secure-1PSID', '__Secure-3PSID', 'LOGIN_INFO'],
+  },
+];
+
+/** The sites among SIGNIN_SITES that any of the entries names. */
+const shippedSites = (entries) => SIGNIN_SITES.filter((site) => entries.some((e) => e?.id === site.id));
+
 /** What reading the sites needs: the cookies, on their own domains alone. */
 function signinAccess(sites) {
   return { permissions: ['cookies'], origins: sites.flatMap((s) => s.domains.flatMap((d) => [`https://${d}/*`, `https://*.${d}/*`])) };
@@ -20,25 +41,6 @@ function signinAccess(sites) {
 function siteOwns(site, domain) {
   const d = String(domain ?? '').toLowerCase().replace(/^\./, '');
   return site.domains.some((own) => d === own || d.endsWith(`.${own}`));
-}
-
-/**
- * Whether an instance's entry is a site this browser may read: a name, the
- * names of its sign-in cookies, and domains of at least two labels each, so
- * no entry reaches every site of a top-level domain or more.
- */
-function readableSite(site) {
-  return (
-    !!site &&
-    typeof site.id === 'string' &&
-    typeof site.name === 'string' &&
-    Array.isArray(site.signIn) &&
-    site.signIn.length > 0 &&
-    site.signIn.every((n) => typeof n === 'string' && n !== '') &&
-    Array.isArray(site.domains) &&
-    site.domains.length > 0 &&
-    site.domains.every((d) => typeof d === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))
-  );
 }
 
 /**
@@ -52,20 +54,9 @@ async function listedSites(siblings, call, reads) {
   return Promise.all(
     siblings.map(async (instance) => {
       const list = await readJSON(call, instance.instanceId, path);
-      return { instance, answered: Array.isArray(list), sites: (Array.isArray(list) ? list : []).filter(readableSite) };
+      return { instance, answered: Array.isArray(list), sites: Array.isArray(list) ? list : [] };
     }),
   );
-}
-
-/** Every site any instance lists, once, with what the permission prompt and the watcher need. */
-function allSites(lists) {
-  const byId = new Map();
-  for (const { sites } of lists) {
-    for (const s of sites) {
-      if (!byId.has(s.id)) byId.set(s.id, { id: s.id, name: s.name, loginUrl: s.loginUrl, domains: s.domains, signIn: s.signIn });
-    }
-  }
-  return [...byId.values()];
 }
 
 /** The site names as a list in the page's language, such as "Patreon, Vimeo and YouTube". */
@@ -81,7 +72,7 @@ function siteNames(sites) {
 /** The sites the group listed last, kept so a click can ask for them before anything is awaited. */
 async function storedSites() {
   const { signinSites } = await chrome.storage.local.get('signinSites');
-  return Array.isArray(signinSites) ? signinSites.filter(readableSite) : [];
+  return shippedSites(Array.isArray(signinSites) ? signinSites : []);
 }
 
 /**
@@ -96,21 +87,22 @@ async function learnSignInSites() {
 /**
  * Whether sign-ins are passed on. `wanted` is the settings switch, on unless
  * someone turned it off; `on` also needs the access to the sites, which
- * taking downloads over may already hold.
+ * taking downloads over may already hold, and in a group joined after another
+ * one a click (endGroup in group.js). `allowed` is whether someone clicked.
  */
 async function signinState(sites) {
   const { signinEnabled } = await chrome.storage.local.get('signinEnabled');
   const wanted = signinEnabled !== false;
   const list = sites ?? (await storedSites());
   let on = false;
-  if (wanted && list.length > 0) {
+  if (wanted && signinEnabled !== 'ask' && list.length > 0) {
     try {
       on = await chrome.permissions.contains(signinAccess(list));
     } catch {
       // A browser that cannot say has not granted it.
     }
   }
-  return { wanted, on, sites: list };
+  return { wanted, on, allowed: signinEnabled === true, sites: list };
 }
 
 /**
@@ -300,7 +292,7 @@ async function syncSignIns(siblings, call) {
   const told = await readableIds(await storedSites());
   let lists = await listedSites(siblings, call, told);
   if (!lists.some((l) => l.answered)) return { retry: false };
-  const sites = allSites(lists);
+  const sites = shippedSites(lists.flatMap((l) => l.sites));
   await chrome.storage.local.set({ signinSites: sites });
   // A site an instance has just begun to list waits for its own access, and
   // the others go on meanwhile. The lists went out with the sites known
@@ -329,7 +321,7 @@ async function syncSignIns(siblings, call) {
     const print = best ? await sessionPrint(site, best.cookies) : '';
 
     for (const { instance, sites: listed } of lists) {
-      const entry = listed.find((s) => s.id === site.id);
+      const entry = listed.find((s) => s?.id === site.id);
       if (!entry) continue;
       const id = instance.instanceId;
       const last = handed[id]?.[site.id];

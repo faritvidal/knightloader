@@ -57,8 +57,9 @@ expect('a connection read before two moves', currentConnection(bottich), { ...bo
 expect('a connection read between them', currentConnection({ ...attic, ...keys }), { ...attic, ...again });
 
 const t0 = 1_000_000;
-expect('the first call of a group asks', askDue(other, t0), true);
-expect('a second call soon after does not', askDue({ ...other, id: 'r4', instanceId: 'i4' }, t0 + 1000), false);
+expect('the first call of an instance asks', askDue(other, t0), true);
+expect('a second call soon after does not', askDue({ ...other, id: 'r4' }, t0 + 1000), false);
+expect('a call of another instance of the group asks', askDue({ ...other, instanceId: 'i4' }, t0 + 1000), true);
 expect('a call of another group asks', askDue({ ...other, relayKey: 'ee'.repeat(32) }, t0 + 1000), true);
 expect('a call five minutes on asks again', askDue(other, t0 + 5 * 60 * 1000), true);
 

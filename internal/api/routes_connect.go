@@ -16,10 +16,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
@@ -83,6 +85,9 @@ type ConnectInfo struct {
 	// Fingerprint is this instance's own key as the others list it while it
 	// waits for approval there, "" outside a group.
 	Fingerprint string `json:"fingerprint"`
+	// ID is the id the group knows this instance by, "" outside a group. The
+	// page puts it into the pairing codes it draws itself.
+	ID string `json:"id"`
 	// RelayKeyDropped is whether this instance was paired by a relay key
 	// typed in by hand, which the update took away, and has not paired with
 	// the phrase since.
@@ -90,6 +95,10 @@ type ConnectInfo struct {
 	// DroppedInstances names the instances that were added here by their
 	// address, which the update took away, until the owner puts the note away.
 	DroppedInstances []string `json:"droppedInstances"`
+	// OpenWords is set while the words in force are ones anybody could show
+	// before a password closed this instance, until the owner puts the note
+	// away: "fortress" for the phrase of a fortress it joined, else "group".
+	OpenWords string `json:"openWords,omitempty"`
 }
 
 type pendingDevice struct {
@@ -109,6 +118,9 @@ type groupMember struct {
 	// relay; a member can be both.
 	Direct bool `json:"direct"`
 	Relay  bool `json:"relay"`
+	// Linked is true while a link punched past the relay carries its calls
+	// over Yggdrasil.
+	Linked bool `json:"linked"`
 }
 
 type groupApp struct {
@@ -126,6 +138,8 @@ type groupApp struct {
 	// Version is what a phone said it runs on its last call, "" for one too
 	// old to say or not heard from since this server started.
 	Version string `json:"version,omitempty"`
+	// System is the Android a phone said it runs on, "" for one that did not.
+	System string `json:"system,omitempty"`
 	// Update is the version a phone heard from has to update to, "" for one
 	// that needs no update.
 	Update string `json:"update,omitempty"`
@@ -164,7 +178,7 @@ func viewOf(a *app.App) groupView {
 		if name == "" {
 			name = p.Name
 		}
-		v.members = append(v.members, groupMember{ID: p.RelayID, Name: name, Deployment: p.Deployment, Direct: p.Direct(), Relay: p.ViaRelay()})
+		v.members = append(v.members, groupMember{ID: p.RelayID, Name: name, Deployment: p.Deployment, Direct: p.Direct(), Relay: p.ViaRelay(), Linked: p.Linked()})
 	}
 	for _, m := range a.Federation.GroupMembers() {
 		v.awaiting = v.awaiting || m.Awaiting
@@ -177,7 +191,7 @@ func viewOf(a *app.App) groupView {
 			row := groupApp{ID: m.ID, Name: m.Name, Deployment: string(m.Kind), Connected: m.Online(),
 				Approved: m.State == group.StateApproved, LastSeen: m.LastSeen.Unix()}
 			if seen, ok := a.AppSeen(m.ID); ok && m.Kind == member.KindMobile {
-				row.Version, row.Update = seen.Version, app.AppUpdate(seen.Version)
+				row.Version, row.System, row.Update = seen.Version, seen.System, app.AppUpdate(seen.Version)
 			}
 			v.apps = append(v.apps, row)
 		case m.Kind == member.KindInstance && m.State == group.StateApproved && !m.Online():
@@ -206,11 +220,11 @@ func registerConnect(reg *Registry, a *app.App) {
 		func(w http.ResponseWriter, r *http.Request) {
 			// The Pairing card asks this while it is open, which is when an
 			// instance on an older release shares what it decided.
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			a.Go(func() {
+				ctx, cancel := context.WithTimeout(a.Context(), 20*time.Second)
 				defer cancel()
 				a.Federation.SyncLegacy(ctx, time.Now())
-			}()
+			})
 			writeJSON(w, connectInfo(a))
 		})
 
@@ -399,7 +413,8 @@ func registerConnect(reg *Registry, a *app.App) {
 				if !decodeJSON(w, r, &passed) {
 					return
 				}
-				if err := g.Import(group.Roster{Members: []group.Member{{ID: id, Kind: passed.Kind, Key: passed.Key, State: group.StateApproved}}}); err != nil {
+				from, _ := memberOf(r)
+				if err := a.Federation.ImportFrom(from.ID, group.Roster{Members: []group.Member{{ID: id, Kind: passed.Kind, Key: passed.Key, State: group.StateApproved}}}); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
@@ -411,7 +426,31 @@ func registerConnect(reg *Registry, a *app.App) {
 				return
 			}
 			to := olderInstances(a, id)
-			switch err := g.Approve(id); {
+			approve := func() error {
+				in := a.Federation.StillMember(id)
+				if err := g.Approve(id); err != nil || in {
+					return err
+				}
+				if err := a.Federation.NoteApprover(id, accountOf(a, r)); err != nil {
+					log.Printf("connect: could not note who let %s in: %v", id, err)
+				}
+				return nil
+			}
+			// With the sign-in off anybody gets this far, and the device stays
+			// once it is on again.
+			var err error
+			if v, ok := signin.From(r.Context()); ok && v.Via == signin.ViaNoSignIn {
+				var ran bool
+				if ran, err = lasting(a, w, r, approve); !ran {
+					return
+				}
+			} else {
+				err = admitted(a, r, approve)
+			}
+			switch {
+			case errors.Is(err, errStale):
+				http.Error(w, err.Error(), http.StatusUnauthorized)
+				return
 			case errors.Is(err, group.ErrNoSuchMember):
 				http.Error(w, err.Error(), http.StatusNotFound)
 				return
@@ -421,11 +460,6 @@ func registerConnect(reg *Registry, a *app.App) {
 			case err != nil:
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
-			}
-			if v, ok := signin.From(r.Context()); ok {
-				if err := a.Federation.NoteApprover(id, v.Account); err != nil {
-					log.Printf("connect: could not note who let %s in: %v", id, err)
-				}
 			}
 			for _, m := range g.Roster().Members {
 				if m.ID == id {
@@ -445,6 +479,16 @@ func registerConnect(reg *Registry, a *app.App) {
 				return
 			}
 			if !removeHere(w, a, id) {
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+
+	reg.Add(http.MethodDelete, "/api/connect/open-words",
+		"put away the note that anybody could read the twelve words before the first password was set",
+		func(w http.ResponseWriter, _ *http.Request) {
+			if err := a.Federation.NoteOpenWords(""); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
@@ -471,6 +515,17 @@ func registerConnect(reg *Registry, a *app.App) {
 			}
 			w.WriteHeader(http.StatusNoContent)
 		})
+}
+
+// accountOf is the account behind r: the one signed in, or the one that set up
+// the MCP client whose token r carries.
+func accountOf(a *app.App, r *http.Request) string {
+	if v, ok := signin.From(r.Context()); ok {
+		return v.Account
+	}
+	tok, _ := tokenOf(r)
+	c, _ := a.MCPClients.ByToken(tok.ID)
+	return c.Account
 }
 
 // removeHere takes member id out of the group at the owner's word: kit/group
@@ -544,33 +599,40 @@ func takePassedOn(w http.ResponseWriter, r *http.Request, a *app.App, id string)
 // nil, and opens the group again. Either way the group starts over with nobody
 // seen in it and nobody approved.
 func enterGroup(a *app.App, secret []byte) error {
+	return regroup(a, func() error { return keepGroup(a, secret) })
+}
+
+// keepGroup stores secret as this instance's group, or none with nil, with
+// nobody seen in it and nobody approved.
+func keepGroup(a *app.App, secret []byte) error {
 	stored := ""
 	joined := time.Time{}
 	if secret != nil {
 		stored = hex.EncodeToString(secret)
 		joined = time.Now()
 	}
-	return regroup(a, func() error {
-		if err := a.Accounts.Set(federation.SeedAccount, stored); err != nil {
-			return err
-		}
-		// The member key belongs to one group, so a group entered again is
-		// entered under a new key, which the members pin as a new device. In
-		// a fortress the key is also the instance's place there, which stays.
-		if fortressSecret(a) == nil {
-			if err := a.Accounts.Set(federation.MemberAccount, ""); err != nil {
+	if err := a.Accounts.Set(federation.SeedAccount, stored); err != nil {
+		return err
+	}
+	// The member key belongs to one group, so a group entered again is
+	// entered under a new key, which the members pin as a new device. In a
+	// fortress the key is also the instance's place there, which stays.
+	// Outside one, the group's phrase was its fortress, which goes with it.
+	if fortressSecret(a) == nil {
+		for _, account := range []string{federation.MemberAccount, federation.FortressGroupAccount} {
+			if err := a.Accounts.Set(account, ""); err != nil {
 				return err
 			}
 		}
-		if err := a.Accounts.Set(federation.GroupAccount, ""); err != nil {
-			return err
-		}
-		forgetPreviousPhrase(a)
-		// No relay mode is written: an unset mode already resolves to the
-		// project relay, and writing one would stop RelayModeOf from
-		// inferring "own" from a typed address.
-		return a.Federation.SetJoined(joined)
-	})
+	}
+	if err := a.Accounts.Set(federation.GroupAccount, ""); err != nil {
+		return err
+	}
+	forgetPreviousPhrase(a)
+	// No relay mode is written: an unset mode already resolves to the
+	// project relay, and writing one would stop RelayModeOf from inferring
+	// "own" from a typed address.
+	return a.Federation.SetJoined(joined)
 }
 
 // refuseGroupChange answers a failed join or activation and reports whether
@@ -593,10 +655,11 @@ func refuseGroupChange(w http.ResponseWriter, err error) bool {
 // tells them so for a while (see retired_group.go). It reports whether there
 // was a group to leave.
 func renewGroup(a *app.App) (bool, error) {
-	if seed, _ := a.Accounts.Get(federation.SeedAccount); seed == "" {
+	old := groupSecret(a)
+	if old == nil {
 		return false, nil
 	}
-	if err := retireGroup(a, time.Now()); err != nil {
+	if err := retireGroup(a, old, time.Now()); err != nil {
 		log.Printf("connect: the devices of the group left at the reset will not hear why: %v", err)
 	}
 	secret, _, err := phrase.New()
@@ -606,15 +669,31 @@ func renewGroup(a *app.App) (bool, error) {
 	return true, enterGroup(a, secret)
 }
 
-// phraseQR is the QR code for the app, naming the relay this instance dials
-// when that is its own (relay.PairingCode).
+// phraseQR is the QR code for the app, naming this instance, which the device
+// that scans it trusts first, and the relay it dials when that is its own
+// (relay.PairingCode).
 func phraseQR(a *app.App, words string) *QRMatrix {
+	if id := memberKey(a); id != nil {
+		words += "\n" + idDigits(id.ID())
+	}
 	cfg := a.Settings.Get()
 	own := ""
 	if cfg.RelayModeOf() == settings.RelayModeOwn {
 		own = cfg.RelayURL
 	}
 	return renderQR(relay.PairingCode(words, own))
+}
+
+// idDigits writes the hex id of an instance with three digits for each byte.
+// An app that knows no such id drops a word of digits alone and still reads the
+// twelve words.
+func idDigits(id string) string {
+	raw, _ := hex.DecodeString(id)
+	var b strings.Builder
+	for _, x := range raw {
+		fmt.Fprintf(&b, "%03d", x)
+	}
+	return b.String()
 }
 
 func connectInfo(a *app.App) ConnectInfo {
@@ -647,6 +726,11 @@ func connectInfo(a *app.App) ConnectInfo {
 		joinedAgo = max(int64(now.Sub(st.JoinedAt).Seconds()), 0)
 	}
 
+	id := ""
+	if key := memberKey(a); key != nil {
+		id = key.ID()
+	}
+
 	return ConnectInfo{
 		Active:           secretHex != "",
 		Connected:        a.Federation.RelayConnected(),
@@ -665,9 +749,23 @@ func connectInfo(a *app.App) ConnectInfo {
 		Pending:          v.pending,
 		Awaiting:         v.awaiting,
 		Fingerprint:      ownFingerprint(a),
+		ID:               id,
 		RelayKeyDropped:  st.RelayKeyDropped,
 		DroppedInstances: append([]string{}, st.DroppedInstances...),
+		OpenWords:        openWords(a, st),
 	}
+}
+
+// openWords is ConnectInfo.OpenWords for an instance whose group stands at st.
+func openWords(a *app.App, st federation.GroupState) string {
+	secret, own := heldPhrase(a)
+	switch {
+	case secret == nil || !closed(a) || st.OpenWords != federation.Domain.GroupKey(secret):
+		return ""
+	case own:
+		return "group"
+	}
+	return "fortress"
 }
 
 // deviceDecision is what an approval carries when it is passed on: the key

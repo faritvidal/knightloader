@@ -19,6 +19,11 @@ describe('task refusals', () => {
     expect(taskRefusal(await refusal(r), t)).toBe('task.restart.nzbGone show.mkv');
   });
 
+  it('says that the folder for the unpacked files overlaps the watch folder', () => {
+    const e = new ApiError('the watch folder overlaps', 'pathProblem.watchOverlap', { watch: '/watch', dir: '/watch/films' }, 400);
+    expect(taskRefusal(e, t)).toMatch(/^settings\.pathProblem\.watchOverlap/);
+  });
+
   it('leaves a refusal without a known code to the server sentence', () => {
     expect(taskRefusal(new ApiError('no such task'), t)).toBeNull();
   });

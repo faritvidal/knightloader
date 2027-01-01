@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  ConfirmButton,
   EmptyState,
-  IconBadge,
   Modal,
   NumberInput,
   SectionTitle,
@@ -27,6 +27,7 @@ import { withBase } from '../../../lib/basePath';
 import { MEDIA_SERVERS } from '../../../lib/mediaServers';
 import { RateInput } from '../../../components/RateInput';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   connectWS,
   deletePlaybackServer,
@@ -174,12 +175,12 @@ function PlaybackPanel({
   onPlayback: (fields: Partial<PlaybackSettings>) => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [view, setView] = useState<PlaybackView | null>(null);
   const [queue, setQueueState] = useState<QueueState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [confirming, setConfirming] = useState<PlaybackServer | null>(null);
 
   const reload = useCallback(() => {
     void fetchPlayback().then(setView, () => {
@@ -351,13 +352,18 @@ function PlaybackPanel({
                     run={() => test(s)}
                     resetKey={s.url}
                   />
-                  <IconBadge
+                  <ConfirmButton
+                    verb="delete"
+                    label={t('settings.playback.delete')}
                     icon={<IconTrash width={16} height={16} />}
                     hue={i}
-                    title={t('settings.playback.delete')}
-                    aria-label={`${t('settings.playback.delete')} · ${s.name || KIND_NAMES[s.kind]}`}
+                    compact={compact}
                     disabled={busy}
-                    onClick={() => setConfirming(s)}
+                    onConfirm={() =>
+                      void run(async () => {
+                        await deletePlaybackServer(s.id);
+                      })
+                    }
                   />
                 </div>
                 <p dir="auto" className="text-meta text-stone-textMuted">
@@ -417,43 +423,6 @@ function PlaybackPanel({
         />
       )}
 
-      {confirming && (
-        <Modal
-          title={t('settings.playback.delete')}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('common.cancel')}
-                disabled={busy}
-                onClick={() => setConfirming(null)}
-              />
-              <Button
-                icon={<IconTrash />}
-                kind="secondary"
-                disabled={busy}
-                onClick={() => {
-                  const id = confirming.id;
-                  setConfirming(null);
-                  void run(async () => {
-                    await deletePlaybackServer(id);
-                  });
-                }}
-              >
-                {t('settings.playback.delete')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-textSub">
-            {t('settings.playback.deleteConfirm', { name: confirming.name || KIND_NAMES[confirming.kind] })}
-          </p>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -528,7 +497,6 @@ function ServerWindow({
     return (
       <Modal
         title={t('settings.playback.add')}
-        hint={t('settings.playback.kindHint')}
         wide
         onClose={onClose}
         footer={
@@ -552,8 +520,8 @@ function ServerWindow({
   }
   return (
     <Modal
+      logo={{ id: kind, name: KIND_NAMES[kind], mark: <MediaMark kind={kind} size={52} lit />, paint: LOGOS.get(kind) }}
       title={draft.id ? draft.name || KIND_NAMES[kind] : KIND_NAMES[kind]}
-      wide
       height="capped"
       closeOnBackdrop={false}
       onClose={onClose}
@@ -580,10 +548,6 @@ function ServerWindow({
       }
     >
       <div data-new="picker-form" className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <MediaMark kind={kind} size={36} />
-          <p className="text-sm text-stone-textSub">{t(TOKEN_HINTS[kind])}</p>
-        </div>
         <SettingRow control="long" label={t('settings.playback.name')} hint={t('settings.playback.nameHint')}>
           <TextInput
             dir="auto"

@@ -1,10 +1,9 @@
-// The windows for naming, renaming and deleting a saved view.
+// The window for naming and renaming a saved view.
 import { useState } from 'react';
 import { useT } from '../lib/i18n';
-import { IconClose, IconSave, IconTrash } from '../lib/icons';
+import { IconClose, IconSave } from '../lib/icons';
 import { Button, Modal, TextInput } from './ui';
 import { MAX_VIEW_NAME } from '../lib/savedViews';
-import type { SavedView } from '../lib/listNarrowing';
 import { SettingRow } from '../pages/settings/controls';
 
 /**
@@ -42,6 +41,7 @@ export function ViewNameDialog({
 
   return (
     <Modal
+      art="view"
       title={title}
       closeOnBackdrop={false}
       onClose={onClose}
@@ -49,7 +49,6 @@ export function ViewNameDialog({
         <>
           {/* The forward button ends the row, so the refusal goes first. */}
           {refusal && <span dir="auto" className="min-w-0 text-sm text-statusFail">{refusal}</span>}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button icon={<IconSave />} disabled={blocked} onClick={() => onConfirm(clean)}>
             {overwrites ? t('views.overwriteConfirm') : t('views.saveConfirm')}
@@ -69,40 +68,6 @@ export function ViewNameDialog({
           }}
         />
       </SettingRow>
-    </Modal>
-  );
-}
-
-/**
- * ViewDeleteDialog confirms deleting a view. It cannot be muted, since the
- * delete is neither undoable nor frequent enough to be tedious.
- */
-export function ViewDeleteDialog({
-  view,
-  onConfirm,
-  onClose,
-}: {
-  view: SavedView;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  const { t } = useT();
-  return (
-    <Modal
-      title={t('views.deleteTitle', { name: view.name })}
-      onClose={onClose}
-      footer={
-        <>
-          <span className="flex-1" />
-          <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
-          {/* Neutral rather than red; the body text carries the warning. */}
-          <Button kind="secondary" icon={<IconTrash />} onClick={onConfirm}>
-            {t('views.deleteConfirm')}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-stone-textSub">{t('views.deleteBody')}</p>
     </Modal>
   );
 }

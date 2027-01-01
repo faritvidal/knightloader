@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/crawler"
 	"github.com/junkerderprovinz/knightloader/internal/store"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
@@ -98,6 +99,7 @@ func (f *fakeClipboard) close() { f.closed = true }
 type delivery struct {
 	target string
 	links  []string
+	asked  bool
 }
 
 type watchRig struct {
@@ -108,6 +110,7 @@ type watchRig struct {
 	background bool
 	sent       []delivery
 	created    []string
+	held       []string
 	err        error
 	outcomes   []clipOutcome
 	// leases and leaves are the targets each lease call went to.
@@ -128,9 +131,9 @@ func newWatchRig() *watchRig {
 			r.clip.closed = false
 			return r.clip, r.background
 		},
-		deliver: func(_ context.Context, target string, links []string) ([]string, error) {
-			r.sent = append(r.sent, delivery{target, links})
-			return r.created, r.err
+		deliver: func(_ context.Context, target string, links []string, asked bool) ([]string, []string, error) {
+			r.sent = append(r.sent, delivery{target, links, asked})
+			return r.created, r.held, r.err
 		},
 		report: func(o clipOutcome) { r.outcomes = append(r.outcomes, o) },
 		lease: func(_ context.Context, target string) bool {
@@ -175,9 +178,69 @@ func TestClipWatchSendsOnlyNewLinks(t *testing.T) {
 	r.copy("the file is at https://host.example/new, my pin is 1234")
 	r.copy("the file is at https://host.example/new, my pin is 1234")
 	r.copy("no link here")
-	want := []delivery{{"nas", []string{"https://host.example/new,"}}}
+	want := []delivery{{target: "nas", links: []string{"https://host.example/new,"}}}
 	if !reflect.DeepEqual(r.sent, want) {
 		t.Fatalf("sent %v, want %v", r.sent, want)
+	}
+}
+
+func TestClipWatchSkipsATextFarLongerThanALinkList(t *testing.T) {
+	r := newWatchRig()
+	r.settings.On = true
+	r.copy("before")
+	r.copy(strings.Repeat("https://host.example/a\n", clipTextMax/20))
+	if len(r.sent) != 0 {
+		t.Fatalf("%d links were sent from an oversized text", len(r.sent[0].links))
+	}
+	r.copy("https://host.example/a")
+	if len(r.sent) != 1 {
+		t.Errorf("%d deliveries after the next copied link, want 1", len(r.sent))
+	}
+}
+
+// stuckCrawler answers only once its request is called off.
+type stuckCrawler struct {
+	crawler.Crawler
+	asked chan struct{}
+}
+
+func (c stuckCrawler) Crawl(ctx context.Context, _ string) ([]crawler.Result, error) {
+	c.asked <- struct{}{}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestQuittingEndsADeliveryUnderWay(t *testing.T) {
+	a, err := app.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.Close() })
+	c := stuckCrawler{Crawler: a.Crawler, asked: make(chan struct{}, 1)}
+	a.Crawler = c
+	r := newWatchRig()
+	r.settings.On = true
+	r.w.deliver = func(ctx context.Context, target string, links []string, asked bool) ([]string, []string, error) {
+		return deliverLinks(ctx, a, target, links, asked)
+	}
+	r.copy("before")
+	go r.copy("http://203.0.113.9/one\nhttp://203.0.113.9/two")
+	select {
+	case <-c.asked:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the copied link was never looked at")
+	}
+
+	stopped := make(chan struct{})
+	go func() {
+		a.CallOff()
+		r.w.stop()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("quitting waits for the copied links to be worked through")
 	}
 }
 
@@ -213,6 +276,24 @@ func TestClipWatchReportsEachOutcome(t *testing.T) {
 		{Kind: "staged", N: 1, Host: "host.example"},
 		{Kind: "none"},
 		{Kind: "failed", Reason: "nas unreachable"},
+	}
+	if !reflect.DeepEqual(r.outcomes, want) {
+		t.Fatalf("reported %v, want %v", r.outcomes, want)
+	}
+}
+
+func TestClipWatchReportsTheLinksThatWaitForAnAnswer(t *testing.T) {
+	r := newWatchRig()
+	r.settings.On = true
+	r.copy("")
+	r.held = []string{"http://192.168.1.1/b"}
+	r.copy("https://host.example/a http://192.168.1.1/b")
+	r.created = nil
+	r.copy("http://192.168.1.1/b")
+	want := []clipOutcome{
+		{Kind: "staged", N: 1, Host: "host.example"},
+		{Kind: "held", Links: r.held},
+		{Kind: "held", Links: r.held},
 	}
 	if !reflect.DeepEqual(r.outcomes, want) {
 		t.Fatalf("reported %v, want %v", r.outcomes, want)
@@ -458,7 +539,6 @@ func TestClipWatchLeasesWithThePeerItSendsTo(t *testing.T) {
 
 func newClipApp(t *testing.T) *app.App {
 	t.Helper()
-	t.Setenv("KL_JD", "")
 	a, err := app.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -496,19 +576,59 @@ func TestThePopupIsOnUntilThePageSwitchesItOff(t *testing.T) {
 
 func TestDeliverLinksStagesOnThisInstance(t *testing.T) {
 	a := newClipApp(t)
-	added, err := deliverLinks(context.Background(), a, "", []string{"https://host.example/file.bin"})
+	added, _, err := deliverLinks(context.Background(), a, "", []string{"https://host.example/file.bin"}, false)
 	if err != nil || !reflect.DeepEqual(added, []string{"https://host.example/file.bin"}) {
 		t.Fatalf("staged %v, err %v", added, err)
 	}
-	added, err = deliverLinks(context.Background(), a, "", []string{"https://host.example/file.bin"})
+	added, _, err = deliverLinks(context.Background(), a, "", []string{"https://host.example/file.bin"}, false)
 	if err != nil || len(added) != 0 {
 		t.Fatalf("the same link again staged %v, err %v", added, err)
 	}
 }
 
+func TestDeliverLinksHoldsAMagnetUntilSomebodyIsAsked(t *testing.T) {
+	a := newClipApp(t)
+	magnet := []string{"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}
+	added, held, err := deliverLinks(context.Background(), a, "", magnet, false)
+	if err != nil || len(added) != 0 || !reflect.DeepEqual(held, magnet) {
+		t.Fatalf("staged %v and held %v, err %v", added, held, err)
+	}
+	added, held, err = deliverLinks(context.Background(), a, "", magnet, true)
+	if err != nil || !reflect.DeepEqual(added, magnet) || len(held) != 0 {
+		t.Fatalf("after the yes: staged %v and held %v, err %v", added, held, err)
+	}
+}
+
+func TestDeliverLinksReadsTheAnswerOfOldAndNewPeers(t *testing.T) {
+	for _, tc := range []struct {
+		answer string
+		held   []string
+	}{
+		{`[{"url":"https://host.example/a"}]`, nil},
+		{`{"tasks":[{"url":"https://host.example/a"}],"listed":[],"opening":[]}`, nil},
+		{`{"tasks":[{"url":"https://host.example/a"}],"listed":[],"opening":[],"held":["http://192.168.1.1/b"]}`, []string{"http://192.168.1.1/b"}},
+	} {
+		var sent struct{ Clipboard bool }
+		peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+			_, _ = io.WriteString(w, tc.answer)
+		}))
+		a := newClipApp(t)
+		a.Federation.SetGroup(servedMember{url: peer.URL})
+		added, held, err := deliverLinks(context.Background(), a, nasID, []string{"https://host.example/a"}, false)
+		peer.Close()
+		if err != nil || !reflect.DeepEqual(added, []string{"https://host.example/a"}) || !reflect.DeepEqual(held, tc.held) {
+			t.Errorf("%s: added %v and held %v, err %v", tc.answer, added, held, err)
+		}
+		if !sent.Clipboard {
+			t.Error("the peer was not told that nobody was asked")
+		}
+	}
+}
+
 func TestDeliverLinksRefusesAnUnknownPeer(t *testing.T) {
 	a := newClipApp(t)
-	if _, err := deliverLinks(context.Background(), a, "nowhere", []string{"https://host.example/a"}); err == nil {
+	if _, _, err := deliverLinks(context.Background(), a, "nowhere", []string{"https://host.example/a"}, false); err == nil {
 		t.Fatal("an unknown peer took the links")
 	}
 }

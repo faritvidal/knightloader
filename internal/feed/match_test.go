@@ -13,7 +13,7 @@ type lengths struct {
 	asked []string
 }
 
-func (l *lengths) Duration(_ context.Context, link string) (time.Duration, error) {
+func (l *lengths) Duration(_ context.Context, _, link string) (time.Duration, error) {
 	l.asked = append(l.asked, link)
 	d, ok := l.of[link]
 	if !ok {

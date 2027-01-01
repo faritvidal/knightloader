@@ -1,6 +1,6 @@
 // Package app wires the store, engine, resolver registry and WebSocket hub into
-// one coordinator. It owns task state; a download backend (the Gopeed engine or
-// headless JD) reports changes, the app persists them and broadcasts them.
+// one coordinator. It owns task state; a download backend reports changes, the
+// app persists them and broadcasts them.
 //
 // The package is split by subject: this file holds the App and its lifecycle,
 // app_links.go the way a link becomes a task, app_queue.go the wait queue,
@@ -16,7 +16,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
 	"log"
 	"net/http"
 	"net/netip"
@@ -27,6 +26,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
 
 	"github.com/junkerderprovinz/knightloader/internal/access"
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -50,7 +51,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
-	"github.com/junkerderprovinz/knightloader/internal/jre"
+	"github.com/junkerderprovinz/knightloader/internal/lockbox"
 	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/mcpclient"
 	"github.com/junkerderprovinz/knightloader/internal/mediahook"
@@ -65,7 +66,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
@@ -77,6 +77,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
 	"github.com/junkerderprovinz/knightloader/internal/store"
 	"github.com/junkerderprovinz/knightloader/internal/throttle"
@@ -87,8 +88,8 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/signin"
 )
 
-// backend is a download backend: the embedded Gopeed engine or headless JD.
-// Both report progress through the app's onUpdate callback.
+// backend is a download backend, such as the embedded Gopeed engine. Every
+// backend reports progress through the app's onUpdate callback.
 type backend interface {
 	Download(taskID, url string, headers map[string]string, conns int)
 	Pause(taskID string)
@@ -160,6 +161,11 @@ type App struct {
 	// Reconnector asks the router for a new public address, which is the only
 	// thing that lifts a hoster limit keyed to the one this box has.
 	Reconnector *reconnect.Reconnector
+	// reconnectedAt is the last reconnect a download's limit led to, and
+	// reconnectedFor the same per host until a download from it finishes.
+	// Guarded by mu.
+	reconnectedAt  time.Time
+	reconnectedFor map[string]time.Time
 
 	// ClipWatch is the clipboard watchers sending their links here, so a watch
 	// switched on anywhere in the group can name the others.
@@ -201,12 +207,15 @@ type App struct {
 	// app_appkey.go).
 	AppKey *appkey.Key
 
-	// BackupLock is the password the automatic backups and the fortress
-	// export lock the secrets with.
+	// Box keeps AppKey and ties it to the passwords (app_lockbox.go). It is
+	// nil in an app opened with New or NewWithKey.
+	Box *lockbox.Box
+
+	// BackupLock is what every backup is locked with.
 	BackupLock *backup.Lock
 
-	// MasterLock is the desktop app's master password, which locks the
-	// window and the API; nil on a server.
+	// MasterLock locks the desktop app's window and API with the app's
+	// password; nil on a server.
 	MasterLock *masterkey.Guard
 
 	// RequestExit is how the quit, restart and restore routes ask whatever
@@ -238,14 +247,6 @@ type App struct {
 	// starts the version UpdateReady names. It returns false when a shutdown
 	// is already under way.
 	RestartIntoUpdate func() bool
-	// RetryJDSetup, set on the desktop build only, sets up its own
-	// JDownloader again after a try that failed.
-	RetryJDSetup func() error
-	// SwitchJava, set on the desktop build only, restarts its own JD on the
-	// Java runtime the weekly update fetched, or on the old one again, with
-	// ErrJavaRefused, when JD does not start on the new one.
-	SwitchJava func(ctx context.Context) error
-
 	// RequestSuspend, set on the desktop build only, puts the machine to sleep
 	// for the end-of-queue "suspend" action. The per-OS calls live in
 	// desktop/power_*.go.
@@ -311,17 +312,11 @@ type App struct {
 	// the network and every backendFor would wait with it.
 	rewireMu sync.Mutex
 
-	jd    backend // headless-JD backend, nil unless KL_JD is set and reachable
 	ytdlp backend // yt-dlp media backend, nil unless the yt-dlp binary is present
 	// ytdlpRuns is the one yt-dlp backend, which ytdlp is while the binary
 	// runs. Every rewire keeps it, since the downloads it started are paused
 	// and removed through it.
 	ytdlpRuns *ytdlp.Backend
-	// jdRuns is the one JD backend for the address in jdRunsBase, which jd is
-	// while JD answers. A rewire keeps it for the same reason as ytdlpRuns:
-	// its pollers follow the downloads it started.
-	jdRuns     *jd.Backend
-	jdRunsBase string
 	// torbox is the default TorBox account's backend, nil unless configured.
 	// Every TorBox account is also in debrid under its slot id, which
 	// backendFor reads first, so this only answers for a task recorded as the
@@ -358,6 +353,9 @@ type App struct {
 	proxy *netproxy.Server // loopback proxy the engine downloads through
 	// vpnProxy is the loopback proxy into the VPN tunnel (app_vpn.go).
 	vpnProxy *netproxy.Server
+	// ytdlpProxy is the loopback proxy every run of yt-dlp goes through
+	// (app_ytdlp_way.go).
+	ytdlpProxy *netproxy.Server
 	// torrentProxy is the SOCKS5 proxy into the VPN tunnel that qBittorrent
 	// goes through while torrents go through the VPN (app_vpn.go).
 	torrentProxy *socks5.Server
@@ -365,8 +363,15 @@ type App struct {
 	// last ran.
 	torrentsVPN atomic.Bool
 	usenetDial  *usenetDialer
+	// probesWaiting counts the yt-dlp look-ups waiting for a slot.
+	probesWaiting atomic.Int32
+
+	// vpnApply lets one applyVPN run at a time.
+	vpnApply sync.Mutex
 	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
 	usenetVPN atomic.Bool
+	// hostersVPN and ytdlpVPN are the same for hosters and yt-dlp.
+	hostersVPN, ytdlpVPN atomic.Bool
 	// cnlContainer is set while a container posted through Click'n'Load is
 	// being opened.
 	cnlContainer atomic.Bool
@@ -376,6 +381,8 @@ type App struct {
 	// behind a save whose Apply is probing a share.
 	wmu     sync.Mutex
 	watcher atomic.Pointer[watch.Watcher]
+	// watchOverlaps is what applyWatchFolders last found (see WatchOverlaps).
+	watchOverlaps atomic.Pointer[[]settings.WatchOverlap]
 
 	// fmu guards feeds, the RSS/Atom subscriptions. It is separate from wmu
 	// because applyWatchFolders probes shares and applyFeeds reads the store,
@@ -440,6 +447,9 @@ type App struct {
 	// evaluated against, so a stop made at 03:00 is still in force when a window
 	// ends at 06:00 instead of being lifted by it.
 	manualHalt bool
+	// scriptHalt marks a manualHalt a script made, which a script may lift
+	// again. Every other write to manualHalt clears it.
+	scriptHalt bool
 	// budget is the speed limit shared out between the backends (see
 	// app_budget.go).
 	budget budget
@@ -529,7 +539,7 @@ type App struct {
 	movedFiles map[string]bool
 	// startNow holds the links "Start now" was pressed for, until their
 	// download ends or somebody pauses, resumes or removes them. They alone
-	// leave a stopped queue, as a forced start does in JDownloader. Forced
+	// leave a stopped queue. Forced
 	// cannot say it, since it is stored: a queue held at boot or by the hard
 	// stop would let every forced link out.
 	startNow map[string]bool
@@ -544,7 +554,7 @@ type App struct {
 	// benchSiteLocked). Under mu.
 	siteBench map[serviceSite]siteBan
 	// quotaHold is a host whose own daily allowance is spent, keyed by its
-	// canonical site. Its own client and JDownloader wait until the time;
+	// canonical site. Its own client waits until the time;
 	// other hosts are not in the map. Under mu.
 	quotaHold map[string]ownQuota
 	// quotaResumed is a host whose downloads were put back once this process
@@ -585,12 +595,6 @@ type App struct {
 	// mediaToolsState describes yt-dlp and ffmpeg on this machine
 	// (app_mediatools.go). It is built on first use.
 	mediaToolsState
-	// jdUpdateState is how the automatic JDownloader update reaches JD
-	// (app_jdupdate.go).
-	jdUpdateState
-	// javaUpdateState is the weekly update of the desktop build's Java
-	// runtime (app_jreupdate.go).
-	javaUpdateState
 	// componentsState is when each component was last asked after, and
 	// how far Update now has come (app_components.go).
 	componentsState
@@ -599,9 +603,8 @@ type App struct {
 	// crossSeedState seeds finished torrents on more trackers
 	// (app_crossseed.go).
 	crossSeedState
-	// jdSetupState is why the desktop build has no JDownloader of its own
-	// yet (app_jdsetup.go).
-	jdSetupState
+	// resealing lets one Reseal run at a time.
+	resealing sync.Mutex
 	// autoBackup is the backup schedule's run in this process
 	// (app_backup.go).
 	autoBackup autoBackupRunner
@@ -628,6 +631,8 @@ type App struct {
 	// (app_browsercheck.go).
 	browserCheckOnce sync.Once
 	browserChecks    *browsercheck.Transport
+	// browserCheckWindow is the window it reads them in, nil without a browser.
+	browserCheckWindow atomic.Pointer[signinbrowser.Manager]
 }
 
 // New opens the app in dataDir without an app key.
@@ -638,12 +643,20 @@ func New(dataDir string) (*App, error) {
 // NewWithKey opens the app in dataDir, sealing its secrets with key when key
 // is not nil.
 func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
+	return open(dataDir, key, nil)
+}
+
+// open opens the app in dataDir. box is nil for a key without a lockbox.
+func open(dataDir string, key *appkey.Key, box *lockbox.Box) (*App, error) {
 	noteKeyFailures(dataDir, key)
 	if err := keepCopiesBeforeSealing(dataDir, key); err != nil {
 		return nil, err
 	}
 	removeBackupSnapshots(dataDir)
-	st, err := store.OpenWithKey(filepath.Join(dataDir, "knightloader.db"), key)
+	if err := resealAtStart(dataDir, logDir(dataDir)); err != nil {
+		return nil, err
+	}
+	st, err := store.OpenWithKey(filepath.Join(dataDir, databaseFile), key)
 	if err != nil {
 		return nil, err
 	}
@@ -695,10 +708,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.updateDeno = func(ctx context.Context, dataDir string) (mediatools.DenoRecord, bool, error) {
 		return mediatools.UpdateDeno(ctx, dataDir, nil)
 	}
-	a.checkJD, a.restartJD = a.CheckJDUpdate, restartJDForUpdate
 	a.initQBit()
-	a.latestJava = func(ctx context.Context) (*jre.Release, error) { return jre.Latest(ctx, jre.AdoptiumAPI) }
-	a.stageJava = func(ctx context.Context, rel *jre.Release) error { return jre.Stage(ctx, a.DataDir, rel) }
 	// Every outbound client comes from internal/httpx, so proxy, user agent,
 	// redirect rule and pooling are one policy. Each subsystem gets its own
 	// client so a router holding connections open cannot starve a crawl.
@@ -706,9 +716,6 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.Probe = httpx.New(httpx.Options{Timeout: probeTimeout, Class: httpx.ClassHosters})
 	a.DebridDrive = a.newDebridDrive()
 	a.ctx, a.cancel = context.WithCancel(context.Background())
-	// JD fetches every hoster on its plugin list, in free mode without a
-	// login, so a plain GET leaves those to it as well.
-	a.claims.hosters.Consult(jd.FileHoster)
 	a.Registry.Register(resolver.Direct{Leave: a.claims.pageOnly})
 	a.Registry.Register(resolver.HTTPFallback{Leave: a.claims.pageOnly})
 	// Torrents need no account, so unlike the resolvers in app_accounts.go this
@@ -744,6 +751,8 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		// gateway and the address check are all reached over the line being
 		// reconnected, never through an operator's HTTP_PROXY.
 		HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
+		// A gateway may only be asked at the address it was found at.
+		Gateway: httpx.New(httpx.Options{Proxy: httpx.NoProxy, MaxRedirects: -1}),
 	})
 	if err != nil {
 		st.Close()
@@ -816,14 +825,21 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	}
 	a.MCPClients = mcpClients
 
+	// A nil *lockbox.Box in the interface would count as codes.
+	var codes signin.RecoveryCodes
+	if box != nil {
+		codes = box
+	}
 	access.RemoveResetCode(dataDir)
 	signIn, err := access.Open(context.Background(), access.Options{
 		Dir: dataDir, Store: st, AppKey: key, Tokens: tokens, MCP: mcpClients,
-		Public:  a.publicURL,
-		Base:    buildinfo.BasePath,
-		Proxies: func() []netip.Prefix { return a.Settings.Get().TrustedProxyPrefixes() },
-		Ended:   a.signInEnded,
-		Logger:  access.Logger(dataDir, access.Console(buildinfo.Deployment == "desktop")),
+		Public:   a.publicURL,
+		Base:     buildinfo.BasePath,
+		Proxies:  func() []netip.Prefix { return a.Settings.Get().TrustedProxyPrefixes() },
+		Ended:    a.signInEnded,
+		Codes:    codes,
+		Password: a.passwordUsed,
+		Logger:   access.Logger(dataDir, access.Console(buildinfo.Deployment == "desktop")),
 	})
 	if err != nil {
 		st.Close()
@@ -849,13 +865,17 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		return nil, err
 	}
 	a.Scripts = scripts
-	a.applyModuleSwitches(cfg.Get())
+	if err := a.retireAutomationSwitches(); err != nil {
+		st.Close()
+		return nil, err
+	}
 
 	// After the bus and the credential store, both of which it needs.
 	a.startMediaHooks()
 	a.startAfterDownload()
 
 	a.switchOffUnorderedSolvers()
+	mediatools.UseSystem(a.SystemPrograms())
 	a.rewireBackends()
 	a.applyWatchFolders(cfg.Get())
 	// At boot as well as on save, so an enabled log file is written from the
@@ -974,6 +994,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.resumeSeeding()
 	a.startCrossSeed(cfg.Get().Torrent.CrossSeed)
 	a.settleRetiredImport()
+	a.spawn(func() { removeRetiredDirs(dataDir) })
+	if a.SystemPrograms() {
+		a.spawn(a.removeOwnPrograms)
+	}
 	// idleAction would otherwise see an empty queue and arm its countdown.
 	a.idleAction.Start()
 	// Feeds come up after a.dupes is seeded, unlike drop folders: a poller
@@ -1156,6 +1180,15 @@ func (a *App) SelfServeHandler() http.Handler {
 	return a.selfServe
 }
 
+// CallOff ends the requests and the background work under way and leaves the
+// rest of the shutdown to Close, for a caller that first has to wait for work
+// it gave the app.
+func (a *App) CallOff() {
+	if a.cancel != nil {
+		a.cancel()
+	}
+}
+
 // Close shuts the app down. It waits for the goroutines this package owns, the
 // intake watcher, the feed runner and the schedule runner, whose Close blocks
 // on an in-flight Apply.
@@ -1174,9 +1207,7 @@ func (a *App) Close() error {
 	a.closeMu.Lock()
 	a.closing = true
 	a.closeMu.Unlock()
-	if a.cancel != nil {
-		a.cancel()
-	}
+	a.CallOff()
 	a.stopQuotaReleases()
 	// After the releases stop, or one could write the holds back unmarked.
 	a.markQuotaWaits()
@@ -1260,6 +1291,9 @@ func (a *App) Close() error {
 	}
 	if a.SignIn != nil {
 		_ = a.SignIn.Close()
+	}
+	if a.Box != nil {
+		a.Box.Wait()
 	}
 	return a.Store.Close()
 }
@@ -1358,8 +1392,8 @@ func (a *App) defaultDir() string {
 
 // InsideDownloadFolders reports whether dir lies in the download folder or in
 // a category's folder, the places downloads go without anybody picking one.
-// A template counts by its fixed part, and a ".." anywhere in it is outside,
-// since a placeholder in front of one decides where it climbs to.
+// A ".." anywhere in it is outside, since a placeholder in front of one decides
+// where it climbs to.
 func (a *App) InsideDownloadFolders(dir string) bool {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
@@ -1368,14 +1402,7 @@ func (a *App) InsideDownloadFolders(dir string) bool {
 	if !filepath.IsAbs(dir) || slices.Contains(strings.FieldsFunc(dir, isSlash), "..") {
 		return false
 	}
-	want := filepath.Clean(settings.FixedPrefix(dir))
-	for _, root := range a.DownloadFolders() {
-		rel, err := filepath.Rel(filepath.Clean(settings.FixedPrefix(root)), want)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.DownloadFolders(), func(root string) bool { return settings.InsideTemplate(root, dir) })
 }
 
 // DownloadFolders are the folders InsideDownloadFolders measures against, the
@@ -1428,11 +1455,6 @@ func hostOf(raw string) string {
 	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 }
 
-// speedLimiter is implemented by backends that can apply a live rate limit.
-type speedLimiter interface {
-	SetSpeedLimit(bytesPerSec int64) error
-}
-
 // titleProber is implemented by a backend that can look up a link's name and
 // available formats without downloading it, the yt-dlp counterpart to the
 // collector's HEAD probe (analyze). It is optional because other backends learn
@@ -1442,8 +1464,8 @@ type titleProber interface {
 }
 
 // ApplySettings persists new settings and applies what can change at runtime:
-// raised limits dispatch waiting tasks immediately, the JD limit is pushed
-// live, and yt-dlp picks the limit up on its next spawn. The embedded engine
+// raised limits dispatch waiting tasks immediately, and yt-dlp picks the limit
+// up on its next spawn. The embedded engine
 // has no rate-limit API (Gopeed v1.9.x), so it is metered through the
 // loopback proxy instead.
 func (a *App) ApplySettings(s settings.Settings) (settings.Settings, error) {
@@ -1491,10 +1513,10 @@ func (a *App) afterSettingsChange() {
 	a.applyLogFile(applied.LogFile)
 	a.applyConnections(applied)
 	a.applyTorrentConfig(applied.Torrent)
-	a.applyQBitVersion(applied.Torrent.EngineVersion)
+	a.applyQBit(applied)
+	a.applySystemPrograms()
 	a.applyCrossSeed(applied.Torrent.CrossSeed, false)
 	a.applyQuiet(applied)
-	a.applyModuleSwitches(applied)
 	// The Usenet servers and the priority card that ranks them against the
 	// debrid services are both in the document.
 	a.rewireUsenet()
@@ -1542,19 +1564,6 @@ func (a *App) OnSettingsSaved(fn func(settings.Settings)) {
 	a.hookMu.Lock()
 	defer a.hookMu.Unlock()
 	a.savedHooks = append(a.savedHooks, fn)
-}
-
-// pushJDSpeedLimit hands the limit in force to the JD backend, which meters its
-// own downloads because they never touch our loopback proxy.
-func (a *App) pushJDSpeedLimit(limit int64) {
-	a.bmu.RLock()
-	jdBackend := a.jd
-	a.bmu.RUnlock()
-	if sl, ok := jdBackend.(speedLimiter); ok {
-		if err := sl.SetSpeedLimit(limit); err != nil {
-			log.Printf("JD speed limit not applied: %v", err)
-		}
-	}
 }
 
 // ytdlpTitleProber returns the yt-dlp backend as a titleProber, and false when

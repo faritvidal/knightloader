@@ -5,7 +5,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { PathInput } from '../../components/FolderPicker';
-import { Button, FieldError, HintBubble, Modal, NOTCH_BADGE, RowLabel, TextArea } from '../../components/ui';
+import { Button, Card, FieldError, HintBubble, Modal, RowLabel, TextArea } from '../../components/ui';
 import { hueVars } from '../../lib/appearance';
 import { IconClose } from '../../lib/icons';
 import { useT } from '../../lib/i18n';
@@ -38,7 +38,8 @@ const CONTROL_WIDTH: Record<RowControl, string> = {
  * `compound` is for a field with buttons of its own: it gets the same width,
  * but no <label>, which would hand a click on any of them to the field.
  * `fit` lets the name take only its own width, so a selector as wide as the
- * priority ladder stays beside a short name in a dialog.
+ * priority ladder, or a dropdown with long entries, stays beside a short name
+ * in a dialog.
  */
 export function SettingRow({
   label,
@@ -62,62 +63,59 @@ export function SettingRow({
       <span data-glim-label={label} className={`min-w-0 ${fit ? 'flex-auto' : 'flex-[1_1_12.5rem]'} text-sm text-stone-text`}>
         <RowLabel label={label} hint={hint} />
       </span>
-      {control ? <span className={CONTROL_WIDTH[control]}>{children}</span> : children}
+      {control ? <span className={fit ? 'min-w-0 flex-[1_1_18rem]' : CONTROL_WIDTH[control]}>{children}</span> : children}
     </Row>
   );
 }
 
 /**
- * SubHead is the small heading of a group of rows that stands in a card
- * without a sub-card of its own, with its explanation behind an (i) and room
- * for an action at its end.
+ * SubHead is the small heading of a group of rows in a window, with its
+ * explanation behind an (i) and room for an action at its end.
  */
 export function SubHead({ label, hint, right }: { label: string; hint?: Hint; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {/* data-glim-label is where the settings search scrolls to. */}
-      <h3 data-glim-label={label} className="glim-eyebrow flex items-center gap-1.5 font-semibold leading-4">
-        {label}
+      <div data-glim-label={label} className="glim-eyebrow flex items-center gap-1.5 font-semibold leading-4">
+        <h3>{label}</h3>
         <HintBubble hint={hint} />
-      </h3>
+      </div>
       {right && <span className="ms-auto flex flex-wrap items-center justify-end gap-2">{right}</span>}
     </div>
   );
 }
 
 /**
- * SubCard groups rows inside a card: flat, one step up the surface ramp, at
- * the card radius (`.glim-subcard` in index.css). Its name is a badge in the
- * notch on its top edge, as a card's is, and what belongs to the whole group
- * stands at the end of the first row.
+ * ListEntry is one item of a list whose every item is a set of fields, such as
+ * a header of a profile: its name and its buttons on the first row, the fields
+ * under it, and a hairline to the item before.
  */
-export function SubCard({
-  label,
-  hint,
-  right,
-  className = 'gap-4',
-  children,
-}: {
-  label: string;
-  hint?: Hint;
-  /** What belongs to the whole group, such as the button that adds a row. */
-  right?: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
+export function ListEntry({ label, right, children }: EntryProps) {
   return (
-    <section className={`glim-subcard glim-subcard--titled flex flex-col px-4 pb-4 pt-5 ${className}`}>
-      {/* A long name, such as a file name, wraps inside the badge rather than
-          running past the sub-card's end. */}
-      <h3 className="absolute top-0 z-10 flex max-w-[calc(100%-2rem)] -translate-y-1/2">
-        <span data-glim-label={label} className={`${NOTCH_BADGE} [overflow-wrap:anywhere]`}>
-          {label}
-          <HintBubble hint={hint} onColor />
-        </span>
-      </h3>
-      {right && <div className="flex flex-wrap items-center justify-end gap-3">{right}</div>}
+    <li className="flex flex-col gap-4 border-t border-stone-border/60 pt-4 first:border-t-0 first:pt-0">
+      <EntryHead label={label} right={right} />
       {children}
-    </section>
+    </li>
+  );
+}
+
+interface EntryProps {
+  label: string;
+  right?: ReactNode;
+  children: ReactNode;
+}
+
+function EntryHead({ label, right }: Omit<EntryProps, 'children'>) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span
+        data-glim-label={label}
+        className="min-w-0 flex-1 text-sm font-medium text-stone-text [overflow-wrap:anywhere]"
+      >
+        {label}
+      </span>
+      {right && <span className="flex flex-wrap items-center justify-end gap-2">{right}</span>}
+    </div>
   );
 }
 
@@ -204,15 +202,18 @@ export function ListArea({
  */
 export function RowRefusal({
   field,
+  below = false,
   explained = false,
   className = '',
 }: {
   field: string;
+  /** Also shows the refusal of a single box of the row, for the row while its window is closed. */
+  below?: boolean;
   /** The row already says why in its own words, so the refusal is not repeated. */
   explained?: boolean;
   className?: string;
 }) {
-  const text = useFieldError(field);
+  const text = useFieldError(field, below);
   if (!text || explained) return null;
   return <FieldError className={`pb-2.5 ${className}`}>{text}</FieldError>;
 }

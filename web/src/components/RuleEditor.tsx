@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT, type TranslationKey } from '../lib/i18n';
 // A Categories-page drawer, aliased because this file's own Category is the
@@ -6,17 +6,18 @@ import { useT, type TranslationKey } from '../lib/i18n';
 import type { Category as Drawer } from '../lib/api';
 import { en } from '../lib/locales/en';
 import { IconAdd, IconCode, IconFolder, IconTrash } from '../lib/icons';
-import { Button, FIELD_INPUT, IconBadge, InfoBubble, TextInput } from './ui';
+import { Button, CardFoot, FIELD_INPUT, FieldError, IconBadge, InfoBubble, TextInput } from './ui';
 import { Dropdown } from './Dropdown';
 import { FolderPicker } from './FolderPicker';
 import { Tabs } from './Tabs';
 import { SettingRow, SubHead } from '../pages/settings/controls';
+import { useFieldError } from '../pages/settings/context';
 
 // The rule editor, shared by the Packagizer and the link filter, which are one
 // engine; the flavour only decides which actions are offered. There is no
-// post-extraction section as in JDownloader, because extraction here has no
-// later step to hang Move and Rename on. The form is built from
-// GET /api/rules/grammar, so fields and operators exist in one place only.
+// post-extraction section, because extraction here has no later step to hang
+// Move and Rename on. The form is built from GET /api/rules/grammar, so fields
+// and operators exist in one place only.
 
 // Wire types mirroring internal/rules.
 
@@ -89,8 +90,8 @@ export interface OpGrammar {
 export interface ActionGrammar {
   id: keyof RuleAction;
   // 'category' is a pick, not a template: a template would let the link choose
-  // its drawer and escape settings.ValidateCategories. The server refuses
-  // "<jd:" in that field.
+  // its drawer and escape settings.ValidateCategories. The server refuses a
+  // placeholder in that field.
   kind: 'template' | 'int' | 'bool' | 'category' | 'reject';
   flavour?: string;
   min?: number;
@@ -217,7 +218,7 @@ export function formatSize(n: number | undefined): string {
   const units: [string, number][] = [
     ['GB', 1024 ** 3],
     ['MB', 1024 ** 2],
-    ['kB', 1024],
+    ['KB', 1024],
   ];
   for (const [label, factor] of units) {
     if (n >= factor) return `${Number((n / factor).toFixed(2))} ${label}`;
@@ -281,7 +282,7 @@ function VariablesMenu({
     >
       <div className="flex items-center px-2 py-1.5 text-meta font-semibold text-stone-textSub">
         {t('settings.rules.variablesTitle')}
-        {/* How <jd:source:N> differs from JDownloader's, where a JD template gets pasted. */}
+        {/* How <source:N> differs from JDownloader's, where a JD template gets pasted. */}
         <InfoBubble
           tip={
             <span className="flex flex-col gap-1.5">
@@ -322,6 +323,7 @@ function TemplateInput({
   onChange,
   placeholder,
   label,
+  field,
   folder = false,
 }: {
   t: Translate;
@@ -332,12 +334,16 @@ function TemplateInput({
   /** The accessible name. There is no <label>, which would send a click on the
    *  variables button to the input. */
   label: string;
+  /** The template's path in the settings document, where a refused save points. */
+  field: string;
   /** The template names a folder, so the box gets the folder chooser too. */
   folder?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const error = useFieldError(field);
+  const errorId = useId();
 
   // Inserted at the caret, not appended.
   function insert(tag: string) {
@@ -354,12 +360,14 @@ function TemplateInput({
     });
   }
 
-  return (
+  const box = (
     <div className="flex items-center gap-2">
       <input
         ref={input}
         dir="ltr"
         aria-label={label}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -376,7 +384,7 @@ function TemplateInput({
           onClick={() => setBrowsing(true)}
         />
       )}
-      {/* The chooser keeps the <jd:…> tail and replaces only the real folder
+      {/* The chooser keeps the placeholder tail and replaces only the real folder
           in front of it. */}
       {browsing &&
         createPortal(
@@ -411,6 +419,12 @@ function TemplateInput({
           onClose={() => setMenuAt(null)}
         />
       )}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-1">
+      {box}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }
@@ -461,6 +475,7 @@ function SizeInput({
 /** RuleEditor edits one rule's name, conditions and actions. */
 export function RuleEditor({
   rule,
+  field,
   flavour,
   grammar,
   problems,
@@ -468,6 +483,8 @@ export function RuleEditor({
   onChange,
 }: {
   rule: Rule;
+  /** The rule's path in the settings document, such as "packagizer.rules.2". */
+  field: string;
   flavour: Flavour;
   grammar: Grammar;
   /** This rule's own problems, from the dry run. */
@@ -512,11 +529,6 @@ export function RuleEditor({
         <SubHead
           label={t('settings.rules.sectionIf')}
           hint={t('settings.rules.ifHint')}
-          right={
-            <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={addCondition}>
-              {t('settings.rules.addCondition')}
-            </Button>
-          }
         />
 
         {conditions.length === 0 && (
@@ -536,6 +548,11 @@ export function RuleEditor({
             onRemove={() => onChange({ ...rule, conditions: conditions.filter((_, j) => j !== i) })}
           />
         ))}
+        <CardFoot>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={addCondition}>
+            {t('settings.rules.addCondition')}
+          </Button>
+        </CardFoot>
       </section>
 
       <section className="flex flex-col gap-4">
@@ -549,6 +566,7 @@ export function RuleEditor({
             t={t}
             grammar={grammar}
             action={a}
+            field={`${field}.action.${a.id}`}
             value={rule.action}
             categories={categories}
             onChange={setAction}
@@ -743,6 +761,7 @@ function ActionField({
   t,
   grammar,
   action,
+  field,
   value,
   categories,
   onChange,
@@ -750,6 +769,7 @@ function ActionField({
   t: Translate;
   grammar: Grammar;
   action: ActionGrammar;
+  field: string;
   value: RuleAction;
   categories: Drawer[];
   onChange: (fields: Partial<RuleAction>) => void;
@@ -764,6 +784,7 @@ function ActionField({
         <TemplateInput
           t={t}
           label={label}
+          field={field}
           folder={FOLDER_ACTIONS.has(action.id)}
           variables={grammar.variables}
           value={(value[action.id] as string) ?? ''}
@@ -879,7 +900,6 @@ export function Segments<T extends string>({
     <Tabs
       variant="well"
       size="sm"
-      inline
       hug
       label={label}
       active={value}

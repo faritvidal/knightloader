@@ -101,23 +101,3 @@ func TestTheArgumentPickerOffersTheFilePlaceholder(t *testing.T) {
 		}
 	}
 }
-
-func TestTheEventProgramsModuleSwitchesOffAndBackOn(t *testing.T) {
-	t.Parallel()
-	a := testApp(t)
-	if err := setFeature(a, "eventprograms", false); err != nil {
-		t.Fatal(err)
-	}
-	if got := a.Settings.Get().ModulesOff; !slices.Equal(got, []string{"eventprograms"}) {
-		t.Fatalf("ModulesOff = %q after switching event programs off", got)
-	}
-	if row := featureRow(t, a, "eventprograms"); row.Enabled || row.Page != "automation" {
-		t.Errorf("the row reads %+v, want it off and on the Automation page", row)
-	}
-	if err := setFeature(a, "eventprograms", true); err != nil {
-		t.Fatal(err)
-	}
-	if got := a.Settings.Get().ModulesOff; len(got) != 0 {
-		t.Errorf("ModulesOff = %q after switching back on", got)
-	}
-}

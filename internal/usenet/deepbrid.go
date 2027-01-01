@@ -56,7 +56,7 @@ type Deepbrid struct {
 func NewDeepbrid(base, slot, key string) *Deepbrid {
 	return &Deepbrid{
 		base: base, slot: slot, key: key,
-		hc:      httpx.New(httpx.Options{Timeout: apiTimeout, Class: httpx.ClassUsenet}),
+		hc:      httpx.New(httpx.Options{Timeout: apiTimeout, Class: httpx.ClassDebrid}),
 		unsaved: map[string]Status{},
 	}
 }

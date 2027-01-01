@@ -514,3 +514,31 @@ func TestASaveNeverLeavesTheTokenFilesHalfWritten(t *testing.T) {
 		t.Errorf("in the middle of a save %s", msg)
 	}
 }
+
+func TestHoldKeepsBothFilesInStep(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := s.CreateScoped("assistant", []Scope{ScopeRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoked := make(chan error, 1)
+	err = s.Hold(func() error {
+		go func() { revoked <- s.Revoke(tok.ID) }()
+		select {
+		case <-revoked:
+			t.Error("a token was revoked while the files were held")
+		case <-time.After(500 * time.Millisecond):
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-revoked; err != nil {
+		t.Fatal(err)
+	}
+}

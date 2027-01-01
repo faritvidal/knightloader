@@ -31,8 +31,7 @@
       label { display: block; font-size: var(--text-subline); color: var(--stone-text-sub); margin-bottom: 6px; }
       /* A field sits a little into the surface it stands on: a translucent
          wash with a faint shade under its top edge, and no border or ring. It
-         shows its focus by lifting to the brightest step, a select as well as
-         a text field. */
+         shows its focus in that wash, a select as well as a text field. */
       input,
       select {
         box-sizing: border-box;
@@ -864,7 +863,6 @@
         aria-labelledby="coffeeTitle"
       >
         <h2 class="glim-section-badge" id="coffeeHeading"><span id="coffeeTitle"></span></h2>
-        <p class="glim-donate-appeal" id="coffeeAppeal"></p>
         <div class="glim-coffee-frame" id="coffeeFrame"></div>
         <div class="glim-modal-actions">
           <button id="coffeeClose" class="glim-btn-subtle" type="button"></button>
@@ -883,9 +881,7 @@
         aria-modal="true"
         aria-labelledby="cryptoTitle"
       >
-        <!-- The name is the words alone, so the (i) stays out of it. -->
-        <h2 class="glim-section-badge" id="cryptoHeading"><span id="cryptoTitle"></span></h2>
-        <p class="glim-donate-appeal" id="cryptoAppeal"></p>
+        <h2 class="glim-sr-only" id="cryptoTitle"></h2>
         <div class="glim-crypto-body">
           <div class="glim-crypto-code">
             <div class="glim-crypto-qr" id="cryptoQr"></div>

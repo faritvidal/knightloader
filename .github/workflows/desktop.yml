@@ -60,7 +60,7 @@ jobs:
             slug: linux-arm64-appimage
             args: "--arch arm64 --appimage"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -69,6 +69,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+          # Every job on main can write the cache, and this builds what is released.
+          cache: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -112,14 +114,12 @@ jobs:
 
       # A bundle that builds can still die on start: the tray and the window
       # both need the main thread on macOS. The app runs for a while with a
-      # throwaway data folder and no JDownloader, and has to be alive with no
-      # crash in its log.
+      # throwaway data folder, and has to be alive with no crash in its log.
       - name: Start the app
         if: runner.os == 'macOS'
         shell: bash
         env:
           KL_DATA: ${{ runner.temp }}/kl-data
-          KL_JD: http://127.0.0.1:9
           KL_STARTUP_CHECK: "0"
         run: |
           log="$RUNNER_TEMP/kl-start.log"
@@ -140,10 +140,9 @@ jobs:
           fi
 
       # What a first install on Windows goes through: the installer, a start
-      # that fetches yt-dlp and provisions its own JDownloader, and the
-      # uninstaller from the Apps entry. A silent install fetches no
-      # components, so the first start does. JDownloader has to run without a
-      # window of its own or a console, and the window must not wait for it.
+      # that fetches yt-dlp, ffmpeg, Deno and qBittorrent, the installer again
+      # over it, and the uninstaller from the Apps entry. Neither the second
+      # install nor the uninstall touches what the first start fetched.
       - name: Install, start and uninstall
         if: matrix.slug == 'windows-amd64'
         shell: pwsh
@@ -164,46 +163,47 @@ jobs:
           $banner = (& $unrar | Select-Object -First 2) -join ' '
           if ($banner -notmatch 'UNRAR \d') { throw "$unrar printed '$banner'" }
           Write-Host "UnRAR beside the program: $banner"
+          $tools = Join-Path $env:KL_DATA 'tools'
+          if (Test-Path $tools) { throw "the installer put something into $tools" }
 
           $app = Start-Process -FilePath $exe -PassThru
+          $ytdlp = Join-Path $tools 'yt-dlp.exe'
+          $wanted = 'yt-dlp.exe', 'ffmpeg.exe', 'deno.exe', 'qbittorrent-nox.exe'
+          # A release fetches qBittorrent from its own files, which are published after this job.
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $wanted = $wanted -ne 'qbittorrent-nox.exe' }
           $deadline = (Get-Date).AddMinutes(8)
-          $java = $null
           do {
             Start-Sleep -Seconds 5
             if ($app.HasExited) { throw "KnightLoader exited with code $($app.ExitCode)" }
-            $java = Get-CimInstance Win32_Process -Filter "Name = 'java.exe'" |
-              Where-Object { $_.CommandLine -like '*JDownloader.jar*' }
-          } until ($java -or (Get-Date) -gt $deadline)
-          if (-not $java) { throw "JDownloader did not start within eight minutes" }
-          foreach ($p in $java) {
-            if ($p.CommandLine -notlike '*-Djava.awt.headless=true*') { throw "JDownloader runs with a window: $($p.CommandLine)" }
-          }
+            # A download is unpacked in a dot folder first and moved out of it.
+            $fetched = @(Get-ChildItem $tools -Recurse -File -Include $wanted -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch '[\\/]\.' })
+          } until ($fetched.Count -ge $wanted.Count -or (Get-Date) -gt $deadline)
+          $missing = $wanted | Where-Object { $_ -notin $fetched.Name }
+          if ($missing) { throw "did not arrive within eight minutes: $missing" }
           Start-Sleep -Seconds 60
           $app.Refresh()
           if ($app.HasExited) { throw "KnightLoader exited with code $($app.ExitCode)" }
           Write-Host "KnightLoader window: '$($app.MainWindowTitle)'"
-          $ytdlp = Join-Path $env:KL_DATA 'tools\yt-dlp.exe'
           $printed = & $ytdlp --version
           if ($LASTEXITCODE -ne 0) { throw "$ytdlp --version exited with code $LASTEXITCODE" }
           Write-Host "yt-dlp in the data folder: $printed"
-          $windows = Get-Process -Id ($java.ProcessId) -ErrorAction SilentlyContinue |
-            Where-Object { $_.MainWindowHandle -ne 0 }
-          if ($windows) { throw "JDownloader opened a window: $($windows.MainWindowTitle)" }
-          $consoles = Get-CimInstance Win32_Process -Filter "Name = 'conhost.exe'" |
-            Where-Object { $_.ParentProcessId -in @($java.ProcessId) } |
-            ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } |
-            Where-Object { $_.MainWindowHandle -ne 0 }
-          if ($consoles) { throw "java runs in a console window" }
 
           Stop-Process -Id $app.Id -Force
-          foreach ($p in $java) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
           Start-Sleep -Seconds 3
+
+          $before = $fetched | Get-FileHash
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "installing again exited with code $($setup.ExitCode)" }
 
           # The quiet form, since the uninstaller's window would wait for a click.
           Start-Process -FilePath cmd.exe -ArgumentList '/c', $entry.QuietUninstallString -Wait
           if (Test-Path $key) { throw "the uninstaller left its entry behind" }
           if (Test-Path $exe) { throw "the uninstaller left $exe behind" }
           if (Test-Path $unrar) { throw "the uninstaller left $unrar behind" }
+          foreach ($f in $before) {
+            if ((Get-FileHash $f.Path).Hash -ne $f.Hash) { throw "$($f.Path) did not survive the second install and the uninstall" }
+          }
 
       # Zipped on the build runner because artifacts lose file modes, which
       # left the Linux and macOS binaries without their execute bit. The zip

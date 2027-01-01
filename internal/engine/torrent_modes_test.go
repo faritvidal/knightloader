@@ -3,7 +3,9 @@ package engine
 import (
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
@@ -56,5 +58,34 @@ func TestAFinishedTorrentTakesTheModesTheUmaskAsksFor(t *testing.T) {
 		if got := fi.Mode().Perm(); got != want {
 			t.Errorf("%s came out %04o, want %04o", filepath.Base(p), got, want)
 		}
+	}
+}
+
+func TestSettingTheModesStaysInsideTheDownloadFolder(t *testing.T) {
+	t.Parallel()
+	dir, outside := t.TempDir(), t.TempDir()
+	private := filepath.Join(outside, "ep01.mkv")
+	if err := os.WriteFile(private, nil, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(private, 0o600) })
+	before, err := os.Stat(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "Show")
+	if err := os.Symlink(outside, link); err != nil {
+		if out, jerr := exec.Command("cmd", "/c", "mklink", "/J", link, outside).CombinedOutput(); runtime.GOOS != "windows" || jerr != nil {
+			t.Skipf("no links here: %v, %s", err, out)
+		}
+	}
+	e := &Engine{roots: map[string]torrentRoot{"t": {dir: dir, path: link, files: []string{"Show/ep01.mkv"}}}}
+	e.settleModes("t")
+	after, err := os.Stat(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Mode() != before.Mode() {
+		t.Errorf("a file outside the download folder went from %v to %v", before.Mode(), after.Mode())
 	}
 }

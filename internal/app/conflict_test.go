@@ -106,7 +106,7 @@ func TestKeepingTheExistingFileFinishesTheDownloadWithoutWriting(t *testing.T) {
 
 	// The file was there before the download, so removing the row with its
 	// files leaves it.
-	a.Remove("c4", true)
+	a.Remove("c4", EraseFiles)
 	if _, err := os.Stat(filepath.Join(dir, "clash.bin")); err != nil {
 		t.Errorf("removing the download took the kept file: %v", err)
 	}
@@ -207,8 +207,8 @@ func TestABackendThatMeetsTheFileUnderAskSendsTheDownloadBackToAsk(t *testing.T)
 	}
 }
 
-// A backend that names its own files, such as JDownloader, is told the
-// numbered name to write once the answer was to keep both.
+// A backend that names its own files, such as TorBox, is told the numbered name
+// to write once the answer was to keep both.
 func TestKeepingBothGivesABackendThatNamesItsFilesTheNextFreeName(t *testing.T) {
 	t.Parallel()
 	a, stub, dir := delegated(t, collide.Ask)

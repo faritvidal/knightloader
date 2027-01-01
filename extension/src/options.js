@@ -451,11 +451,9 @@ function renderPhrasePaste() {
  *
  * clipboardRead is an optional permission, because adding a required one would
  * disable the extension for existing users until they approve it. The request
- * has to be the first await, while the click still counts as a user gesture,
- * and it prompts only once.
- *
- * Case and whitespace are fixed here so a phrase copied from a chat shows up
- * the way it will be stored.
+ * has to be the first await, while the click still counts as a user gesture.
+ * The permission goes back once the text is read, unless the clipboard watch
+ * runs on it.
  */
 phrasePaste.addEventListener('click', async () => {
   try {
@@ -474,12 +472,41 @@ phrasePaste.addEventListener('click', async () => {
     say(t('options.phrasePasteBlocked'), false);
     shake(phrasePaste);
     return;
+  } finally {
+    if (!(await clipState()).on) await chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
   }
-  const words = String(text).trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ');
-  if (!words) return;
-  phraseInput.value = words;
+  if (!text.trim()) return;
+  takePhrase(text);
   // The field stays masked; the eye is beside it.
   phraseInput.focus();
+});
+
+/** The words last pasted and the instance that came with them. */
+let pasted = null;
+
+/**
+ * Puts copied words into their field, in the case and spacing they are stored
+ * in. An instance on its own relay copies that relay's address along on a
+ * second line, and it goes into the Relay field. An instance the code names is
+ * the one it was copied from, and stands for the group once these words are
+ * joined with (confirmInstance).
+ */
+function takePhrase(text) {
+  const parts = text.trim().split(/\s+/);
+  if (parts.at(-1).includes('://')) relayAddressEl.value = parts.pop();
+  const instance = instanceOfCode(parts.at(-1));
+  if (instance) parts.pop();
+  phraseInput.value = parts.join(' ').toLowerCase();
+  pasted = { words: phraseInput.value, instance };
+}
+
+// A single-line field drops the line break, which would join the last word and
+// what follows it.
+phraseInput.addEventListener('paste', (e) => {
+  const text = e.clipboardData.getData('text');
+  if (!/:\/\/|\d{60}/.test(text)) return;
+  e.preventDefault();
+  takePhrase(text);
 });
 
 /**
@@ -672,7 +699,8 @@ joinForm.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    await writePhrase(phraseInput.value);
+    const words = await writePhrase(phraseInput.value);
+    if (pasted?.instance && pasted.words === words) await confirmInstance(pasted.instance);
   } catch (err) {
     joinBtn.disabled = false;
     // The reason goes into the button's tooltip rather than a sentence that
@@ -1284,6 +1312,7 @@ async function applyStoredLook() {
   applyLight(next.light);
   applyGlyphs(next.glyphs);
   applyLayout(next.layout);
+  applySpeedUnit(next.speedUnit);
   wipeColours();
   applyAccent(next.accent);
   applyRainbow(next.rainbow);
@@ -1872,7 +1901,6 @@ function renderAbout() {
   const discord = document.getElementById('aboutDiscord');
   if (!text) return;
   document.getElementById('versionHeading').textContent = t('options.aboutVersion');
-  glimSetInfo('versionHeading', t('options.versionCard.hint', { app: 'KnightLoader' }));
   // The extension carries KnightLoader's own number, so its release is the
   // main one.
   const own = chrome.runtime.getManifest().version;
@@ -1885,7 +1913,6 @@ function renderAbout() {
   whatsNew.onclick = () => window.open(`${REPO_URL}/releases/tag/v${own}`, '_blank', 'noopener');
 
   document.getElementById('componentsHeading').textContent = t('options.componentsCard.title');
-  glimSetInfo('componentsHeading', t('options.componentsCard.hint', { app: 'KnightLoader' }));
   // The extension brings no program of its own, so GlimStone is its one row.
   const row = document.createElement('li');
   row.className = 'glim-version-row';
@@ -1952,8 +1979,6 @@ const coffeeCloseEl = document.getElementById('coffeeClose');
 
 function openCoffee() {
   document.getElementById('coffeeTitle').textContent = t('options.aboutCoffeeButton');
-  glimSetInfo('coffeeHeading', t('options.coffeeIntro'));
-  document.getElementById('coffeeAppeal').textContent = t('options.donateAppeal');
   coffeeCloseEl.replaceChildren(glimGlyph('IconClose', 14), document.createTextNode(t('common.close')));
   const frame = document.createElement('iframe');
   frame.src = COFFEE_WIDGET_URL;
@@ -2040,8 +2065,6 @@ function qrSvg(value, size) {
  *  tiles and the chips apart. */
 function renderCrypto() {
   cryptoTitleEl.textContent = t('options.cryptoTitle');
-  glimSetInfo('cryptoHeading', t('options.cryptoIntro'));
-  document.getElementById('cryptoAppeal').textContent = t('options.donateAppeal');
   cryptoQrEl.replaceChildren(qrSvg(cryptoNetwork.address, 216));
   cryptoAddressEl.textContent = cryptoNetwork.address;
 
@@ -2133,8 +2156,6 @@ function closeCrypto() {
 
 /**
  * Escape closes the window, and Tab stays inside it, as aria-modal promises.
- * The stops include the (i) on the heading, which holds the window's
- * introduction and would otherwise open only under a mouse.
  */
 function onCryptoKey(event) {
   if (event.key === 'Escape') {
@@ -2143,7 +2164,7 @@ function onCryptoKey(event) {
     return;
   }
   if (event.key !== 'Tab') return;
-  const stops = [...cryptoEl.querySelectorAll('button, [tabindex="0"]')];
+  const stops = [...cryptoEl.querySelectorAll('button')];
   const at = stops.indexOf(document.activeElement);
   event.preventDefault();
   const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1;

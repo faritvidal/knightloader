@@ -1,13 +1,15 @@
-// FortressSection is KnightLoader's place in the fortress, on the Pairing page:
-// the card where KnightLoader leaves and the other apps are switched on, the
-// name of this server, then GlimStone's fortress with the other apps and their
-// permissions, or the twelve words to join one. PhraseRow shows and changes
-// the phrase on the group's card. Open on another app's card shows its pages
-// in a new tab through the fortress, or the status of an app without pages of
-// its own. Remove takes another app out, and since the fortress then takes no
-// new app until its phrase changes, it offers a new one right after. Once a
-// member says the phrase changed and nobody in reach hands the new one over,
-// the Fortress card asks for the new words.
+// FortressSection is KnightLoader's place in the fortress, on the Pairing
+// page: the card where KnightLoader steps out of the fortress its pairing put
+// it in and back, or leaves one it joined with the phrase, and where the other
+// apps are switched on, then GlimStone's fortress with the other apps and
+// their permissions, or the twelve words to join one, or Rejoin while
+// KnightLoader stepped out. PhraseRow shows and changes the phrase on the
+// group's card. Open on another app's card shows its pages in a new tab
+// through the fortress, or the status of an app without pages of its own.
+// Remove takes another app out, and since the fortress then takes no new app
+// until its phrase changes, it offers a new one right after. Once a member
+// says the phrase changed and nobody in reach hands the new one over, the
+// Fortress card asks for the new words.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   createFortressFlow,
@@ -33,7 +35,6 @@ import { FortressStatusWindow } from '@glimstone/react/FortressStatusWindow';
 import { glyphFor } from '@glimstone/react/glyphs';
 import { PasswordField } from '@glimstone/react/PasswordField';
 import { Window } from '@glimstone/react/Window';
-import { Card, SectionTitle, TextInput } from '../../../components/ui';
 import {
   ApiError,
   changeFortressPhrase,
@@ -42,18 +43,18 @@ import {
   joinFortress,
   leaveFortress,
   openFortressMember,
+  rejoinFortress,
   removeFortressMember,
-  setFortressDevice,
   setFortressPermission,
   showFortressPhrase,
+  stepOutOfFortress,
   type FortressState,
 } from '../../../lib/api';
 import { fmtDate } from '../../../lib/format';
 import { useT } from '../../../lib/i18n';
 import { useToast } from '../../../lib/toast';
-import { SetRow } from './parts';
 import { refusalText } from './PhraseCard';
-import { SELF, fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
+import { SELF, fortressApps, fortressPermissions, memberStatus, permissionOf, scanCode } from './fortressModel';
 
 type T = ReturnType<typeof useT>['t'];
 
@@ -69,8 +70,6 @@ interface Shown {
 }
 
 const refusalCode = (e: unknown) => (e instanceof ApiError && e.code ? e.code : 'failed');
-// The name saves itself after a pause in typing, as the settings do.
-const SAVE_AFTER_MS = 800;
 
 /** useFortressText is GlimStone's fortress words as the Pairing page says them. */
 function useFortressText(): FortressText {
@@ -144,12 +143,17 @@ export function PhraseRow({ view, group, onRefresh }: { view: FortressState; gro
         app={SELF}
         onShowPhrase={view.phrase ? phrase.onShowPhrase : undefined}
         phrasePassword={view.passwordSet}
-        phraseQr={group ? (words) => phraseCode(words, group) : undefined}
+        phraseQr={group ? (words) => scanCode(words, group) : undefined}
         onChangePhrase={view.phrase ? phrase.onChangePhrase : undefined}
       />
       {phrase.window}
     </>
   );
+}
+
+/** pairedIds are the devices the group's card lists. */
+function pairedIds(group: ConnectInfo): Set<string> {
+  return new Set([group.members, group.away, group.apps, group.behind, group.pending].flatMap((list) => (list ?? []).map((m) => m.id)));
 }
 
 export function FortressSection({
@@ -178,7 +182,7 @@ export function FortressSection({
     setOthers(on);
   };
 
-  const apps = fortressApps(view.members, (unix) => fmtDate(new Date(unix * 1000).toISOString()));
+  const apps = fortressApps(view.members, group && pairedIds(group), (unix) => fmtDate(new Date(unix * 1000).toISOString()), t);
 
   const onJoin = async (words: string[]): Promise<FortressAnswer> => {
     try {
@@ -191,15 +195,23 @@ export function FortressSection({
       return { error: refusalText(t, e) };
     }
   };
-  const onLeave = async (): Promise<FortressAnswer> => {
+  // Leaving, stepping out and rejoining all move the pairing, so each reads the page again.
+  const change = (send: () => Promise<FortressState>) => async (): Promise<FortressAnswer> => {
     try {
-      onView(await leaveFortress());
+      onView(await send());
       onRefresh();
       return { ok: true };
     } catch (e) {
       return { error: refusalText(t, e) };
     }
   };
+  const onLeave = change(leaveFortress);
+  const onStepOut = change(stepOutOfFortress);
+  const onRejoin = change(rejoinFortress);
+  // A fortress joined with its own phrase is left for good. The one the
+  // pairing's phrase puts every paired instance in is stepped out of instead,
+  // keeping the place there.
+  const byPairing = !view.phrase;
   // The tab opens right after the answer, which comes quickly, while the
   // browser still counts it as the click's. Its path lies below the base.
   const onOpen = (app: FortressApp, instance: FortressInstance) => {
@@ -242,20 +254,22 @@ export function FortressSection({
 
   return (
     <section id="fortress" className="flex scroll-mt-6 flex-col gap-10">
-      {view.joined && (
+      {(view.joined || view.steppedOut) && (
         <>
           <FortressPairing
             text={{ ...text, pairing: t('pairing.fortressTitle') }}
             lang={lang}
             app={SELF}
-            onLeave={onLeave}
+            steppedOut={view.steppedOut}
+            onLeave={byPairing ? undefined : onLeave}
+            onStepOut={byPairing ? onStepOut : undefined}
+            onRejoin={byPairing || view.steppedOut ? onRejoin : undefined}
             pairedWith={view.pairedWith}
             hueIndex={hueStart}
             after={<FortressSwitchRow text={text} lang={lang} apps={apps} on={showOthers} onChange={setShowOthers} />}
           >
-            {view.phraseChanged && <NewWords text={text} onJoin={onJoin} />}
+            {view.joined && view.phraseChanged && <NewWords text={text} onJoin={onJoin} />}
           </FortressPairing>
-          <DeviceCard view={view} onView={onView} hue={hueStart + 1} />
         </>
       )}
       <Fortress
@@ -263,6 +277,8 @@ export function FortressSection({
         lang={lang}
         app={SELF}
         joined={view.joined}
+        steppedOut={view.steppedOut}
+        onRejoin={onRejoin}
         hideSwitch
         showOthers={showOthers}
         apps={apps}
@@ -276,7 +292,7 @@ export function FortressSection({
         removedHere={view.removedHere}
         onOpen={onOpen}
         pairedWith={view.pairedWith}
-        hueStart={hueStart + 2}
+        hueStart={hueStart + 1}
       />
       {shown && (
         <FortressStatusWindow
@@ -293,53 +309,6 @@ export function FortressSection({
       )}
       {phrase.window}
     </section>
-  );
-}
-
-/** DeviceCard holds the name the other members know this server by. */
-function DeviceCard({ view, onView, hue }: { view: FortressState; onView: (v: FortressState) => void; hue: number }) {
-  const { t } = useT();
-  const { toast } = useToast();
-  // What is being typed, null while the field shows the saved name.
-  const [draft, setDraft] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const save = async (name: string) => {
-    try {
-      onView(await setFortressDevice(name));
-      setDraft((d) => (d === name ? null : d));
-      toast(t('settings.saved'), 'ok');
-    } catch (e) {
-      toast(e instanceof ApiError && e.code === 'fortress.deviceName' ? t('pairing.fortressDeviceTooLong') : refusalText(t, e), 'fail');
-    }
-  };
-
-  return (
-    <Card hue={hue} className="flex flex-col">
-      <SectionTitle>{t('pairing.fortressDeviceTitle')}</SectionTitle>
-      <SetRow
-        label={t('pairing.fortressDeviceName')}
-        hint={t('pairing.fortressDeviceHint', { name: view.defaultDevice })}
-        htmlFor="fortress-device"
-      >
-        <div className="w-[18rem] max-w-full">
-          <TextInput
-            id="fortress-device"
-            value={draft ?? view.device}
-            placeholder={view.defaultDevice}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(e) => {
-              const name = e.target.value;
-              setDraft(name);
-              clearTimeout(timer.current);
-              timer.current = setTimeout(() => void save(name), SAVE_AFTER_MS);
-            }}
-          />
-        </div>
-      </SetRow>
-    </Card>
   );
 }
 

@@ -5,6 +5,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // handoverSpy stands in for the engine a debrid account hands its links to.
@@ -43,12 +46,24 @@ func TestALinkHandedOnBeforeARewireIsStillPausedAndRemoved(t *testing.T) {
 	svc := slotDebrid{url: "https://cdn.example/f.bin", unlocks: &atomic.Int32{}}
 	eng := newHandoverSpy()
 
-	a.linkBackend("alldebrid", svc, eng).Download("t1", "https://hoster.example/f.bin", nil, 2)
+	a.linkBackend("alldebrid", svc, eng, a.onUpdate).Download("t1", "https://hoster.example/f.bin", nil, 2)
 	expectCall(t, eng.handed, "t1", "the handover")
 
-	rewired := a.linkBackend("alldebrid", svc, eng)
+	rewired := a.linkBackend("alldebrid", svc, eng, a.onUpdate)
 	rewired.Pause("t1")
 	expectCall(t, eng.paused, "t1", "the pause")
 	rewired.Remove("t1", false)
 	expectCall(t, eng.removed, "t1", "the removal")
+}
+
+func TestAServicesFailureNamesNoneOfTheAccountsSecrets(t *testing.T) {
+	a := newQueueApp(t)
+	task := &core.Task{ID: "t1", URL: "https://hoster.example/f.bin", Status: core.StatusRunning, Enabled: true}
+	a.mu.Lock()
+	a.tasks[task.ID] = task
+	a.mu.Unlock()
+	a.updateHiding(accounts.Credential{APIKey: "key-0123456789", Password: "abc"})("t1", core.Update{Status: core.StatusError, Err: "alldebrid: the key key-0123456789 is not valid, abc"})
+	if got := snapshot(t, a, "t1").Error; got != "alldebrid: the key ******** is not valid, abc" {
+		t.Errorf("the task's error is %q", got)
+	}
 }

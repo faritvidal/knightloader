@@ -39,7 +39,8 @@ const Owner = "owner"
 // key where there is one.
 const KeyFile = "signin.key"
 
-const keyPurpose = "signin.key"
+// KeyPurpose is what a sealed KeyFile is sealed for.
+const KeyPurpose = "signin.key"
 
 // Options is what Open needs from the app.
 type Options struct {
@@ -58,8 +59,15 @@ type Options struct {
 	Proxies func() []netip.Prefix
 	// Ended ends KnightLoader's own ways in after the kit ended those of
 	// account.
-	Ended  func(ctx context.Context, account string, what signin.Ending) error
-	Logger *slog.Logger
+	Ended func(ctx context.Context, account string, what signin.Ending) error
+	// Codes are the recovery codes of the install's key, which stand in for the
+	// password and the second factor too. Nil leaves the owner codes of the
+	// sign-in's own.
+	Codes signin.RecoveryCodes
+	// Password hears every password somebody sets for account or signs in
+	// with.
+	Password func(account, password string)
+	Logger   *slog.Logger
 }
 
 // Open opens the sign-in.
@@ -92,6 +100,7 @@ func Open(ctx context.Context, o Options) (*signin.Auth, error) {
 		Public:      o.Public,
 		Base:        o.Base,
 		TrustedPeer: func(r *http.Request) bool { return trusted(o.Proxies, r) },
+		Codes:       o.Codes,
 		Import:      func(context.Context) ([]signin.Imported, error) { return importOld(o, old) },
 		Legacy:      legacy(o, old),
 		Hooks: signin.Hooks{
@@ -100,6 +109,11 @@ func Open(ctx context.Context, o Options) (*signin.Auth, error) {
 					return nil
 				}
 				return o.Ended(ctx, account, what)
+			},
+			Password: func(_ context.Context, account, password string) {
+				if o.Password != nil {
+					o.Password(account, password)
+				}
 			},
 		},
 		Logger: o.Logger,
@@ -272,7 +286,7 @@ func sealKey(dir string, k *appkey.Key) ([]byte, error) {
 	text := strings.TrimSpace(string(b))
 	sealed := appkey.IsSealed(text)
 	if sealed {
-		if text, err = k.OpenString(keyPurpose, text); err != nil {
+		if text, err = k.OpenString(KeyPurpose, text); err != nil {
 			return nil, fmt.Errorf("%s does not open: %w", path, err)
 		}
 	}
@@ -290,7 +304,7 @@ func writeKey(path string, key []byte, k *appkey.Key) error {
 	text := hex.EncodeToString(key)
 	if k != nil {
 		var err error
-		if text, err = k.SealString(keyPurpose, text); err != nil {
+		if text, err = k.SealString(KeyPurpose, text); err != nil {
 			return err
 		}
 	}

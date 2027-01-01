@@ -2,12 +2,16 @@ package feed
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // testdata/blog-page.html is a page that names its posts feed twice (once
@@ -194,4 +198,36 @@ func mustURL(t *testing.T, raw string) *url.URL {
 		t.Fatal(err)
 	}
 	return u
+}
+
+// 224.0.0.1 is further inside the network than the test server, and nothing
+// answers there.
+func TestAPageCannotSendTheLookupFurtherIntoTheNetwork(t *testing.T) {
+	const inside = "http://224.0.0.1/feed"
+	srv := site(t, map[string]string{
+		"/links": `<html><head><link rel="alternate" type="application/rss+xml" href="` + inside + `"></head></html>`,
+		"/moved": "redirect:" + inside,
+	})
+	for _, path := range []string{"/links", "/moved"} {
+		l := &listing{}
+		_, err := Resolve(t.Context(), Sources{Lister: l}, srv.URL+path)
+		if !errors.Is(err, httpx.ErrRefused) {
+			t.Errorf("%s: err = %v, want ErrRefused", path, err)
+		}
+		if l.calls > 0 {
+			t.Errorf("%s: yt-dlp was asked after the refusal", path)
+		}
+	}
+}
+
+func TestOnlyAsManyFeedLinksAreReadAsAreTried(t *testing.T) {
+	var page strings.Builder
+	page.WriteString(`<base href="https://a.example/` + strings.Repeat("x", maxAddress) + `/">`)
+	for i := range 2 * maxDiscovered {
+		fmt.Fprintf(&page, `<link rel="alternate" type="application/rss+xml" href="/%d">`, i)
+	}
+	got := feedLinks(mustURL(t, "https://b.example/"), []byte(page.String()))
+	if len(got) != maxDiscovered || got[0].href != "https://b.example/0" {
+		t.Errorf("%d links, the first %.40q, want %d without the endless base", len(got), got[0].href, maxDiscovered)
+	}
 }

@@ -138,7 +138,7 @@ func resolveOne(name, dataDir string, fetched func(string) string) (string, Sour
 	if found, err := exec.LookPath(name); err == nil {
 		return found, SourcePath
 	}
-	if dataDir != "" {
+	if dataDir != "" && !SystemOnly() {
 		if fi, err := os.Stat(fetched(dataDir)); err == nil && fi.Mode().IsRegular() {
 			return fetched(dataDir), SourceManaged
 		}
@@ -350,13 +350,17 @@ func unpackZip(archive string, take func(string, io.Reader) error) error {
 	return nil
 }
 
+// ffmpegDictionary is what the published archives are packed with, twice the
+// reader's own limit.
+const ffmpegDictionary = 256 << 20
+
 func unpackTarXz(archive string, take func(string, io.Reader) error) error {
 	f, err := os.Open(archive)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	xr, err := xz.NewReader(f)
+	xr, err := xz.ReaderConfig{DictCap: ffmpegDictionary}.NewReader(f)
 	if err != nil {
 		return err
 	}

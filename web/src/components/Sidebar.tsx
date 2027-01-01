@@ -1,40 +1,29 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { LOGO_SCOPE_ID, logoInline } from '../lib/logoInline';
 import { hueVars } from '../lib/appearance';
-import { setEventsPanelOpen, useUnreadEvents } from '../lib/eventLog';
 import { setHidden, useHidden } from '../lib/sidebarPrefs';
 import { seedLabelModes, useLabelMode, type LabelMode } from '../lib/labelModes';
-import { Button, IconTile, Modal, useTooltip } from './ui';
-import { useNarrowBar, usePhoneLayout } from '../lib/phoneLayout';
+import { asSpeedUnit, setSpeedUnit } from '../lib/speedUnit';
+import { useTooltip } from './ui';
+import { usePhoneLayout } from '../lib/phoneLayout';
+import { usePhonePlaces } from '../lib/phonePlaces';
 import { useT } from '../lib/i18n';
 import { fetchSettings } from '../lib/api';
 import { signOut } from '../lib/signin/note';
-import { signIn } from '../lib/signin/kit';
+import { useSignedIn } from '../lib/signin/useSignedIn';
 import { useTasks } from '../lib/useTasks';
 import { countTasks, openDownloads } from '../lib/needs';
 import { useNeeds } from '../lib/useNeeds';
 import { useSettled } from '../lib/useSettled';
 import { EventBell } from './EventBell';
+import { SettingsSearchButton } from './SettingsSearchButton';
 import {
   IconDashboard,
   IconCollector,
   IconDownloadArrow,
   IconFleet,
   IconAccounts,
-  IconNotifications,
-  IconForward,
-  IconClose,
-  IconMore,
   IconGear,
   IconSignOut,
 } from '../lib/icons';
@@ -220,12 +209,7 @@ export function Sidebar() {
   // The overview's own list, so the count here is the number of rows there.
   const needs = useNeeds(tasks).needs.length;
 
-  const [locked, setLocked] = useState(false);
-
-  useEffect(() => {
-    // Sign-out is offered only to a browser that signed in.
-    void signIn.options().then((r) => setLocked(r.ok && !r.value.open && r.value.signedIn));
-  }, []);
+  const locked = useSignedIn();
 
   // Live stores that the settings tabs update directly; the fetch below only
   // seeds them after a reload.
@@ -233,7 +217,6 @@ export function Sidebar() {
   const hideInstances = useHidden('instances');
   const hideOverview = useHidden('overview');
   const mode = useLabelMode('sidebar');
-  const barMode = useBarMode();
   const egg = useDrawAndStrike();
   useEffect(() => {
     fetchSettings()
@@ -242,6 +225,7 @@ export function Sidebar() {
         setHidden('instances', s.hideInstancesFromSidebar);
         setHidden('overview', s.hideOverviewFromSidebar);
         seedLabelModes(s);
+        setSpeedUnit(asSpeedUnit(s.speedUnit));
       })
       .catch(() => {});
   }, []);
@@ -260,6 +244,7 @@ export function Sidebar() {
   // rainbow.
   let hue = 0;
   const nextHue = () => hue++;
+  const inSettings = /^\/settings(\/|$)/.test(useLocation().pathname);
 
   // Declared outside the conditional sign-out row, since hooks cannot be.
   const signOutTip = useTooltip<HTMLButtonElement>(mode === 'glyph' ? t('auth.signOut') : undefined);
@@ -267,20 +252,7 @@ export function Sidebar() {
 
   // Beside a phone's page the rail would take more than half its width.
   const phone = usePhoneLayout();
-  if (phone) {
-    return (
-      <PhoneBar
-        mode={barMode}
-        locked={locked}
-        showOverview={!hideOverview}
-        showInstances={!hideInstances}
-        showAccounts={!hideAccounts}
-        needs={needs}
-        active={active}
-        collected={collected}
-      />
-    );
-  }
+  if (phone) return <PhoneBar needs={needs} active={active} collected={collected} />;
 
   return (
     // GlimStone's rail: the card radius on a stone of its own, with the light
@@ -315,7 +287,7 @@ export function Sidebar() {
       </NavLink>
 
       <nav data-nav-rail className={`flex flex-col gap-1 flex-1 ${narrow ? 'p-2' : 'p-3'}`}>
-        {/* Downloads before the collector, as in JDownloader. */}
+        {/* Downloads before the collector, where people look first. */}
         {!hideOverview && <Item to="/" end hue={nextHue()} mode={mode} label={t('nav.overview')} icon={<IconDashboard />} badge={needs} />}
         <Item to="/downloads" hue={nextHue()} mode={mode} label={t('nav.downloads')} icon={<IconDownloadArrow />} badge={active} />
         <Item to="/collector" hue={nextHue()} mode={mode} label={t('nav.collector')} icon={<IconCollector />} badge={collected} />
@@ -343,108 +315,51 @@ export function Sidebar() {
             {signOutTip.node}
           </>
         )}
-        <Item to="/settings" hue={nextHue()} mode={mode} label={t('nav.settings')} icon={<IconGear />} />
+        <div className="relative">
+          <Item to="/settings" hue={hue} mode={mode} label={t('nav.settings')} icon={<IconGear />} />
+          {inSettings && !narrow && <SettingsSearchButton hue={hue} />}
+        </div>
       </div>
     </aside>
   );
 }
 
-// A segment of the phone's bar, shared with EventBell's. flex-1 and min-w-0
-// make the segments equal whatever their words, so the filled one keeps its
-// shape from page to page (GlimStone, "The bottom bar").
-export const barSegment =
-  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-pill)] text-meta font-medium leading-[14px] transition-colors select-none';
-export const barIdle = 'text-[var(--sidebar-text)] hover:bg-hover hover:text-stone-text';
-
-/** The smallest the bar's words go; a word too long even then is cut. */
-const BAR_WORD_FLOOR = 10;
+// A segment of the phone's bar. flex-1 and min-w-0 make the segments equal, so
+// the filled one keeps its shape from page to page (GlimStone, "The bottom bar").
+const barSegment =
+  'relative flex min-w-0 flex-1 items-center justify-center rounded-[var(--radius-pill)] transition-colors select-none';
+const barIdle = 'text-[var(--sidebar-text)] hover:bg-hover hover:text-stone-text';
 
 /**
- * useBarFit shrinks the bar's words together until the longest fits its
- * segment, as the README buttons do with a long translation. Together, so the
- * segments keep one type size. `words` names what the bar shows, for a fit
- * when the language or the label mode changes it.
+ * BarBody is a segment's glyph with its count on the corner. A quarter of a
+ * phone holds no page name in German or Greek, so every segment shows its
+ * glyph alone, a size larger than the rail's, and takes its word as its name
+ * and its tooltip from the caller.
  */
-function useBarFit(bar: RefObject<HTMLElement | null>, words: string): void {
-  useLayoutEffect(() => {
-    const nav = bar.current;
-    if (!nav) return;
-    const fit = () => {
-      nav.style.removeProperty('--bar-word');
-      const shown = [...nav.querySelectorAll<HTMLElement>('[data-bar-word]')].filter((w) => w.clientWidth > 0);
-      const over = Math.max(1, ...shown.map((w) => w.scrollWidth / w.clientWidth));
-      if (over === 1) return;
-      const size = parseFloat(getComputedStyle(shown[0]).fontSize);
-      // A quarter pixel under the exact fit, which the rounding of glyph
-      // widths would otherwise push back over the edge.
-      nav.style.setProperty('--bar-word', `${Math.max(BAR_WORD_FLOOR, size / over - 0.25)}px`);
-    };
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(nav);
-    // A word measures wider once the web font replaces the fallback.
-    void document.fonts.ready.then(fit);
-    return () => watch.disconnect();
-  }, [bar, words]);
-}
-
-/** useBarMode is the bottom bar's label setting, glyphs alone where the bar is too narrow for words. */
-export function useBarMode(): LabelMode {
-  const mode = useLabelMode('bottombar');
-  return useNarrowBar() ? 'glyph' : mode;
-}
-
-/**
- * BarBody is a segment's glyph over its word, or either alone, as the label
- * mode says. A phone has no pointer to hover with, so in `hover` mode only the
- * current segment keeps its word, as the rail's active row does. A segment
- * without a word names itself through the caller's aria-label.
- */
-export function BarBody({
-  icon,
-  label,
-  mode,
-  current = false,
-  badge = 0,
-}: {
-  icon: ReactNode;
-  label: string;
-  mode: LabelMode;
-  current?: boolean;
-  badge?: number;
-}) {
-  const glyph = mode !== 'text';
-  const word = mode === 'text' || mode === 'both' || (mode === 'hover' && current);
-  // On the glyph's corner, or on the segment's when there is no glyph. The
-  // bar's count is grey and takes the accent on the current segment, as ink on
-  // the accent's own contrast, since the segment is filled with the accent.
+function BarBody({ icon, badge = 0 }: { icon: ReactNode; badge?: number }) {
+  // The bar's count is grey and takes the accent on the current segment, as
+  // ink on the accent's own contrast, since the segment is filled with the
+  // accent.
   const settled = useSettled(badge, COUNT_SETTLE_MS);
-  const count = settled > 0 && (
-    <span
-      key={settled}
-      className={`kl-count glim-num absolute rounded-[var(--radius-pill)] bg-stone-textSub px-1 py-px text-meta font-semibold
-        leading-none text-stone-ground [.glim-active_&]:bg-accentContrast [.glim-active_&]:text-accent
-        ${glyph ? '-top-1.5 start-3.5' : 'end-0.5 top-0.5'}`}
-    >
-      {settled > 99 ? '99+' : settled}
+  return (
+    <span className="relative flex [&>svg]:h-7 [&>svg]:w-7">
+      {icon}
+      {settled > 0 && (
+        <span
+          key={settled}
+          className={`kl-count glim-num absolute -top-1.5 start-3.5 rounded-[var(--radius-pill)] bg-stone-textSub px-1 py-px text-meta
+            font-semibold leading-none text-stone-ground [.glim-active_&]:bg-accentContrast [.glim-active_&]:text-accent`}
+        >
+          {settled > 99 ? '99+' : settled}
+        </span>
+      )}
     </span>
   );
-  return (
-    <>
-      {glyph && (
-        <span className="relative flex [&>svg]:h-5 [&>svg]:w-5 max-[45rem]:[&>svg]:h-7 max-[45rem]:[&>svg]:w-7">
-          {icon}
-          {count}
-        </span>
-      )}
-      {word && (
-        <span data-bar-word className="max-w-full truncate px-px text-[length:var(--bar-word,var(--text-meta))]">
-          {label}
-        </span>
-      )}
-      {!glyph && count}
-    </>
-  );
+}
+
+/** barName is a segment's accessible name. It carries the count, since a name replaces what the segment shows. */
+function barName(label: string, count: number): string {
+  return count > 0 ? `${label} (${count})` : label;
 }
 
 /** BarItem is one destination of the phone's bar. */
@@ -453,9 +368,8 @@ function BarItem({
   end,
   label,
   icon,
-  badge,
+  badge = 0,
   hue,
-  mode,
 }: {
   to: string;
   end?: boolean;
@@ -463,12 +377,8 @@ function BarItem({
   icon: ReactNode;
   badge?: number;
   hue: number;
-  mode: LabelMode;
 }) {
-  // Named when a segment may show no word: always in glyph mode, and all but
-  // the current one in hover mode.
-  const named = mode === 'glyph' || mode === 'hover';
-  const tip = useTooltip<HTMLAnchorElement>(named ? label : undefined);
+  const tip = useTooltip<HTMLAnchorElement>(label);
   const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
   return (
     <>
@@ -476,11 +386,11 @@ function BarItem({
         to={to}
         end={end}
         style={hueVars(hue) as CSSProperties}
-        aria-label={named ? label : undefined}
-        {...(named ? tipHoverProps : {})}
+        aria-label={barName(label, badge)}
+        {...tipHoverProps}
         className={({ isActive }) => `${navHued} ${barSegment} ${isActive ? navActive : barIdle}`}
       >
-        {({ isActive }) => <BarBody icon={icon} label={label} mode={mode} current={isActive} badge={badge} />}
+        <BarBody icon={icon} badge={badge} />
       </NavLink>
       {tip.node}
     </>
@@ -488,171 +398,27 @@ function BarItem({
 }
 
 /**
- * BarMore is the bar's last slot: everything the rail shows beyond the bar's
- * four places. It is filled while one of the pages behind it is open, and its
- * count is that of the event list, the one entry behind it that counts.
- */
-function BarMore({
-  hue,
-  mode,
-  current,
-  unread,
-  open,
-  onOpen,
-}: {
-  hue: number;
-  mode: LabelMode;
-  current: boolean;
-  unread: number;
-  open: boolean;
-  onOpen: () => void;
-}) {
-  const { t } = useT();
-  const label = t('menu.more');
-  const named = mode === 'glyph' || mode === 'hover';
-  const tip = useTooltip<HTMLButtonElement>(named ? label : undefined);
-  const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={named ? label : undefined}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        {...(named ? tipHoverProps : {})}
-        onClick={onOpen}
-        className={`${navHued} ${barSegment} ${current ? navActive : barIdle}`}
-        style={hueVars(hue) as CSSProperties}
-      >
-        <BarBody icon={<IconMore />} label={label} mode={mode} current={current} badge={unread} />
-      </button>
-      {tip.node}
-    </>
-  );
-}
-
-/** A row of the More sheet: the entry's glyph tile, its name and its count. */
-const sheetRow =
-  'glim-row flex w-full items-center gap-3 rounded-[var(--radius-control)] px-2 py-2 text-start text-body text-stone-text hover:bg-hover';
-
-/**
  * PhoneBar is the rail at phone width: a card along the bottom, where a thumb
- * reaches it (GlimStone, "The bottom bar"). It keeps four places, and whatever
- * else the rail shows opens from More as a sheet, so a page pinned to the rail
- * never squeezes another word into the bar. Where the event list is all that
- * is left, its bell takes the slot itself. Every entry keeps the colour it has
- * in the rail. The bar's height is fixed, so a change of label mode never
- * moves the page above it.
+ * reaches it (GlimStone, "The bottom bar"). Every place keeps the colour it
+ * has in the rail.
  */
-function PhoneBar({
-  mode,
-  locked,
-  showOverview,
-  showInstances,
-  showAccounts,
-  needs,
-  active,
-  collected,
-}: {
-  mode: LabelMode;
-  locked: boolean;
-  showOverview: boolean;
-  showInstances: boolean;
-  showAccounts: boolean;
-  needs: number;
-  active: number;
-  collected: number;
-}) {
-  const { t, lang } = useT();
-  const { pathname } = useLocation();
-  const unread = useUnreadEvents();
-  const [sheet, setSheet] = useState(false);
-  const bar = useRef<HTMLElement>(null);
-  // In hover mode the word moves with the page.
-  useBarFit(bar, `${lang} ${mode} ${pathname}`);
-  let hue = 0;
-  const nextHue = () => hue++;
-
-  const overview = showOverview ? nextHue() : 0;
-  const downloads = nextHue();
-  const collector = nextHue();
-  const pinned = [
-    ...(showInstances ? [{ to: '/instances', label: t('nav.instances'), icon: <IconFleet />, hue: nextHue() }] : []),
-    ...(showAccounts ? [{ to: '/accounts', label: t('nav.accounts'), icon: <IconAccounts />, hue: nextHue() }] : []),
-  ];
-  const bell = nextHue();
-  if (locked) nextHue();
-  const settings = nextHue();
-  const more = pinned.length > 0 || locked;
-
+function PhoneBar({ needs, active, collected }: { needs: number; active: number; collected: number }) {
+  const { t } = useT();
+  const places = usePhonePlaces();
+  const items: Record<string, { label: string; icon: ReactNode; badge?: number }> = {
+    '/': { label: t('nav.overview'), icon: <IconDashboard />, badge: needs },
+    '/downloads': { label: t('nav.downloads'), icon: <IconDownloadArrow />, badge: active },
+    '/collector': { label: t('nav.collector'), icon: <IconCollector />, badge: collected },
+    '/instances': { label: t('nav.instances'), icon: <IconFleet /> },
+    '/accounts': { label: t('nav.accounts'), icon: <IconAccounts /> },
+  };
   return (
     // order-last draws it under the page while it stays ahead of the page in
     // the document, where the rail is.
-    <nav ref={bar} data-new="phone-bar" className="relative order-last flex h-12 shrink-0 gap-0.5 rounded-[var(--radius-card)] bg-stone-sidebar p-1">
-      {showOverview && <BarItem to="/" end hue={overview} mode={mode} label={t('nav.overview')} icon={<IconDashboard />} badge={needs} />}
-      <BarItem to="/downloads" hue={downloads} mode={mode} label={t('nav.downloads')} icon={<IconDownloadArrow />} badge={active} />
-      <BarItem to="/collector" hue={collector} mode={mode} label={t('nav.collector')} icon={<IconCollector />} badge={collected} />
-      <BarItem to="/settings" hue={settings} mode={mode} label={t('nav.settings')} icon={<IconGear />} />
-      {/* Behind More the bell draws no segment and stands its list on the bar. */}
-      <EventBell hue={bell} bar={more ? 'behind' : 'segment'} />
-      {more && (
-        <BarMore
-          hue={nextHue()}
-          mode={mode}
-          current={pinned.some((p) => pathname.startsWith(p.to))}
-          unread={unread}
-          open={sheet}
-          onOpen={() => setSheet(true)}
-        />
-      )}
-      {sheet && (
-        <Modal
-          title={t('menu.more')}
-          onClose={() => setSheet(false)}
-          footer={
-            <>
-              <Button kind="secondary" labelled icon={<IconClose />} title={t('common.close')} onClick={() => setSheet(false)} />
-              {locked && (
-                <Button kind="secondary" icon={<IconSignOut />} onClick={() => void signOut()}>
-                  {t('auth.signOut')}
-                </Button>
-              )}
-            </>
-          }
-        >
-          <div className="flex flex-col gap-1">
-            {pinned.map((p) => (
-              <NavLink
-                key={p.to}
-                to={p.to}
-                onClick={() => setSheet(false)}
-                className={({ isActive }) => `${sheetRow} ${isActive ? 'glim-active glim-row-current' : ''}`}
-              >
-                <IconTile icon={p.icon} hue={p.hue} />
-                <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                <IconForward aria-hidden width={14} height={14} className="shrink-0 text-stone-textMuted rtl:-scale-x-100" />
-              </NavLink>
-            ))}
-            <button
-              type="button"
-              className={sheetRow}
-              onClick={() => {
-                setSheet(false);
-                setEventsPanelOpen(true);
-              }}
-            >
-              <IconTile icon={<IconNotifications />} hue={bell} />
-              <span className="min-w-0 flex-1 truncate">{t('events.title')}</span>
-              {unread > 0 && (
-                <span className="glim-num rounded-[var(--radius-pill)] bg-stone-surface3 px-1.5 py-0.5 text-meta font-semibold leading-none text-stone-text">
-                  {unread > 99 ? '99+' : unread}
-                </span>
-              )}
-              <IconForward aria-hidden width={14} height={14} className="shrink-0 text-stone-textMuted rtl:-scale-x-100" />
-            </button>
-          </div>
-        </Modal>
-      )}
+    <nav data-new="phone-bar" className="order-last flex h-12 shrink-0 gap-0.5 rounded-[var(--radius-card)] bg-stone-sidebar p-1">
+      {places.map((to, hue) => (
+        <BarItem key={to} to={to} end={to === '/'} hue={hue} {...items[to]} />
+      ))}
     </nav>
   );
 }

@@ -4,24 +4,16 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
-// StripSecretsIn empties the task passwords of the database file at path,
-// takes the logins out of the links it keeps and drops its sign-in, for a
-// backup snapshot that goes without its secrets. It returns the tasks that
-// had a password. The file is rebuilt, so none of them stays behind on a free
-// page. It is never the live database.
-func StripSecretsIn(path string) ([]string, error) {
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
+// StripSecretsIn takes the secrets out of db, a backup's copy of the store that
+// OpenPasswordsIn went over, and returns the tasks that had a password. parked
+// strips the ParkedState bucket. The database is rebuilt, so no secret stays
+// behind on a free page.
+func StripSecretsIn(db *sql.DB, parked func(string) (string, error)) ([]string, error) {
 	rows, err := db.Query(`SELECT id FROM tasks WHERE password != '' OR download_password != '' ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
@@ -44,10 +36,47 @@ func StripSecretsIn(path string) ([]string, error) {
 			return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
 		}
 	}
+	if err := stripParked(db, parked); err != nil {
+		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
+	}
 	if _, err := db.Exec(`VACUUM`); err != nil {
 		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
 	}
 	return ids, nil
+}
+
+func stripParked(db *sql.DB, strip func(string) (string, error)) error {
+	var value string
+	err := db.QueryRow(`SELECT value FROM uistate WHERE key = ?`, ParkedState).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err == nil {
+		value, err = strip(value)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`UPDATE uistate SET value = ? WHERE key = ?`, value, ParkedState)
+	return err
+}
+
+// KeepParkedFrom puts live's switched-off modules in place of the ones here,
+// for a restore of a backup made without its secrets, which has their feeds
+// and channels blank. A nil live has none.
+func (s *Store) KeepParkedFrom(live *sql.DB) error {
+	if live == nil {
+		return nil
+	}
+	if ok, err := hasTable(live, "uistate"); err != nil || !ok {
+		return err
+	}
+	err := copyRows(live, `SELECT key, value, changed_at FROM uistate WHERE key = '`+ParkedState+`'`,
+		s.db.DB, `INSERT OR REPLACE INTO uistate (key, value, changed_at) VALUES (?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("store: KeepParkedFrom: %w", err)
+	}
+	return nil
 }
 
 // linkColumns are the columns that can hold a link, by table and its key. A
@@ -56,7 +85,7 @@ var linkColumns = []struct {
 	table, key string
 	columns    []string
 }{
-	{"tasks", "id", []string{"url", "source", "name", "package", "filename"}},
+	{"tasks", "id", []string{"url", "source", "name", "package", "filename", "comment", "error", "skip_reason"}},
 	{"history", "id", []string{"url", "name", "package"}},
 	{mediaTable, "task_id", []string{"url", "name"}},
 }
@@ -129,26 +158,68 @@ func (s *Store) TasksWithPasswords() ([]string, error) {
 }
 
 // KeepPasswordsFrom gives each task here without a password the passwords of
-// the same task in the database at path, the store a restore of a backup made
-// without them is about to replace. Both are sealed with the same key, the
-// running instance's, so the values move as they are.
-func (s *Store) KeepPasswordsFrom(path string) error {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+// the same task in live, the store a restore of a backup made without them is
+// about to replace. Both are sealed with the same key, the running instance's,
+// so the values move as they are. A nil live has none.
+func (s *Store) KeepPasswordsFrom(live *sql.DB) error {
+	if live == nil {
 		return nil
 	}
-	if _, err := s.db.Exec(`ATTACH DATABASE ? AS source`, path); err != nil {
-		return fmt.Errorf("store: KeepPasswordsFrom: %w", err)
-	}
-	defer s.db.Exec(`DETACH DATABASE source`) //nolint:errcheck // the connection closes with the store
-	_, err := s.db.Exec(`UPDATE main.tasks SET
-	   password = (SELECT l.password FROM source.tasks l WHERE l.id = main.tasks.id),
-	   download_password = (SELECT l.download_password FROM source.tasks l WHERE l.id = main.tasks.id)
-	 WHERE password = '' AND download_password = ''
-	   AND EXISTS (SELECT 1 FROM source.tasks l WHERE l.id = main.tasks.id AND (l.password != '' OR l.download_password != ''))`)
+	err := copyRows(live, `SELECT password, download_password, id FROM tasks WHERE password != '' OR download_password != ''`,
+		s.db.DB, `UPDATE tasks SET password = ?, download_password = ? WHERE id = ? AND password = '' AND download_password = ''`)
 	if err != nil {
 		return fmt.Errorf("store: KeepPasswordsFrom: %w", err)
 	}
 	return nil
+}
+
+// copyRows runs insert in to for every row query finds in from. The two may
+// use different SQLite drivers and an encryption of their own, which ATTACH
+// cannot bridge.
+func copyRows(from *sql.DB, query string, to *sql.DB, insert string) error {
+	rows, err := from.Query(query)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	columns, err := rows.Columns()
+	if err != nil {
+		return err
+	}
+	tx, err := to.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	values, dest := make([]any, len(columns)), make([]any, len(columns))
+	for i := range values {
+		dest[i] = &values[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(dest...); err != nil {
+			return err
+		}
+		for i, v := range values {
+			// The driver hands out an empty blob as a nil slice, which would
+			// go in as NULL.
+			if b, ok := v.([]byte); ok && b == nil {
+				values[i] = []byte{}
+			}
+		}
+		if _, err := tx.Exec(insert, values...); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func hasTable(db *sql.DB, name string) (bool, error) {
+	var n int
+	err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&n)
+	return n > 0, err
 }
 
 func scanIDs(rows *sql.Rows) ([]string, error) {

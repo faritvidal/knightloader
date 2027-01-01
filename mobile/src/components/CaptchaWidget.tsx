@@ -3,13 +3,15 @@ import { ActivityIndicator, Linking, Modal, StyleSheet, View } from 'react-nativ
 import { WebView } from 'react-native-webview';
 import { ApiError, fetchCaptchaWidgetPage } from '../api/client';
 import { WIDGET_BRIDGE, widgetFailure, widgetMessage } from '../api/captcha';
+import { hostOf, localHost } from '../net/localHost';
 import type { CaptchaChallenge, CaptchaWidgetPayload, ServerConnection } from '../api/types';
 import { useT, type TranslationKey } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useScreenTop } from '../theme/layout';
 import { useMotion } from '../theme/MotionContext';
-import { TYPE, inkFor } from '../theme/tokens';
+import { TYPE, glyphFor } from '../theme/tokens';
 import { useCaptchas } from './CaptchaWatch';
+import { ButtonRow } from './ButtonRow';
 import { GlimButton } from './glim';
 import IconBadge, { Cross, Retry } from './IconBadge';
 import { InfoTip } from './InfoTip';
@@ -73,7 +75,12 @@ export function CaptchaWidget({
     setSource(null);
     fetchCaptchaWidgetPage(conn, challenge.id, lang).then(
       (page) => {
-        if (alive) setSource(page);
+        if (!alive) return;
+        // The page runs as the site at baseUrl, which must not be this phone
+        // or something in the network around it.
+        const host = /^https?:/i.test(page.baseUrl) ? hostOf(page.baseUrl) : '';
+        if (host && !localHost(host)) setSource(page);
+        else fail('error', null);
       },
       (e: unknown) => {
         if (!alive) return;
@@ -173,6 +180,12 @@ export function CaptchaWidget({
                   domStorageEnabled
                   injectedJavaScriptBeforeContentLoaded={WIDGET_BRIDGE}
                   injectedJavaScript={WIDGET_BRIDGE}
+                  // The widget never leaves its page. Its own frames do not ask
+                  // here.
+                  onShouldStartLoadWithRequest={() => false}
+                  // Any scheme asks above. One left out here would go straight
+                  // to the app that opens it.
+                  originWhitelist={['*']}
                   onMessage={(e) => onMessage(e.nativeEvent.data)}
                   onLoadEnd={() => setStatus((s) => (s === 'loading' ? 'ready' : s))}
                   onError={() => fail('error', null)}
@@ -191,9 +204,9 @@ export function CaptchaWidget({
               )}
               {status === 'loading' && (
                 <View style={styles.loading} pointerEvents="none">
-                  {/* The accent as ink on white in either theme, since the page
-                      under it is white in both. */}
-                  <ActivityIndicator color={inkFor(accent)} size="large" />
+                  {/* The light theme's glyph colour in either theme, since the
+                      page under it is white in both. */}
+                  <ActivityIndicator color={glyphFor(accent)} size="large" />
                 </View>
               )}
             </View>
@@ -203,10 +216,9 @@ export function CaptchaWidget({
             <Text style={[styles.note, { color: c.statusFailText }]}>{t('captcha.tooLate')}</Text>
           )}
 
-          <View style={styles.actions}>
+          <ButtonRow style={styles.actions}>
             <GlimButton
               tone="quiet"
-              grow
               label={t('captcha.refresh')}
               icon={(ink) => <Retry color={ink} />}
               onPress={() => {
@@ -216,7 +228,7 @@ export function CaptchaWidget({
                 setRound((r) => r + 1);
               }}
             />
-          </View>
+          </ButtonRow>
         </View>
       </NoArrival>
     </Modal>
@@ -238,5 +250,5 @@ const styles = StyleSheet.create({
   gone: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 },
   goneText: { fontSize: TYPE.body, flexShrink: 1 },
   note: { fontSize: TYPE.subline },
-  actions: { flexDirection: 'row', gap: 8, paddingBottom: 16 },
+  actions: { paddingBottom: 16 },
 });

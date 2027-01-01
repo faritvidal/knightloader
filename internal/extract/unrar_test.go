@@ -45,7 +45,8 @@ func realUnrar(t *testing.T) string {
 }
 
 func TestUnrarIsAskedForNoPasswordWithoutOne(t *testing.T) {
-	got := unrarArgs("/dl/set.part01.rar", "/dl/set/.unrar-1", "")
+	pw, _ := unrarPassword("linux", "")
+	got := unrarArgs("/dl/set.part01.rar", "/dl/set/.unrar-1", pw)
 	if !slices.Contains(got, "-p-") || slices.ContainsFunc(got, func(a string) bool { return strings.HasPrefix(a, "-p") && a != "-p-" }) {
 		t.Errorf("args %q, want -p- and no other password", got)
 	}
@@ -55,10 +56,28 @@ func TestUnrarIsAskedForNoPasswordWithoutOne(t *testing.T) {
 	}
 }
 
-func TestUnrarGetsThePasswordItTries(t *testing.T) {
-	got := unrarArgs("a.rar", "out", "s3cret")
-	if !slices.Contains(got, "-ps3cret") || slices.Contains(got, "-p-") {
-		t.Errorf("args %q, want -ps3cret and not -p-", got)
+func TestUnrarReadsThePasswordWhereOtherAccountsCannot(t *testing.T) {
+	for _, goos := range []string{"linux", "darwin"} {
+		if arg, input := unrarPassword(goos, "s3cret"); arg != "-p" || input != "s3cret\n" {
+			t.Errorf("%s: %q with input %q, want the password as input alone", goos, arg, input)
+		}
+	}
+	if arg, input := unrarPassword("windows", "s3cret"); arg != "-ps3cret" || input != "" {
+		t.Errorf("windows: %q with input %q, want -ps3cret", arg, input)
+	}
+}
+
+func TestUnrarIsStoppedOnceItWroteTooMuch(t *testing.T) {
+	stage := t.TempDir()
+	write(t, filepath.Join(stage, "zeros.bin"), make([]byte, 4097))
+	bound.Store(&sink{ctx: t.Context(), limit: 4096})
+	t.Cleanup(func() { bound.Store(nil) })
+	stop := make(chan struct{})
+	close(stop)
+	ctx, cancel := context.WithCancelCause(t.Context())
+	watchStage(stage, stop, cancel)
+	if err := context.Cause(ctx); !errors.Is(err, ErrStreamTooLarge) {
+		t.Errorf("the run ended with %v, want ErrStreamTooLarge", err)
 	}
 }
 

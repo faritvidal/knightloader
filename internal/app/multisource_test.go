@@ -10,6 +10,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // slotDebrid is one AllDebrid account that unlocks every link to url and
@@ -149,17 +150,36 @@ func TestAnEnabledCopyIsNoFurtherSource(t *testing.T) {
 	}
 }
 
-// JD and yt-dlp fetch for themselves, so there is no link of theirs to stand
-// further ones beside.
-func TestATaskJDFetchesAsksForNoFurtherSource(t *testing.T) {
+// yt-dlp fetches for itself, so there is no link of theirs to stand further
+// ones beside.
+func TestATaskYtdlpFetchesAsksForNoFurtherSource(t *testing.T) {
 	a := multiSourceApp(t, true)
 	second := wireSlot(a, "two", "https://cdn2.example/second")
-	task := &core.Task{ID: "1", URL: "https://hoster.example/file/abc", Resolver: "jd"}
+	task := &core.Task{ID: "1", URL: "https://hoster.example/file/abc", Resolver: "ytdlp"}
 
 	if got := sourcesOf(a, task); got != nil {
 		t.Fatalf("sources = %v, want none", got)
 	}
 	if second.Load() != 0 {
-		t.Error("an account unlocked a link JD is fetching")
+		t.Error("an account unlocked a link yt-dlp is fetching")
+	}
+}
+
+func TestAFurtherSourceTakesTheRouteOfTheDownload(t *testing.T) {
+	a := multiSourceApp(t, true)
+	connectedVPN(t, a)
+	task := &core.Task{ID: "1", URL: "https://hoster.example/file/abc", Resolver: "alldebrid", Status: core.StatusRunning, Enabled: true}
+	parked := &core.Task{ID: "2", URL: "https://files.example/film.rar", MirrorOf: "1", Status: core.StatusCollected, CreatedAt: time.Now()}
+	a.mu.Lock()
+	a.tasks["1"], a.tasks["2"] = task, parked
+	a.mu.Unlock()
+
+	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true})
+	if got := sourcesOf(a, task); len(got) != 0 {
+		t.Errorf("sources = %v, want none: hosters go through the VPN and this download does not", got)
+	}
+	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true, Debrid: true})
+	if got := sourcesOf(a, task); len(got) != 1 {
+		t.Errorf("sources = %v, want the parked copy while both go through the VPN", got)
 	}
 }

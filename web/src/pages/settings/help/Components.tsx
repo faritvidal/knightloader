@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, InfoBubble } from '../../../components/ui';
+import { Button, InfoBubble, ToggleRow } from '../../../components/ui';
 import {
   fetchComponentUpdate,
-  fetchJDStatus,
   fetchKitComponents,
   fetchMediaTools,
   fetchQBittorrentStatus,
   restartQBittorrent,
-  retryJDSetup,
   startComponentUpdate,
   type ComponentResult,
   type ComponentUpdate,
   type DeploymentInfo,
-  type JDStatus,
   type KitComponent,
   type MediaTool,
   type MediaToolsStatus,
@@ -27,11 +24,12 @@ import { InfoComponentsCard, type ComponentsCardRow } from './cards';
 
 // The Components card holds every program KnightLoader starts, one line each:
 // the name with what it is in its (i), a short status where there is one, a
-// button where there is something to do, and its version. yt-dlp, ffmpeg,
-// Deno, Java and the JDownloader backend share the one switch below them, and
-// Update components at the foot of the card updates them all at once.
-// qBittorrent stays at the version picked on its row, and Yggdrasil and age
-// come with the build.
+// button where there is something to do, and its version. yt-dlp, ffmpeg and
+// Deno share the one switch below them, and Update components at the foot of
+// the card updates them all at once. On Linux the desktop app can run the
+// system's own copies instead. qBittorrent stays at the version picked on its
+// row. UnRAR, Yggdrasil and age come with the build, and Chromium with the
+// container image.
 
 type Translate = ReturnType<typeof useT>['t'];
 
@@ -48,19 +46,14 @@ function runStatus(t: Translate, r: ComponentResult | undefined): Status | null 
       return { text: t('versionCard.checking') };
     case 'updated':
       return { text: t('settings.info.statusDone'), tone: 'ok' };
-    case 'waits':
-      return { text: t('settings.info.statusWaits'), detail: t('settings.info.statusWaitsHint'), tone: 'warn' };
     case 'failed':
       return { text: t('settings.info.statusFailed'), detail: t('settings.resolvers.toolsFetchFailed', { error: r.detail ?? '' }), tone: 'fail' };
   }
   return null;
 }
 
-/** How often the card asks how far the update has come, and for JDownloader while it restarts. */
+/** How often the card asks how far the update has come. */
 const RUN_POLL = 1_000;
-const JD_POLL = 2_000;
-const JD_BACK_WITHIN = 5 * 60_000;
-const JD_SETUP_POLL = 1_000;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -71,10 +64,9 @@ const errorText = (e: unknown) => String(e).replace(/^(Error|ApiError):\s*/, '')
  * them and the button that updates them now.
  */
 export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo; hue: number }) {
-  const { t, locale } = useT();
-  const { cfg, patch } = useDraft();
+  const { t } = useT();
+  const { cfg, patch, patchNow } = useDraft();
   const [tools, setTools] = useState<MediaToolsStatus | null>(null);
-  const [jd, setJd] = useState<JDStatus | null>(null);
   const [kit, setKit] = useState<KitComponent[]>([]);
   const [run, setRun] = useState<ComponentUpdate | null>(null);
   const [running, setRunning] = useState(false);
@@ -92,32 +84,6 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
     }
   }, []);
 
-  // Follows the desktop build's own JDownloader while it is being set up, so
-  // the download of its Java runtime shows.
-  const followJD = useCallback(async (first: JDStatus) => {
-    let st = first;
-    setJd(st);
-    while (mounted.current && !st.configured && st.setup === 'starting') {
-      await pause(JD_SETUP_POLL);
-      st = await fetchJDStatus().catch(() => st);
-      if (mounted.current) setJd(st);
-    }
-  }, []);
-
-  // JDownloader restarts to install its update and shows its new revision
-  // once it answers again.
-  const awaitJD = useCallback(async () => {
-    const until = Date.now() + JD_BACK_WITHIN;
-    while (mounted.current && Date.now() < until) {
-      await pause(JD_POLL);
-      const now = await fetchJDStatus().catch(() => null);
-      if (now?.reachable) {
-        if (mounted.current) setJd(now);
-        return;
-      }
-    }
-  }, []);
-
   // Follows the update until every component has come to something, then
   // reads the versions it left.
   const followRun = useCallback(
@@ -129,20 +95,16 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
         st = await fetchComponentUpdate().catch(() => st);
         if (mounted.current) setRun(st);
       }
-      if (!mounted.current) return st;
-      await loadTools();
-      if (st.results?.jdownloader?.state === 'updated') await awaitJD();
-      else await fetchJDStatus().then(followJD, () => {});
+      if (mounted.current) await loadTools();
       return st;
     },
-    [loadTools, awaitJD, followJD],
+    [loadTools],
   );
 
   useEffect(() => {
     mounted.current = true;
     void loadTools();
     void fetchKitComponents().then((next) => mounted.current && setKit(next ?? []), () => {});
-    void fetchJDStatus().then(followJD, () => {});
     // An update started before the page opened is still shown.
     void fetchComponentUpdate()
       .then((st) => {
@@ -154,15 +116,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
     return () => {
       mounted.current = false;
     };
-  }, [loadTools, followJD, followRun]);
-
-  const onRetrySetup = useCallback(async () => {
-    try {
-      await followJD(await retryJDSetup());
-    } catch (e) {
-      setJd((prev) => prev && { ...prev, setup: 'failed', detail: errorText(e) });
-    }
-  }, [followJD]);
+  }, [loadTools, followRun]);
 
   const onUpdate = async () => {
     setRunning(true);
@@ -179,25 +133,44 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
     setRunning(false);
   };
 
+  // Saved at once: the server looks for the programs anew on the save, and the
+  // rows show what it found.
+  const onSystem = async (on: boolean) => {
+    await patchNow({ systemPrograms: on });
+    setRun(null);
+    await loadTools();
+  };
+
+  const system = !!tools?.system;
+  const missing = (name: string) => (system ? t('componentsCard.systemMissing', { name }) : undefined);
   const results = run?.results ?? {};
   const whole = results.all ? runStatus(t, results.all) : null;
+  const text = componentsCardText(t);
   const installer = deployment.deployment === 'desktop' && !deployment.updatesFromStore && deployment.installer;
   const rows: ComponentsCardRow[] = [
-    ytdlpRow(t, tools, results['yt-dlp']),
+    ytdlpRow(t, tools, results['yt-dlp'], missing('yt-dlp')),
     toolRow(t, 'FFmpeg', tools?.ffmpeg, results.ffmpeg, {
       'data-new': 'component-licences',
       hint: t('componentsCard.about.ffmpeg'),
       releasePage: 'https://ffmpeg.org/download.html',
-      ...ffmpegLicense(tools?.ffmpeg, deployment),
+      missing: missing('FFmpeg'),
     }),
     toolRow(t, 'Deno', tools?.deno, results.deno, {
       hint: t('componentsCard.about.deno'),
       repoUrl: 'https://github.com/denoland/deno',
-      license: 'MIT',
-      licenseUrl: 'https://github.com/denoland/deno/blob/main/LICENSE.md',
+      missing: missing('Deno'),
     }),
-    ...(jd?.runtime ? [javaRow(t, jd, results.java)] : []),
-    jdRow(t, locale, jd, results.jdownloader, () => void onRetrySetup()),
+    // Without UnRAR the built-in reader unpacks RAR, so only the system's
+    // copy is worth a row while it is missing.
+    ...(system || tools?.unrar?.found ? [unrarRow(t, tools?.unrar)] : []),
+    ...(tools?.chromium
+      ? [
+          toolRow(t, 'Chromium', tools.chromium, undefined, {
+            hint: t('componentsCard.about.chromium'),
+            releasePage: 'https://chromiumdash.appspot.com/releases?platform=Linux',
+          }),
+        ]
+      : []),
     qbit,
     ...kit.flatMap((c) => kitRow(t, c)),
     ...(installer
@@ -205,11 +178,9 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
           {
             name: 'PommelPorter',
             kind: 'installer' as const,
-            hint: t('componentsCard.installer'),
+            hint: text.installer,
             version: installer,
             repoUrl: 'https://github.com/junkerderprovinz/pommelporter',
-            license: 'AGPL-3.0',
-            licenseUrl: 'https://github.com/junkerderprovinz/pommelporter/blob/main/LICENSE',
           },
         ]
       : []),
@@ -218,11 +189,22 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   return (
     <InfoComponentsCard
       hue={hue}
-      text={componentsCardText(t)}
+      text={text}
       name="KnightLoader"
       rows={rows}
       autoUpdate={cfg.componentsAutoUpdate}
       onAutoUpdateChange={(on) => patch({ componentsAutoUpdate: on })}
+      updatesRefused={system ? t('componentsCard.systemUpdates') : undefined}
+      switches={
+        deployment.systemPrograms && (
+          <ToggleRow
+            label={t('componentsCard.system')}
+            hint={t('componentsCard.systemHint')}
+            checked={cfg.systemPrograms ?? system}
+            onChange={(on) => void onSystem(on).catch(() => {})}
+          />
+        )
+      }
       onUpdate={() => void onUpdate()}
       updating={running}
       shake={shake}
@@ -266,7 +248,7 @@ function compareVersions(a: string, b: string): number | null {
  * the image's own (Status.shadowed), which happens while the switch is off,
  * and when the fetched copy does not start and the other yt-dlp took over.
  */
-function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: ComponentResult): ComponentsCardRow {
+function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: ComponentResult, missing?: string): ComponentsCardRow {
   const ytdlp = tools?.ytdlp;
   const shadowed = tools?.shadowed;
   const managedRunning = ytdlp?.source === 'managed';
@@ -293,51 +275,53 @@ function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: Compone
       detail: t('settings.resolvers.toolsManagedBroken', { path: tools?.managedPath ?? '' }),
       tone: 'warn',
     };
-  else if (!s && tools && !ytdlp?.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
+  else if (!s && tools && !ytdlp?.found) s = { text: t('settings.resolvers.toolsNotFound'), detail: missing, tone: 'fail' };
 
   return {
     name: 'yt-dlp',
     hint: t('componentsCard.about.ytdlp'),
     version: ytdlp?.found ? (ytdlp.version ?? '') : '',
     repoUrl: 'https://github.com/yt-dlp/yt-dlp',
-    license: 'Unlicense',
-    licenseUrl: 'https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE',
     ...status(s),
   };
 }
 
-/** toolRow is ffmpeg or Deno: its version, what the update came to, and whether there is one at all. */
+/**
+ * toolRow is ffmpeg or Deno: its version, what the update came to, and whether
+ * there is one at all. `missing` is what to do when there is none.
+ */
 function toolRow(
   t: Translate,
   name: string,
   tool: MediaTool | undefined,
   result: ComponentResult | undefined,
-  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'license' | 'licenseUrl' | 'data-new'>,
+  { missing, ...where }: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'data-new'> & { missing?: string },
 ): ComponentsCardRow {
   let s = runStatus(t, result);
-  if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
+  if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), detail: missing, tone: 'fail' };
   return { name, version: tool?.found ? (tool.version ?? '') : '', ...where, ...status(s) };
 }
 
-/**
- * ffmpegLicense is the licence of the FFmpeg that runs: the fetched builds are
- * the LGPL ones, and the container's own is Alpine's, built with the GPL
- * parts. One the desktop finds on its PATH could be either, so it names none.
- */
-function ffmpegLicense(tool: MediaTool | undefined, deployment: DeploymentInfo): Pick<ComponentsCardRow, 'license' | 'licenseUrl'> {
-  const licenseUrl = 'https://ffmpeg.org/legal.html';
-  if (tool?.source === 'managed') return { license: 'LGPL-2.1-or-later', licenseUrl };
-  if (deployment.deployment === 'container') return { license: 'GPL-2.0-or-later', licenseUrl };
-  return {};
+/** unrarRow does not count a missing UnRAR as a failure, since the built-in reader unpacks RAR too. */
+function unrarRow(t: Translate, unrar: MediaTool | undefined): ComponentsCardRow {
+  return {
+    name: 'UnRAR',
+    hint: t('componentsCard.about.unrar'),
+    version: unrar?.found ? (unrar.version ?? '') : '',
+    releasePage: 'https://www.rarlab.com/rar_add.htm',
+    ...status(unrar?.found ? null : { text: t('settings.resolvers.toolsNotFound'), detail: t('componentsCard.unrarMissing') }),
+  };
 }
 
-/** What each program ParleyPort brings along does, behind the (i) beside its name. */
+/** What each part of the pairing and the encryption is, behind the (i) beside its name. */
 const KIT_HINTS = {
+  Adiantum: 'componentsCard.about.adiantum',
+  ParleyPort: 'componentsCard.about.parleyport',
   Yggdrasil: 'componentsCard.about.yggdrasil',
   age: 'componentsCard.about.age',
 } as const;
 
-/** kitRow is Yggdrasil or age at the version the build carries. A name this card has no words for stays out. */
+/** kitRow is one of them at the version the build carries. A name this card has no words for stays out. */
 function kitRow(t: Translate, c: KitComponent): ComponentsCardRow[] {
   const hint = KIT_HINTS[c.name as keyof typeof KIT_HINTS];
   if (!hint) return [];
@@ -348,83 +332,10 @@ function kitRow(t: Translate, c: KitComponent): ComponentsCardRow[] {
       hint: t(hint),
       version: c.version,
       repoUrl: c.repoUrl,
-      license: c.license,
-      licenseUrl: c.licenseUrl,
+      // Adiantum publishes tags and no releases.
+      releasePage: c.name === 'Adiantum' ? `${c.repoUrl}/tags` : undefined,
     },
   ];
-}
-
-/**
- * javaRow is the Java runtime the desktop build fetched for its own
- * JDownloader, with a newer one the server found and JDownloader does not run
- * on yet.
- */
-function javaRow(t: Translate, jd: JDStatus, result?: ComponentResult): ComponentsCardRow {
-  let s = runStatus(t, result);
-  if (!s && jd.runtimeUpdate) s = { text: t('settings.look.updatesAvailable', { version: jd.runtimeUpdate }), tone: 'warn' };
-  return {
-    name: 'Java',
-    hint: t('componentsCard.about.java'),
-    version: jd.runtime?.version ?? '',
-    releasePage: 'https://adoptium.net/temurin/releases/',
-    license: 'GPL-2.0 WITH Classpath-exception-2.0',
-    licenseUrl: 'https://openjdk.org/legal/gplv2+ce.html',
-    ...status(s),
-  };
-}
-
-/**
- * jdMissing says what stands in for JDownloader's revision while the desktop
- * build sets up its own, with how far the download of the Java runtime that
- * runs it has come, and why a setup failed.
- */
-function jdMissing(t: Translate, locale: string, jd: JDStatus): Status {
-  switch (jd.setup) {
-    case 'starting': {
-      const text = t('settings.resolvers.toolsJdStarting');
-      const total = jd.setupTotal ?? 0;
-      const done = jd.setupDone ?? 0;
-      if (total <= 0 || done >= total) return { text };
-      // Floored, so it never says 100 % before the last byte is in.
-      const share = Math.floor((done * 100) / total) / 100;
-      return { text: `${text} · ${new Intl.NumberFormat(locale, { style: 'percent' }).format(share)}` };
-    }
-    case 'failed':
-      return {
-        text: t('settings.resolvers.toolsJdFailed'),
-        detail: t('settings.resolvers.toolsJdFailedHint', { error: jd.detail ?? '' }),
-        tone: 'fail',
-      };
-    default:
-      return { text: t('settings.resolvers.toolsNotConfigured') };
-  }
-}
-
-/**
- * jdRow is the headless JDownloader, which KnightLoader talks to. The update
- * has it install a waiting update, after which the card waits until it
- * answers again and shows its new revision.
- */
-function jdRow(t: Translate, locale: string, jd: JDStatus | null, result: ComponentResult | undefined, onRetry: () => void): ComponentsCardRow {
-  // While the desktop build sets up its own JDownloader, or after that failed,
-  // the row says so.
-  let s = jd && !jd.configured ? jdMissing(t, locale, jd) : null;
-  if (!s) s = runStatus(t, result);
-  if (!s && jd && !jd.reachable) s = { text: t('health.state.failed'), tone: 'fail' };
-  else if (!s && jd?.updateWaits) s = { text: t('settings.info.updatesFound', { n: 1 }), tone: 'warn' };
-  return {
-    name: t('health.part.jd'),
-    'data-new': 'jd-tool',
-    hint: t('componentsCard.about.jd'),
-    version: jd?.configured && jd.reachable && jd.version ? String(jd.version) : '',
-    releasePage: 'https://jdownloader.org/',
-    license: 'GPL-3.0-or-later',
-    licenseUrl: 'https://www.gnu.org/licenses/gpl-3.0.html',
-    ...status(s),
-    actions: jd?.setup === 'failed' && (
-      <Button kind="secondary" icon={<IconRetry />} title={t('common.retry')} aria-label={t('common.retry')} onClick={onRetry} />
-    ),
-  };
 }
 
 /** How often the qBittorrent row asks after it while it is on its way up. */
@@ -441,6 +352,8 @@ function qbitStatus(t: Translate, st: QBittorrentStatus | null): Status | null {
     }
     case 'starting':
       return { text: t('settings.info.qbitStarting'), detail: st.detail };
+    case 'torrentsOff':
+      return { text: t('settings.modules.off'), detail: t('componentsCard.qbitOff') };
     case 'failed':
     case 'stopped':
     case 'off':
@@ -510,8 +423,6 @@ function useQBittorrentRow(): ComponentsCardRow {
     hint: t('componentsCard.about.qbit'),
     version: st?.state === 'running' ? (st.version ?? '') : '',
     releasePage: 'https://www.qbittorrent.org/news',
-    license: 'GPL-3.0-or-later',
-    licenseUrl: 'https://github.com/qbittorrent/qBittorrent/blob/master/COPYING',
     ...status(qbitStatus(t, st)),
     actions: (stopped || picks) && (
       <>

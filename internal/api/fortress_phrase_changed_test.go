@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/app"
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
@@ -33,6 +34,17 @@ func TestAMemberThatNeverSaidItsAppShowsByItsDevice(t *testing.T) {
 	}
 	if v.Open {
 		t.Error("a member whose app is unknown offers its pages")
+	}
+}
+
+func TestAMemberShowsTheLogoItsAppSends(t *testing.T) {
+	t.Parallel()
+	views := memberViews([]kitfortress.Member{{
+		ID: "instance-tower", Kind: member.KindInstance, Device: "Tower", State: group.StateApproved,
+		App: kitfortress.App{ID: "bombvault", Name: "BombVault", Icon: app.Icon},
+	}})
+	if len(views) != 1 || views[0].Icon != app.Icon {
+		t.Errorf("the fortress lists %+v, want BombVault with its logo", views)
 	}
 }
 
@@ -110,6 +122,32 @@ func (k *keptSecret) kept() []byte {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return bytes.Clone(k.secret)
+}
+
+// keeperOpen opens another app on secret that keeps a phrase it is handed, as
+// the same member each time.
+func keeperOpen(t *testing.T, relayURL string, secret []byte, app string, store *memoryStore, keeper *keptSecret) (string, *kitfortress.Fortress) {
+	t.Helper()
+	seed := sha256.Sum256([]byte("keeper " + app))
+	id, err := member.FromSeed(member.KindInstance, seed[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := kitfortress.Open(kitfortress.Config{
+		App:      kitfortress.App{ID: app, Name: app, Version: "1.0.0"},
+		Secret:   secret,
+		Identity: id,
+		Self:     group.Self{Name: "Atlas", Deployment: "container"},
+		Relay:    group.RelayOwn,
+		RelayURL: relayURL,
+		Store:    store,
+		Keeper:   keeper,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return id.ID(), f
 }
 
 // changerOpen opens the instance of another app that changes the phrase,

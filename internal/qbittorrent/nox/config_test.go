@@ -226,3 +226,11 @@ func TestAQBittorrentNobodyPreparesKeepsNoTieFromALastRun(t *testing.T) {
 	}
 	wantLines(t, readConfig(t, profile), "BitTorrent", `Session\Interface=`, `Session\InterfaceName=`)
 }
+
+func TestFailedLoginsOfAnotherProgramBanNobody(t *testing.T) {
+	profile := t.TempDir()
+	if err := WriteConfig(profile, Config{Port: 18080, Username: "knightloader", Password: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, readConfig(t, profile), "Preferences", `WebUI\MaxAuthenticationFailCount=0`)
+}

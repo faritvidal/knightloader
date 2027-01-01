@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import { SYSTEM_ACCENT, dismissedNoticeCount, restoreNotices, subscribeNotices } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
 import { AccentChoice } from '@glimstone/react/AccentChoice';
-import { ColorChoice } from '@glimstone/react/ColorChoice';
 import { LanguagePicker } from '@glimstone/react/LanguagePicker';
+import { LineColorChoice } from '@glimstone/react/LineColorChoice';
+import { SpeedUnitChoice } from '@glimstone/react/SpeedUnitChoice';
 import { RegionPicker } from '@glimstone/react/RegionPicker';
 import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
   Card,
+  CardFoot,
   ErrorCard,
   InfoBubble,
   Modal,
@@ -18,6 +20,7 @@ import {
   useTooltip,
 } from '../../components/ui';
 import { Tabs } from '../../components/Tabs';
+import { SIGN_IN_MARK, storedScene, storeScene } from '../../lib/signInPicture';
 import { openColorPickerPopover, type ColorPickerText } from '../../lib/colorPicker';
 import { setHidden } from '../../lib/sidebarPrefs';
 import {
@@ -83,6 +86,7 @@ import { isDesktop } from '../../lib/desktop';
 import { LABEL_AXES, LABEL_MODES, LABEL_SETTING, asLabelMode, setLabelMode, useLabelMode, type LabelAxis, type LabelMode } from '../../lib/labelModes';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { ROW_HEIGHTS, setRowHeight, useRowHeight, type RowHeight } from '../../lib/rowHeight';
+import { asSpeedUnit } from '../../lib/speedUnit';
 import { LIST_SHADES, setListShade, useListShade, type ListShade } from '../../lib/listShade';
 import { useResource } from '../../lib/useResource';
 import {
@@ -128,13 +132,14 @@ import {
 import { applyDisco, discoTap } from '../../lib/disco';
 import { applySpeedLines, lineColours, linesFromSettings } from '../../lib/speedLines';
 import { useDraft } from './context';
-import { SettingRow, SubHead } from './controls';
+import { SettingRow } from './controls';
 import { TileOrderRow } from './TileOrderRow';
 import { same } from './paths';
 import { NotificationsCard } from './look/Notifications';
-import { BrowserWindowCard, WindowCard } from './appearance/WindowCard';
+import { WindowCard } from './appearance/WindowCard';
 import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
+import { SignInPictures } from './look/SignInPictures';
 
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
@@ -222,7 +227,6 @@ const LABEL_AXIS_NAMES: Record<LabelAxis, TranslationKey> = {
   buttons: 'settings.labels.buttons',
   sidebar: 'settings.labels.sidebar',
   tabs: 'settings.labels.tabs',
-  bottombar: 'settings.labels.bottombar',
 };
 
 const LABEL_MODE_NAMES: Record<LabelMode, TranslationKey> = {
@@ -258,12 +262,12 @@ function PaletteSwatch({ color, name, onEdit }: { color: string; name: string; o
       <button
         type="button"
         aria-label={name}
-        // The app's one square size, as on the reset badge.
-        className="relative h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer overflow-hidden rounded-[var(--radius-pill)]"
-        style={{ backgroundColor: color }}
+        className="glim-hue-disc glim-color-choice-swatch"
         onClick={(e) => onEdit(e.currentTarget)}
         {...tipHoverProps}
-      />
+      >
+        <span style={{ background: color }} />
+      </button>
       {tip.node}
     </>
   );
@@ -291,7 +295,7 @@ function ResetBadge({ label, dim, onClick }: { label: string; dim?: boolean; onC
   );
 }
 
-/** LineRow picks the colour of one line of the speed graphs, away from the default that follows the accent. */
+/** LineRow is one line of the speed graphs, laid out as the accent row is. */
 function LineRow({
   label,
   hint,
@@ -301,23 +305,25 @@ function LineRow({
 }: {
   label: string;
   hint: string;
-  /** The colour stored, '' for the default. */
   value: string | undefined;
   fallback: string;
-  /** Stores a colour, or '' for the default. */
   onChange: (hex: string) => void;
 }) {
   const { lang } = useT();
   return (
-    <SettingRow label={label} hint={hint}>
-      <ColorChoice
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span data-glim-label={label} className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
+        {label}
+        <InfoBubble tip={hint} />
+      </span>
+      <LineColorChoice
         label={label}
         value={value || undefined}
         defaultValue={fallback}
-        text={componentText(lang).colorChoice}
         onChange={(next) => onChange(next ?? '')}
+        text={componentText(lang).lineColorChoice}
       />
-    </SettingRow>
+    </div>
   );
 }
 
@@ -342,6 +348,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   useEffect(() => onThemeChange(setThemeState), []);
   // OLED is kept in this browser too, and rests while light shows.
   const [oled, setOled] = useState(storedOled);
+  const [scene, setScene] = useState(storedScene);
   const [dark, setDark] = useState(darkShowing);
   useEffect(() => watchDarkShowing(setDark), []);
 
@@ -350,12 +357,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
     buttons: useLabelMode('buttons'),
     sidebar: useLabelMode('sidebar'),
     tabs: useLabelMode('tabs'),
-    bottombar: useLabelMode('bottombar'),
   };
-  // The desktop app's window is never narrow enough for the phone layout
-  // (desktop/main.go), so the bottom bar's row would set something it never
-  // draws there.
-  const labelAxes = isDesktop() ? LABEL_AXES.filter((a) => a !== 'bottombar') : LABEL_AXES;
 
   // Motion intensity is per-browser too, and so is the list's row height.
   const [motion, setMotion] = useState<Motion>(readCachedMotionIntensity);
@@ -512,11 +514,18 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
       {appearance && (
       <Card hue={0} data-new="display-card" className="flex flex-col gap-4">
         <SectionTitle>{t('settings.look.displayTitle')}</SectionTitle>
-        <SettingRow label={t('lang.label')}>
+        <SettingRow control="long" compound label={t('lang.label')}>
           <LanguageField />
         </SettingRow>
+        <div data-new="speed-unit">
+          <SpeedUnitChoice
+            value={asSpeedUnit(cfg.speedUnit)}
+            onChange={(speedUnit) => patch({ speedUnit })}
+            text={{ ...componentText(lang).speedUnit, label: t('settings.speedUnit'), info: t('settings.speedUnitHint') }}
+          />
+        </div>
         <div data-new="region">
-          <SettingRow label={t('settings.region')} hint={t('settings.regionHint')}>
+          <SettingRow control="long" compound label={t('settings.region')} hint={t('settings.regionHint')}>
             <RegionField />
           </SettingRow>
         </div>
@@ -528,7 +537,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.theme')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={theme}
@@ -567,7 +575,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.toneStrength')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.toneStrength}
@@ -580,12 +587,11 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           </SettingRow>
           {/* The leaf joins the shapes only while it has just been found or is
               in force. */}
-          <SettingRow label={t('settings.shape')} hint={t('settings.shapeHint')}>
+          <SettingRow label={t('settings.shape')}>
             <Tabs
               label={t('settings.shape')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.shape}
@@ -609,7 +615,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.motion.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={motion}
@@ -636,7 +641,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.light.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.light}
@@ -656,7 +660,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.glyphs.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.glyphs}
@@ -672,7 +675,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.layout.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.layout}
@@ -692,7 +694,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             label={t('settings.rowHeight.title')}
             variant="well"
             size="sm"
-            inline
             hug
             labelled
             active={rowHeight}
@@ -709,7 +710,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.listShade.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={listShade}
@@ -721,36 +721,41 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             />
           </SettingRow>
         </div>
+        <div data-new="signin-scene">
+          <SettingRow control="long" compound label={t('settings.signInScene')} hint={t('settings.signInSceneHint')}>
+            <SignInPictures
+              value={scene}
+              text={words.signInScene}
+              onChange={(next) => {
+                setScene(next);
+                storeScene(next);
+              }}
+            />
+          </SettingRow>
+        </div>
       </Card>
       )}
 
       {/* How much of each kind of control is drawn, one selector per kind. It
           writes through the store as well as the draft, since the sidebar
-          renders outside this page's provider (lib/labelModes.ts). The sidebar
-          draws as the rail or as the bar, never both, so each of those two
-          rows does nothing at the other width and says so. */}
+          renders outside this page's provider (lib/labelModes.ts). The
+          sidebar's row does nothing where the bar stands in for the rail, and
+          says so. */}
       {appearance && (
       <Card hue={1} data-new="button-labels" className="flex flex-col gap-4">
         <SectionTitle hint={t('settings.labelsHint')}>
           {t('settings.labels')}
         </SectionTitle>
-        {labelAxes.map((axis) => (
+        {LABEL_AXES.map((axis) => (
           <SettingRow
             key={axis}
             label={t(LABEL_AXIS_NAMES[axis])}
-            hint={
-              axis === 'sidebar'
-                ? t('settings.axisSidebarHint')
-                : axis === 'bottombar'
-                  ? t('settings.axisBottombarHint')
-                  : undefined
-            }
+            hint={axis === 'sidebar' ? t('settings.axisSidebarHint') : undefined}
           >
             <Tabs
               label={t(LABEL_AXIS_NAMES[axis])}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={labelModes[axis]}
@@ -788,7 +793,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           <ToggleRow
             hue={1}
             label={t('settings.sidebar.accounts')}
-            hint={t('settings.sidebar.accountsHint')}
             checked={!cfg.hideAccountsFromSidebar}
             onChange={(v) => {
               patch({ hideAccountsFromSidebar: !v });
@@ -798,7 +802,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           <ToggleRow
             hue={2}
             label={t('settings.sidebar.instances')}
-            hint={t('settings.sidebar.instancesHint')}
             checked={!cfg.hideInstancesFromSidebar}
             onChange={(v) => {
               patch({ hideInstancesFromSidebar: !v });
@@ -935,7 +938,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
                 {t('settings.rainbowPaletteLabel')}
                 <InfoBubble tip={t('settings.rainbowPaletteHint')} />
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="glim-hue-choice">
                 {palette.map((hex, i) => (
                   // A button with its own accessible name, opening the app's picker.
                   <PaletteSwatch
@@ -963,10 +966,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           )}
         </div>
 
-        {/* The speed graphs' two lines, under a heading of their own: they
-            colour one picture, not the app. */}
-        <section data-new="line-section" className="flex flex-col gap-3 pt-2">
-          <SubHead label={t('settings.lines.title')} />
+        <div data-new="line-section" className="flex flex-col gap-4">
           <LineRow
             label={t('settings.lines.download')}
             hint={t('settings.lines.downloadHint')}
@@ -981,12 +981,12 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             fallback={lineDefaults.seeding}
             onChange={(hex) => patch({ seedingLine: hex })}
           />
-        </section>
+        </div>
       </Card>
       )}
 
       {/* A browser tab has no window or tray icon of its own to set. */}
-      {appearance && (isDesktop() ? <WindowCard hue={4} /> : <BrowserWindowCard hue={4} />)}
+      {appearance && isDesktop() && <WindowCard hue={4} />}
 
       {general && <NotificationsCard hue={0} />}
 
@@ -1040,7 +1040,7 @@ function LanguageField() {
     void import('@glimstone/core/flags.css');
   }, []);
   const options = useMemo(() => languages.map(({ code, label, flag }) => ({ value: code, label, flag })), [languages]);
-  return <LanguagePicker value={lang} onChange={setLang} languages={options} label={t('lang.label')} hideLabel width="hug" />;
+  return <LanguagePicker value={lang} onChange={setLang} languages={options} label={t('lang.label')} hideLabel />;
 }
 
 /** RegionField picks the country dates, times and numbers follow. */
@@ -1057,7 +1057,6 @@ function RegionField() {
       text={componentText(lang).region}
       label={t('settings.region')}
       hideLabel
-      width="hug"
     />
   );
 }
@@ -1132,20 +1131,17 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
     );
   }
 
+  // By deployment from translated keys, since the server sends its note in English.
+  const note = t(data.deployment === 'desktop' ? 'settings.system.lifecycleNoteDesktop' : 'settings.system.lifecycleNoteContainer');
+
   return (
     <>
-      {/* The note comes from translated keys by deployment, since the server
-          sends it in English; an unavailable reason wins. */}
       <SectionTitle
-        hint={
-          !data.canQuit || !data.canRestart
-            ? t('settings.system.unavailable')
-            : t(data.deployment === 'desktop' ? 'settings.system.lifecycleNoteDesktop' : 'settings.system.lifecycleNoteContainer')
-        }
+        hint={!data.canQuit || !data.canRestart ? t('settings.system.unavailable') : note}
       >
         {t('settings.system.lifecycleTitle')}
       </SectionTitle>
-      <div className="flex flex-wrap items-center gap-3">
+      <CardFoot>
         <Button
           kind="secondary"
           icon={<IconSignOut width={16} height={16} />}
@@ -1162,15 +1158,17 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
         >
           {t('settings.system.restart')}
         </Button>
-      </div>
+      </CardFoot>
 
       {confirmAction && (
         <Modal
+          art={confirmAction}
           title={t(confirmAction === 'quit' ? 'settings.system.quitConfirmTitle' : 'settings.system.restartConfirmTitle')}
+          hint={note}
+          sub={t('settings.system.quitConfirmBody')}
           onClose={() => (acting ? undefined : setConfirmAction(null))}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -1180,19 +1178,16 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
                 disabled={acting}
               />
               <Button
-                icon={<IconConfirm />}
+                icon={confirmAction === 'quit' ? <IconSignOut /> : <IconRetry />}
                 shake={actShake}
-                kind="secondary"
                 onClick={() => void confirmLifecycle()}
                 disabled={acting}
               >
-                {acting ? t('settings.system.acting') : t('settings.system.confirmProceed')}
+                {acting ? t('settings.system.acting') : t(confirmAction === 'quit' ? 'settings.system.quit' : 'settings.system.restart')}
               </Button>
             </>
           }
-        >
-          <p className="text-sm text-stone-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
-        </Modal>
+        />
       )}
     </>
   );

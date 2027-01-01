@@ -21,7 +21,7 @@ import { SearchToggle } from '../../components/SearchToggle';
 import { IconRefresh } from '../../lib/icons';
 import { COLLISION_LABEL, DISPOSAL_LABEL } from './Archives';
 import { useDraft, useFieldError } from './context';
-import { NeutralSwitch, SettingRow, SubCard } from './controls';
+import { NeutralSwitch, SettingRow } from './controls';
 import { fetchSettingsSchema, type SettingsSchema } from './features';
 import { getPath, rowsFor, same, setPath, type Row, type ValueKind } from './paths';
 import { label, useTx, type ChoicePrefix } from './tx';
@@ -38,7 +38,7 @@ const PATH_KEYS = ['downloadDir', 'workDir', 'watchDir', 'extractTo', 'extractMo
  */
 
 // Output that rides along in the same response, not settings.
-const NOT_SETTINGS = ['problems'] as const;
+const NOT_SETTINGS = ['problems', 'watchOverlaps'] as const;
 
 // The mask for a stored reconnect password, so the row can explain it.
 const REDACTED = '********';
@@ -165,22 +165,20 @@ export function Advanced() {
   return (
     <div className="flex flex-col gap-10">
       <Card hue={0} className="flex flex-col gap-5">
-        <SectionTitle>{tx('settings.advanced.retryTitle')}</SectionTitle>
-        {/* One bubble for the group: 0 defers to the count on the Downloads
-            page, and a host rule beats this, which beats that count. */}
-        <SubCard label={tx('settings.advanced.retryTries')} hint={tx('settings.advanced.retryTriesHint')}>
-          {RETRY_REASONS.map(([reason, labelKey]) => (
-            // Max is the server's ceiling.
-            <SettingRow key={reason} control="short" label={tx(labelKey)}>
-              <NumberInput
-                value={rules[reason]?.tries ?? 0}
-                min={0}
-                max={MAX_TRIES}
-                onValue={(n) => setTries(reason, n)}
-              />
-            </SettingRow>
-          ))}
-        </SubCard>
+        {/* 0 defers to the count on the Downloads page, and a host rule beats
+            this, which beats that count. */}
+        <SectionTitle hint={tx('settings.advanced.retryTriesHint')}>{tx('settings.advanced.retryTitle')}</SectionTitle>
+        {RETRY_REASONS.map(([reason, labelKey]) => (
+          // Max is the server's ceiling.
+          <SettingRow key={reason} control="short" label={tx(labelKey)}>
+            <NumberInput
+              value={rules[reason]?.tries ?? 0}
+              min={0}
+              max={MAX_TRIES}
+              onValue={(n) => setTries(reason, n)}
+            />
+          </SettingRow>
+        ))}
       </Card>
 
       <MaintenanceCard hue={1} />

@@ -12,13 +12,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // RefreshAfter is how old a list gets before it is fetched again. The public
@@ -130,8 +131,7 @@ func (l *List) Refresh(ctx context.Context, address string) error {
 	l.good = saved{URL: address, FetchedAt: l.last.at, Trackers: trackers}
 	b, err := json.Marshal(l.good)
 	if err == nil {
-		// A torn file reads back as no list at all, which only costs a fetch.
-		err = os.WriteFile(l.path, b, 0o600)
+		err = sealed.Replace(l.path, b, 0o600)
 	}
 	if err != nil {
 		return fmt.Errorf("%w (%v)", ErrNotSaved, err)
@@ -142,7 +142,14 @@ func (l *List) Refresh(ctx context.Context, address string) error {
 func (l *List) fetch(ctx context.Context, address string) ([]string, error) {
 	// Both errors leave the address out, since it may carry a login for a
 	// list kept behind one.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil, errors.New("the list address is not a usable URL")
+	}
+	// Neither a redirect nor a tracker may lead further into the network than
+	// the list itself lies.
+	limit := httpx.LimitOfHostFor(ctx, httpx.ClassTorrents, u.Hostname())
+	req, err := http.NewRequestWithContext(httpx.Confine(ctx, limit), http.MethodGet, address, nil)
 	if err != nil {
 		return nil, errors.New("the list address is not a usable URL")
 	}
@@ -165,13 +172,46 @@ func (l *List) fetch(ctx context.Context, address string) ([]string, error) {
 	if len(body) > maxBody {
 		return nil, fmt.Errorf("the answer is larger than %d bytes, which no tracker list is", maxBody)
 	}
-	trackers := parse(body)
+	trackers := within(ctx, limit, parse(body))
 	if len(trackers) == 0 {
 		// A login page or an error page answered with 200 is not a list, and
 		// must not replace one.
 		return nil, errors.New("the answer lists no tracker addresses")
 	}
 	return trackers, nil
+}
+
+// lookupWait is how long the trackers of a list get to be looked up. Lists name
+// many that are long gone, and one without an address stays in. One whose turn
+// never came is left out.
+const lookupWait = 15 * time.Second
+
+// within is trackers without those further inside the network than limit.
+func within(ctx context.Context, limit httpx.Scope, trackers []string) []string {
+	ctx, cancel := context.WithTimeout(ctx, lookupWait)
+	defer cancel()
+	inside := make([]bool, len(trackers))
+	turns := make(chan struct{}, 32)
+	var wg sync.WaitGroup
+	for i, t := range trackers {
+		turns <- struct{}{}
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Go(func() {
+			defer func() { <-turns }()
+			u, err := url.Parse(t)
+			inside[i] = err == nil && httpx.ScopeOfHostFor(ctx, httpx.ClassTorrents, u.Hostname()) <= limit
+		})
+	}
+	wg.Wait()
+	var out []string
+	for i, t := range trackers {
+		if inside[i] {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // parse reads the format every public list uses: one address per line, with
@@ -199,7 +239,7 @@ func (l *List) loadLocked() {
 		return
 	}
 	l.loaded = true
-	b, err := os.ReadFile(l.path)
+	b, err := sealed.ReadFile(l.path)
 	if err != nil {
 		return
 	}

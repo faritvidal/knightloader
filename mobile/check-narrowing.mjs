@@ -36,7 +36,8 @@ const {
   parseSearch,
 } = await load('api', 'narrowing.ts');
 const { heldOf, heldReason, originWord, restoreWord, skippedReason } = await load('api', 'notAdded.ts');
-const { amountIn, bytesOf, countOf, stepCount, unitFor } = await load('components', 'limitForm.ts');
+const { amountIn, bytesOf, countOf, fitsAmount, fitsCount, stepCount, unitFor } = await load('components', 'limitForm.ts');
+const { fieldsBelow } = await load('components', 'fieldFit.ts');
 const { rateText, sizeText } = await load('api', 'sizeText.ts');
 
 const problems = [];
@@ -212,6 +213,17 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
     'skipped.reason.playlistCapped{"total":9,"kept":5,"left":4}',
   );
   expect('a kind quotes the tool', skippedReason(t, { url: 'u', kind: 'nzb', reason: 'no server', at: '' }), 'skipped.reason.nzb{"detail":"no server"}');
+  expect('a link into the home network has its own sentence', skippedReason(t, { url: 'u', kind: 'network', reason: 'r', at: '' }), 'skipped.reason.network{"detail":"r"}');
+  expect(
+    'the rest of a long list is counted in numbers',
+    skippedReason(t, { url: 'u', kind: 'limit', reason: 'r', code: 'tooManyLinks', params: { total: '2500', kept: '2000', left: '500' }, at: '' }),
+    'skipped.reason.tooManyLinks{"total":2500,"kept":2000,"left":500}',
+  );
+  expect(
+    'the magnet links left out of a page are counted',
+    skippedReason(t, { url: 'u', kind: 'protector', reason: 'r', code: 'protectorMagnets', params: { n: '3' }, at: '' }),
+    'skipped.reason.protectorMagnets{"n":3}',
+  );
   expect('an unknown kind keeps the English', skippedReason(t, { url: 'u', kind: 'new', reason: 'English', at: '' }), 'English');
 
   // Every key the words use exists in the app's catalogue.
@@ -224,18 +236,39 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
 
 // The quick settings' fields, by the web's rules and the settings' bounds.
 {
-  expect('nothing is shown in kB/s', unitFor(0).label, 'kB/s');
+  expect('nothing is shown in KB/s', unitFor(0).label, 'KB/s');
   expect('a limit is shown in the largest unit it fills', unitFor(2_500_000).label, 'MB/s');
   expect('two decimals at most', amountIn(1_234_567, unitFor(1_234_567)), '1.18');
   expect('a decimal comma is read', bytesOf('1,5', unitFor(2e6)), 1.5 * 1024 ** 2);
   expect('a bare amount counts in the unit on show', bytesOf('750', unitFor(1)), 750 * 1024);
-  expect('a megabyte is 1024 kB', unitFor(1000 * 1024).label, 'kB/s');
+  expect('a megabyte is 1024 KB', unitFor(1000 * 1024).label, 'KB/s');
+  expect('in bits every limit is shown in Mbit/s', [0, 1_250_000, 2e9].map((n) => unitFor(n, 'bits').label), Array(3).fill('Mbit/s'));
+  expect('a limit in bits is an eighth of it in bytes', bytesOf('10', unitFor(0, 'bits')), 1_250_000);
+  expect('and reads back as it was typed', amountIn(1_250_000, unitFor(1_250_000, 'bits')), '10');
   expect('a word is no amount', bytesOf('fast', unitFor(1)), null);
   expect('a negative is no amount', bytesOf('-1', unitFor(1)), null);
   expect('the count stops at the top', stepCount(64, 1), 64);
   expect('the count stops at one', stepCount(1, -1), 1);
   expect('a typed count is held to the bounds', countOf('100'), 64);
   expect('a count is a whole number', countOf('2.5'), null);
+
+  // What a field takes while somebody types: a letter is refused on the spot,
+  // and a field may stand empty or half typed on the way to an amount.
+  expect('an amount field refuses a letter', fitsAmount('2a'), false);
+  expect('an amount field takes a decimal comma', fitsAmount('1,'), true);
+  expect('an amount field may stand empty', fitsAmount(''), true);
+  expect('an amount field refuses a second separator', fitsAmount('1.5.'), false);
+  expect('an amount field refuses a minus', fitsAmount('-1'), false);
+  expect('a count field takes digits', fitsCount('12'), true);
+  expect('a count field refuses a letter', fitsCount('1x'), false);
+  expect('a count field refuses a separator', fitsCount('2.'), false);
+  expect('a count field may stand empty', fitsCount(''), true);
+
+  // Both fields take the same width. They stand beside their names while every
+  // name has room there, and under them all together once one has not.
+  expect('short names keep the fields beside them', fieldsBelow(340, [90, 120], 160), false);
+  expect('one long name moves them all', fieldsBelow(340, [90, 190], 160), true);
+  expect('nothing moves before it is measured', fieldsBelow(0, [90, 190], 160), false);
 
   // The bounds are the settings document's, which the server clamps to.
   const go = readFileSync(join(here, '..', 'internal', 'settings', 'settings_queue.go'), 'utf8');
@@ -247,13 +280,16 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
 // English page, in steps of 1024.
 {
   expect('bytes keep their word', sizeText(512), '512 byte');
-  expect('a size takes the largest unit that keeps it at one or more', sizeText(2_458), '2.4 kB');
+  expect('a size takes the largest unit that keeps it at one or more', sizeText(2_458), '2.4 KB');
   expect('one decimal below a hundred', sizeText(16_043_213), '15.3 MB');
   expect('a whole amount drops its decimal', sizeText(3 * 1024 ** 3), '3 GB');
   expect('three digits need none after the point', sizeText(245.6 * 1024 ** 2), '246 MB');
   expect('a 4 TB disk reads 3.6 TB', sizeText(4e12), '3.6 TB');
   expect('nothing is 0 byte', sizeText(0), '0 byte');
   expect('a speed is a size a second', rateText(30 * 1024 ** 2), '30 MB/s');
+  expect('a speed in bits counts in steps of 1000', rateText(1_250_000, 'bits'), '10 Mbit/s');
+  expect('a slow one takes the kilobit', rateText(1_000, 'bits'), '8 Kbit/s');
+  expect('standing still is 0 bit/s', rateText(0, 'bits'), '0 bit/s');
 }
 
 // A repeat's row carries its button under the reason, so the long history
@@ -266,6 +302,7 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
     '../i18n/I18nContext': { useT: () => ({ t: (k) => k }) },
     '../theme/AppearanceContext': { useAppearance: () => ({ c: {} }) },
     '../theme/tokens': { NUM: {}, TYPE: {} },
+    './ButtonRow': { ButtonRow: 'ButtonRow' },
     './glim': { GlimButton: 'GlimButton', NotchCard: 'NotchCard' },
     './IconBadge': { __esModule: true, default: 'IconBadge', Cross: 'Cross', Empty: 'Empty', Restore: 'Restore' },
     './Text': { Text: 'Text' },

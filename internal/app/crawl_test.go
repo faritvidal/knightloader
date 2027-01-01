@@ -195,7 +195,7 @@ func TestRemovedTaskIsNotResurrected(t *testing.T) {
 	}
 	id := created[0].ID
 
-	a.Remove(id, false)
+	a.Remove(id, EraseNothing)
 	// Whatever the probe learns now arrives for a task that is gone.
 	a.setAvailability(id, core.AvailOnline, "", core.ReasonUnknown)
 
@@ -229,7 +229,7 @@ func TestACopyTakenBeforeARemovalDoesNotWriteTheTaskBack(t *testing.T) {
 	a.mu.Lock()
 	stale := a.copyLocked(a.tasks[id])
 	a.mu.Unlock()
-	a.Remove(id, false)
+	a.Remove(id, EraseNothing)
 	a.publish(&stale)
 
 	stored, err := a.Store.All()
@@ -380,11 +380,11 @@ func TestAFeedEntryCrawlStaysAsFarOutAsTheFeed(t *testing.T) {
 }
 
 func TestAFeedOnTheLANMayLeadIntoTheLAN(t *testing.T) {
-	if s := feedScope("http://192.168.1.20/rss"); *s != httpx.ScopeLocal {
-		t.Errorf("scope of a LAN feed = %v, want local", *s)
+	if s := feedScope("http://192.168.1.20/rss"); s != httpx.ScopeLocal {
+		t.Errorf("scope of a LAN feed = %v, want local", s)
 	}
-	if s := feedScope("https://203.0.113.9/rss"); *s != httpx.ScopePublic {
-		t.Errorf("scope of a public feed = %v, want public", *s)
+	if s := feedScope("https://203.0.113.9/rss"); s != httpx.ScopePublic {
+		t.Errorf("scope of a public feed = %v, want public", s)
 	}
 }
 
@@ -438,5 +438,17 @@ func TestAFeedEntryCannotNameAFileOnTheAccount(t *testing.T) {
 	a.stageFeedJob(feed.Job{URL: link, Package: "Feed", Source: "https://feed.example/rss"})
 	for _, task := range a.Tasks() {
 		t.Errorf("the feed staged %s (held %v)", task.URL, task.Skipped)
+	}
+}
+
+func TestATorrentOfAFeedNamesNoTrackerInTheHomeNetwork(t *testing.T) {
+	a := newCrawlApp(t, false)
+	public := httpx.ScopePublic
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&tr=http%3A%2F%2F192.168.1.1%2Fannounce"
+	if got := a.addLinksFrom([]string{magnet}, "", OriginFeed, LinkBatchOptions{Within: &public}); len(got) != 0 {
+		t.Errorf("a public feed's torrent with a tracker in the home network was added: %+v", got[0])
+	}
+	if got := a.addLinksFrom([]string{magnet}, "", OriginPaste, LinkBatchOptions{}); len(got) != 1 {
+		t.Errorf("the same magnet pasted gave %d tasks, want one", len(got))
 	}
 }

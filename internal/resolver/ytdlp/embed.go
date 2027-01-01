@@ -57,6 +57,9 @@ var errEmbedGone = errors.New("the site no longer has this video")
 // reads from it.
 var errEmbedChanged = errors.New("the player API answered without a stream address, so the site has probably changed")
 
+// errEmbedInside is a player on the internet naming a stream that is not.
+var errEmbedInside = errors.New("the player API named a stream in the home network")
+
 // embedTimeout bounds everything asked of the site for one link.
 const embedTimeout = 30 * time.Second
 
@@ -74,7 +77,7 @@ func (b *Backend) client() *http.Client {
 }
 
 // unwrap returns the stream behind rawurl when rawurl is an embed link of one
-// of the players. ok is false for every other link, and err, prefixed with
+// of the players or a Vidara link. ok is false for every other link, and err, prefixed with
 // the site, says why a player's link led to no stream.
 func unwrap(ctx context.Context, c *http.Client, rawurl string) (s embedded, ok bool, err error) {
 	u, err := url.Parse(rawurl)
@@ -82,17 +85,20 @@ func unwrap(ctx context.Context, c *http.Client, rawurl string) (s embedded, ok 
 		return embedded{}, false, nil
 	}
 	site := bareHost(u.Hostname())
-	p, known := players[site]
-	if !known {
-		return embedded{}, false, nil
-	}
-	code := p.code(u)
-	if code == "" {
-		return embedded{}, false, nil
-	}
 	ctx, cancel := context.WithTimeout(ctx, embedTimeout)
 	defer cancel()
-	s, err = p.stream(ctx, c, u, code)
+	if p, known := players[site]; known {
+		code := p.code(u)
+		if code == "" {
+			return embedded{}, false, nil
+		}
+		s, err = p.stream(ctx, c, u, code)
+	} else {
+		s, ok, err = vidaraStream(ctx, c, u)
+		if !ok {
+			return embedded{}, false, nil
+		}
+	}
 	if err != nil {
 		return embedded{}, true, fmt.Errorf("%s: %w", site, err)
 	}
@@ -125,14 +131,17 @@ func (b *Backend) DownloadStream(taskID string, s Stream) {
 }
 
 // streamOf is the stream a run of taskID for rawurl fetches: the one handed
-// over with DownloadStream, else the one behind a player's embed link (see
-// unwrap).
-func (b *Backend) streamOf(ctx context.Context, taskID, rawurl string) (embedded, bool, error) {
+// over with DownloadStream, the one found on the page, else the one behind a
+// player's embed link (see unwrap).
+func (b *Backend) streamOf(ctx context.Context, r *runState, taskID, rawurl string) (embedded, bool, error) {
 	b.mu.Lock()
 	s, handed := b.streams[taskID]
 	b.mu.Unlock()
 	if handed {
 		return s, true, nil
+	}
+	if r.page != nil {
+		return *r.page, true, nil
 	}
 	return unwrap(ctx, b.client(), rawurl)
 }
@@ -152,15 +161,59 @@ func embedCode(u *url.URL) string {
 // master playlist in "sx". The title comes from the embed page, which also
 // answers 404 for a code that does not exist.
 func playmateStream(ctx context.Context, c *http.Client, page *url.URL, code string) (embedded, error) {
-	title, err := pageTitle(ctx, c, page)
+	body, err := playerPage(ctx, c, page)
 	if err != nil {
 		return embedded{}, err
 	}
-	origin := page.Scheme + "://" + page.Host
-	body, _ := json.Marshal(map[string]string{"c": code, "d": "desktop"})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, origin+"/api/s", bytes.NewReader(body))
+	stream, err := askPlayer(ctx, c, page, "/api/s", map[string]string{"c": code, "d": "desktop"}, "sx")
 	if err != nil {
 		return embedded{}, err
+	}
+	return embedded{url: stream, title: videoTitle(pageTitle(body), code, page.Hostname()), id: code, referer: siteRoot(page)}, nil
+}
+
+var vidaraPath = regexp.MustCompile(`^/[ev]/([A-Za-z0-9]{12})/?$`)
+
+// vidaraMark is the link to Vidara that its player carries on every domain.
+const vidaraMark = `aboutlink:"https://vidara.`
+
+// vidaraStream asks Vidara for the stream behind a link. The hoster serves
+// its videos on domains that come and go, so the player on the page tells it
+// apart rather than the domain. ok is false when the page is another site's.
+func vidaraStream(ctx context.Context, c *http.Client, link *url.URL) (s embedded, ok bool, err error) {
+	m := vidaraPath.FindStringSubmatch(link.Path)
+	if m == nil {
+		return embedded{}, false, nil
+	}
+	code := m[1]
+	page := &url.URL{Scheme: link.Scheme, Host: link.Host, Path: "/e/" + code}
+	body, err := playerPage(ctx, c, page)
+	if err != nil || !strings.Contains(body, vidaraMark) {
+		return embedded{}, false, nil
+	}
+	stream, err := askPlayer(ctx, c, page, "/api/stream", map[string]any{
+		"filecode": code, "device": "web", "codecs": []string{"av1", "h265"},
+	}, "streaming_url")
+	if err != nil {
+		return embedded{}, true, err
+	}
+	return embedded{url: stream, title: videoTitle(pageTitle(body), code, page.Hostname()), id: code, referer: siteRoot(page)}, true, nil
+}
+
+func siteRoot(page *url.URL) string { return page.Scheme + "://" + page.Host + "/" }
+
+// askPlayer posts question to a site's player API at path, as the player on
+// page does, and returns the stream's address from the answer's field.
+func askPlayer(ctx context.Context, c *http.Client, page *url.URL, path string, question any, field string) (string, error) {
+	origin := page.Scheme + "://" + page.Host
+	ctx = httpx.Confine(ctx, limitOf(ctx, origin))
+	body, err := json.Marshal(question)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, origin+path, bytes.NewReader(body))
+	if err != nil {
+		return "", err
 	}
 	req.Header.Set("User-Agent", embedUserAgent)
 	req.Header.Set("Content-Type", "application/json")
@@ -168,35 +221,46 @@ func playmateStream(ctx context.Context, c *http.Client, page *url.URL, code str
 	req.Header.Set("Referer", page.String())
 	resp, err := c.Do(req)
 	if err != nil {
-		return embedded{}, err
+		return "", err
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err != nil {
-		return embedded{}, err
+		return "", err
 	}
-	var ans struct {
-		Stream string `json:"sx"`
-		Error  string `json:"error"`
-	}
+	var ans map[string]any
 	readable := json.Unmarshal(raw, &ans) == nil
+	stream, _ := ans[field].(string)
+	refusal, _ := ans["error"].(string)
 	switch {
-	case resp.StatusCode == http.StatusNotFound && readable && ans.Error != "":
-		return embedded{}, errEmbedGone
+	case resp.StatusCode == http.StatusNotFound && refusal != "":
+		return "", errEmbedGone
 	case resp.StatusCode != http.StatusOK:
 		// The number alone: the site's own word for it ("forbidden") would
 		// file the failure as a missing login, which it is not.
-		return embedded{}, fmt.Errorf("the player API refused the request (%d)", resp.StatusCode)
-	case !readable || !webAddress(ans.Stream):
-		return embedded{}, errEmbedChanged
+		return "", fmt.Errorf("the player API refused the request (%d)", resp.StatusCode)
+	case !readable || !webAddress(stream):
+		return "", errEmbedChanged
+	case scopeOf(ctx, stream) > limitOf(ctx, origin):
+		return "", errEmbedInside
 	}
-	return embedded{url: ans.Stream, title: videoTitle(title, code, page.Hostname()), id: code, referer: origin + "/"}, nil
+	return stream, nil
 }
 
 var titleTag = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
 
-// pageTitle fetches the embed page and returns its title, "" when it has none.
-func pageTitle(ctx context.Context, c *http.Client, page *url.URL) (string, error) {
+// pageTitle is the title of a page, "" when it has none.
+func pageTitle(body string) string {
+	m := titleTag.FindStringSubmatch(body)
+	if m == nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(html.UnescapeString(m[1])), " ")
+}
+
+// playerPage fetches the page a player is on.
+func playerPage(ctx context.Context, c *http.Client, page *url.URL) (string, error) {
+	ctx = httpx.Confine(ctx, limitOf(ctx, page.String()))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, page.String(), nil)
 	if err != nil {
 		return "", err
@@ -217,11 +281,7 @@ func pageTitle(ctx context.Context, c *http.Client, page *url.URL) (string, erro
 	if err != nil {
 		return "", err
 	}
-	m := titleTag.FindSubmatch(body)
-	if m == nil {
-		return "", nil
-	}
-	return strings.Join(strings.Fields(html.UnescapeString(string(m[1]))), " "), nil
+	return string(body), nil
 }
 
 // webAddress reports whether s is an absolute http(s) address.

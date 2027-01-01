@@ -117,11 +117,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   // not ask, and a card that never checked must not claim to be online. A
   // locked desktop app answers and waits for its owner, which is no fault.
   const locked = status === null && inst.refusal === 'refusal.desktopLocked';
-  if (status !== undefined) {
+  if (status !== undefined || inst.waiting) {
     const top = document.createElement('span');
     top.className = 'glim-instance-top';
     const badge = document.createElement('span');
-    if (locked) {
+    if (inst.waiting) {
+      badge.className = 'glim-status glim-status--wait';
+      badge.textContent = t('device.pending');
+    } else if (locked) {
       badge.className = 'glim-status glim-status--wait';
       badge.textContent = t('instance.locked');
     } else {
@@ -135,8 +138,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   }
 
   // What the instance is doing. The popup does not ask, so it stays fast;
-  // null means it asked and got no answer.
-  if (status !== undefined) {
+  // null means it asked and got no answer. One the group has not vouched for
+  // shows its key instead, to compare with the one on its Pairing page.
+  if (inst.waiting) {
+    const line = document.createElement('span');
+    line.className = 'glim-instance-stats glim-num';
+    line.textContent = inst.key;
+    body.appendChild(line);
+  } else if (status !== undefined) {
     const line = document.createElement('span');
     line.className = 'glim-instance-stats glim-num';
     line.textContent = locked ? t('refusal.desktopLocked') : status === null ? t('instance.notReachable') : statusLine(status);
@@ -368,7 +377,7 @@ function statusLine(s) {
   // download appears.
   parts.push(`${c.files ?? 0} ${tn('instance.files', c.files ?? 0)}`);
   if ((c.remaining ?? 0) > 0) parts.push(`${fmtBytes(c.remaining)} ${t('instance.left')}`);
-  if ((c.speed ?? 0) > 0) parts.push(fmtBytes(c.speed, true));
+  if ((c.speed ?? 0) > 0) parts.push(fmtRate(c.speed));
   return parts.join(' · ');
 }
 
@@ -389,24 +398,34 @@ function livePulse(el) {
 }
 
 const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+const BIT_RATES = ['bit/s', 'Kbit/s', 'Mbit/s', 'Gbit/s'];
 
-/**
- * A size, or with perSecond a speed, as GlimStone's formatFileSize writes it
- * and the web UI shows it: steps of 1024 in the extension's language.
- */
-function fmtBytes(n, perSecond = false) {
+/** GlimStone's KB beside MB: the k of a two-letter unit such as kB or кБ, not that of a word written out. */
+const SHORT_K = /(^|\P{L})[kк](?=\p{L}(?!\p{L}))/u;
+
+/** figure steps n into one of `units`, as GlimStone's formatFileSize and formatRate do. */
+function figure(n, step, units) {
   let unit = 0;
   let value = Number.isFinite(n) && n > 0 ? n : 0;
-  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
-    value /= 1024;
+  while (value >= step && unit < units - 1) {
+    value /= step;
     unit++;
   }
-  return new Intl.NumberFormat(currentLanguage(), {
-    style: 'unit',
-    unit: perSecond ? `${SIZE_UNITS[unit]}-per-second` : SIZE_UNITS[unit],
-    unitDisplay: 'short',
-    maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1,
-  }).format(value);
+  return { value, unit, digits: { maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1 } };
+}
+
+/** A size as the web UI shows it: steps of 1024 in the extension's language. */
+function fmtBytes(n) {
+  const { value, unit, digits } = figure(n, 1024, SIZE_UNITS.length);
+  const size = new Intl.NumberFormat(currentLanguage(), { style: 'unit', unit: SIZE_UNITS[unit], unitDisplay: 'short', ...digits }).format(value);
+  return unit === 1 ? size.replace(SHORT_K, (k) => k.toUpperCase()) : size;
+}
+
+/** A speed as a size a second, or in bits where the followed look says so (applySpeedUnit). */
+function fmtRate(n) {
+  if (document.documentElement.dataset.speedUnit !== 'bits') return `${fmtBytes(n)}/s`;
+  const { value, unit, digits } = figure(n * 8, 1000, BIT_RATES.length);
+  return `${new Intl.NumberFormat(currentLanguage(), digits).format(value)} ${BIT_RATES[unit]}`;
 }
 
 /**
@@ -569,8 +588,8 @@ function listbox(host, options, current, onPick) {
 /**
  * The translation key for the popup's send button, given what is parked: the
  * current tab when nothing is, otherwise a right-clicked link, image or
- * selection, a video from the button on its player, or a caught Click'n'Load
- * batch. A payload without `kind` keeps the page label.
+ * selection, a video from the button on its player, copied links that wait for
+ * an answer, or a caught Click'n'Load batch. A payload without `kind` keeps the page label.
  */
 function sendLabelKey(pending) {
   if (!pending) return 'popup.send';
@@ -584,9 +603,19 @@ function sendLabelKey(pending) {
       return 'popup.sendSelection';
     case 'video':
       return 'popup.sendVideo';
+    case 'clip':
+      return 'popup.collectorAdd';
     default:
       return 'popup.send';
   }
+}
+
+/** Whether key came up less than max times within the last minute, which counts it. `seen` keeps the times by key. */
+function underMinuteLimit(seen, key, max) {
+  const recent = (seen.get(key) ?? []).filter((at) => Date.now() - at < 60 * 1000);
+  if (recent.length >= max) return false;
+  seen.set(key, [...recent, Date.now()]);
+  return true;
 }
 
 /**
@@ -597,13 +626,22 @@ function sendLabelKey(pending) {
 function joinCnlBatches(held, next) {
   const lines = [held.text, next.text].flatMap((t) => String(t ?? '').split('\n')).filter(Boolean);
   const passwords = [...new Set([...(held.passwords ?? []), ...(next.passwords ?? [])])];
-  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
+  // The instance trusts one page as far as that page reaches; two pages share no reach.
+  const page = held.page === next.page ? held.page : 'null';
+  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(page && { page }), ...(passwords.length && { passwords }) };
+}
+
+/** What a batch of links holds, for the popup: how many and from which hosts, since a page picks its own title. */
+function cnlSummary(text) {
+  const links = text.split('\n');
+  const hosts = [...new Set(links.map((l) => hostOf(l) || (/^magnet:/i.test(l) ? 'Magnet' : l)))];
+  return `${links.length} · ${hosts.slice(0, 8).join(', ')}${hosts.length > 8 ? ', …' : ''}`;
 }
 
 /**
  * How long a caught Click'n'Load batch waits before it sends itself, in
- * seconds; 0 means ask. Five matches JDownloader's own extension. The value is
- * clamped on read too, so a hand-edited one cannot park the popup for an hour.
+ * seconds; 0 means ask. The value is clamped on read too, so a hand-edited one
+ * cannot park the popup for an hour.
  */
 const CNL_COUNTDOWN_DEFAULT = 5;
 const CNL_COUNTDOWN_MAX = 60;

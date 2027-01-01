@@ -1,11 +1,13 @@
 // Type-only imports: these types belong to the modules that own their data, so
 // they are named here rather than restated.
 import type { LabelMode } from './labelModes';
+import type { SpeedUnit } from '@glimstone/core/speedUnit';
 import type { EventProgramRow } from './eventprograms';
 import type { Channel } from './eventtargets';
 import type { GlyphStyle, Layout, Light, Shape, ToneStrength } from './appearance';
 import type { Theme } from './theme';
-import { socketURL, withBase } from './basePath';
+import type { PairingWords } from './signin/words';
+import { inRemoteWindow, socketURL, withBase } from './basePath';
 import { type LiveStream, type StreamHandlers, openDesktopStream } from './desktop';
 
 export type TaskStatus =
@@ -48,9 +50,6 @@ export interface Task {
   /** What the backend is doing for a running task that is not moving bytes,
    *  such as "Waiting for reconnect". Not a failure. */
   note?: string;
-  /** The hoster whose own client in KnightLoader could not use the login and
-   *  gave this download to JDownloader with it. */
-  takeover?: string;
   /** The hoster whose browser check made its own client in KnightLoader give
    *  this download to the next backend. */
   browserCheck?: string;
@@ -66,6 +65,8 @@ export interface Task {
   errorParams?: Record<string, string>;
   createdAt: string;
   dir?: string;
+  /** Where the unpacked files go; absent leaves it to the settings. */
+  extractDir?: string;
   password?: string;
   online?: Availability;
   retries?: number;
@@ -287,7 +288,7 @@ export interface TorrentFileView extends TorrentFile {
 /** fetchTorrentFiles lists a torrent task's files, empty for a magnet whose
  *  swarm has not sent the list yet. */
 export async function fetchTorrentFiles(id: string, base = '/api'): Promise<TorrentFileView[]> {
-  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${id}/torrent-files`))) ?? [];
+  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`))) ?? [];
 }
 
 /**
@@ -297,7 +298,7 @@ export async function fetchTorrentFiles(id: string, base = '/api'): Promise<Torr
  */
 export async function selectTorrentFiles(id: string, paths: string[], base = '/api'): Promise<TorrentFileView[]> {
   return (
-    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${id}/torrent-files`, { selectedPaths: paths }))) ?? []
+    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`, { selectedPaths: paths }))) ?? []
   );
 }
 
@@ -327,7 +328,7 @@ export interface PieceMap {
  * after an HTTP download is asked about.
  */
 export async function fetchPieces(id: string, base = '/api'): Promise<PieceMap | null> {
-  return json<PieceMap | null>(await fetch(`${base}/tasks/${id}/pieces`));
+  return json<PieceMap | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/pieces`));
 }
 
 /** What a subscription follows: a feed, a yt-dlp channel or playlist, or a MediathekViewWeb search. */
@@ -359,6 +360,8 @@ export interface FeedSubscription {
   url: string;
   /** Absent or "rss" for a feed. */
   kind?: FeedKind;
+  /** Not checked until it is switched on again; what it has seen is kept. */
+  disabled?: boolean;
   /** The channel or show's name, for the list and for channel naming. */
   title?: string;
   /** 0 means the server's default of 15; other values are clamped to 1..10080. */
@@ -642,8 +645,8 @@ export interface Settings {
   /**
    * Drops a marked download's connections and asks for the rest of the file
    * on new ones, keeping its slot, and its bytes where the server can send
-   * part of a file. On by default. Only the built-in engine can; JD, yt-dlp
-   * and torrent rows are only marked.
+   * part of a file. On by default. Only the built-in engine can; yt-dlp and
+   * torrent rows are only marked.
    */
   stallReconnect: boolean;
   /**
@@ -709,8 +712,8 @@ export interface Settings {
   resumeOnStart: string;
   /**
    * 'rename' | 'skip' | 'overwrite' when the destination name is taken. Only
-   * the built-in engine can be told a name, so JDownloader, TorBox and yt-dlp
-   * honour skip and nothing else.
+   * the built-in engine can be told a name, so TorBox and yt-dlp honour skip
+   * and nothing else.
    */
   collisionPolicy: string;
   /** Names "rename" tries before giving up. 0 means 1000. Omitted from the JSON
@@ -770,6 +773,9 @@ export interface Settings {
   crawlInclude: string[];
   crawlExclude: string[];
   watchDir: string;
+  /** Each watched folder that overlaps a folder of downloads, sent along with
+   *  the settings and never saved. */
+  watchOverlaps?: WatchOverlap[];
   /** The RSS and Atom subscriptions. `null` rather than an empty array when there are none. */
   feeds: FeedSubscription[] | null;
   /**
@@ -786,8 +792,7 @@ export interface Settings {
    */
   eventPrograms?: EventProgramRow[] | null;
   verifyChecksums: boolean;
-  /** Finds links anywhere in a paste instead of reading one line as one link
-   *  (JDownloader's AddLinksPreParserEnabled). */
+  /** Finds links anywhere in a paste instead of reading one line as one link. */
   preParserEnabled: boolean;
   shape: Shape;
   accent: string;
@@ -798,6 +803,8 @@ export interface Settings {
   light: Light;
   glyphs: GlyphStyle;
   layout: Layout;
+  /** What speeds are counted in, on the phone too (lib/speedUnit.ts). */
+  speedUnit: SpeedUnit;
   /** The ground tone as #rrggbb, empty to follow the accent, and how far the stone leans toward it. */
   tone: string;
   toneStrength: ToneStrength;
@@ -820,7 +827,6 @@ export interface Settings {
   buttonLabels: LabelMode;
   sidebarLabels: LabelMode;
   tabLabels: LabelMode;
-  bottomBarLabels: LabelMode;
   /** Whether finished packages and torrents leave the download list for cards
    *  of their own (lib/listCards.ts). The app reads them too. */
   torrentCard: boolean;
@@ -831,10 +837,14 @@ export interface Settings {
   /** Holds off sleep while a download runs. Only the desktop build acts on it. */
   keepAwake: boolean;
 
-  /** Keeps yt-dlp, ffmpeg, Deno, Java and the JDownloader backend current:
+  /** Keeps yt-dlp, ffmpeg and Deno current:
    *  yt-dlp is asked after daily, the others weekly, and only a newer
    *  version is fetched. */
   componentsAutoUpdate: boolean;
+
+  /** Whether yt-dlp, ffmpeg, Deno and UnRAR come from the system. Absent until
+   *  somebody chooses; MediaToolsStatus.system says what is in force. */
+  systemPrograms?: boolean;
 
   /**
    * The captcha solvers to try before a human is asked, as catalogue ids in
@@ -869,6 +879,12 @@ export interface Settings {
   /** The reverse proxies whose X-Forwarded-For the sign-in throttle reads,
    *  as IP addresses or CIDR ranges. */
   trustedProxies: string[];
+}
+
+/** A watched folder and the folder of downloads it overlaps, mirroring settings.WatchOverlap. */
+export interface WatchOverlap {
+  watch: string;
+  dir: string;
 }
 
 /**
@@ -910,7 +926,23 @@ export interface Account {
   trafficLeft?: string;
   /** Every bench running on the account, mirroring app.AccountPause. */
   paused?: AccountPause[];
+  /** Which server a 'remoteServer' login is for. */
+  server?: OwnServer;
 }
+
+/** The service of an own server that a stored login is for, mirroring app.OwnServer. */
+export interface OwnServer {
+  host: string;
+  /** protocol and port are absent for a login that names the host alone and
+   *  has not brought a download yet. */
+  protocol?: ServerProtocol;
+  port?: number;
+  /** An SSH key of the server is remembered, which forgetServerKey drops. */
+  keyKnown: boolean;
+}
+
+/** What an own server is reached by, as a link's scheme spells it. */
+export type ServerProtocol = 'sftp' | 'ftps' | 'ftp' | 'webdavs' | 'webdav';
 
 /** Why routing passes an account over, for which hoster and until when. */
 export interface AccountPause {
@@ -937,9 +969,10 @@ export type ServiceKind = 'apiKey' | 'usernamePassword';
 
 /**
  * Which section of the accounts page a service belongs to (accounts.Group).
- * A 'remoteServer' login is stored with the server's hostname as its account
- * id. 'hoster' is listed so the type matches the wire, though that section is
- * built from the hoster logins rather than the catalogue.
+ * A 'remoteServer' login's account id names its service, as in
+ * "sftp://nas.lan:22", or the host alone for an older one. 'hoster' is listed so
+ * the type matches the wire, though that section is built from the hoster
+ * logins rather than the catalogue.
  */
 export type ServiceGroup = 'debrid' | 'hoster' | 'captchaSolver' | 'remoteServer';
 
@@ -1015,9 +1048,9 @@ export interface Instance {
 }
 
 /**
- * GET /api/diagnostics: everything a bug report needs. The page's preview and
- * its download button both read this shape, so the saved file carries all
- * that the page shows. `settings` is the same redacted document GET
+ * GET /api/diagnostics: what the Health page shows of this instance. The bug
+ * report is the zip from GET /api/diagnostics/bundle, which carries the same
+ * settings, sizes and owners. `settings` is the same redacted document GET
  * /api/settings sends, kept untyped because it is only carried along.
  */
 export interface Diagnostics {
@@ -1113,8 +1146,8 @@ export interface SkippedLink {
   url: string;
   /**
    * "duplicate" or "mirror" for a link folded into one already in the list;
-   * "container", "playlist", "nzb", "torrent" or "password" for one that failed
-   * before that. SkippedLink in internal/app lists what each means.
+   * "container", "playlist", "nzb", "torrent", "password" or "network" for one
+   * that failed before that. SkippedLink in internal/app lists what each means.
    */
   kind: string;
   /** The sentence to show: what the match rests on, or why it failed. */
@@ -1179,18 +1212,6 @@ export interface ContainerStaged {
 }
 
 /**
- * A container the server could not open itself: a DLC, RSDF or CCF that would
- * not decode here. It goes to the headless JDownloader backend. Nothing is staged yet when this comes
- * back; the links appear once JD has fetched it.
- */
-export interface ContainerHandedOver {
-  kind: string;
-  handedTo: 'jd';
-  /** Seconds the handover address stays fetchable. */
-  expiresIn: number;
-}
-
-/**
  * An .nzb, sent to the account named in `service`. With `own` that is the own
  * Usenet servers, whose files appear at once; a debrid service's appear once
  * it has fetched them.
@@ -1202,7 +1223,7 @@ export interface ContainerSentToUsenet {
   own?: boolean;
 }
 
-export type ContainerResult = ContainerStaged | ContainerHandedOver | ContainerSentToUsenet;
+export type ContainerResult = ContainerStaged | ContainerSentToUsenet;
 
 /**
  * ApiError is a refusal the server explained. `code` and `params` make it
@@ -1219,6 +1240,8 @@ export class ApiError extends Error {
    * a dotted path below one such as "reconnect.checkUrl" or "connections.2".
    */
   field?: string;
+  /** The host name a refusal with the code unknownHost is about. */
+  host?: string;
 
   // The name stays "Error", so String(e) reads "Error: …" like any other
   // failure and the call sites that strip that prefix show the server's words.
@@ -1232,6 +1255,7 @@ export class ApiError extends Error {
 
 const unauthorizedListeners = new Set<() => void>();
 const lockedListeners = new Set<() => void>();
+const unknownHostListeners = new Set<() => void>();
 
 /**
  * onDesktopLocked calls fn whenever a call is answered with 423, which the
@@ -1258,6 +1282,18 @@ export function onUnauthorized(fn: () => void): () => void {
 }
 
 /**
+ * onUnknownHost calls fn whenever a call is refused because nobody allowed the
+ * host name it came under. A peer can answer that too, as with onUnauthorized,
+ * so the listener asks the server.
+ */
+export function onUnknownHost(fn: () => void): () => void {
+  unknownHostListeners.add(fn);
+  return () => {
+    unknownHostListeners.delete(fn);
+  };
+}
+
+/**
  * refusal reads a refused response. A JSON envelope keeps its code, so the
  * refusal can be translated; any other body is the server's sentence.
  */
@@ -1273,10 +1309,13 @@ export async function refusal(r: Response): Promise<ApiError> {
       field?: string;
       // The kit's refusals, such as a change that wants a fresh sign-in.
       detail?: string;
+      host?: string;
     };
+    if (p?.code === 'unknownHost') for (const fn of unknownHostListeners) fn();
     if (p && typeof p.error === 'string') {
       const e = new ApiError(p.error, p.code, p.params, r.status);
       e.field = p.field;
+      e.host = p.host;
       return e;
     }
     if (p && typeof p.code === 'string' && typeof p.detail === 'string') {
@@ -1315,6 +1354,34 @@ const post = (path: string, body: unknown) =>
 export const apiBase = (instance: string): string =>
   instance ? `/api/instances/${encodeURIComponent(instance)}` : '/api';
 
+/** The host names this instance opens under (internal/api/hosts.go). */
+export interface HostNames {
+  /** Whether an unknown name is refused, which it is while nobody has to sign in. */
+  asks: boolean;
+  allowed: string[];
+  /** The names refused lately. */
+  waiting: string[];
+}
+
+export const fetchHosts = async () => json<HostNames>(await fetch('/api/hosts'));
+export const allowHost = async (host: string) => json<HostNames>(await post('/api/hosts', { host }));
+export const dismissHost = async (host: string) => json<HostNames>(await post('/api/hosts/dismiss', { host }));
+export const dropHost = async (host: string) =>
+  json<HostNames>(await fetch(`/api/hosts/${encodeURIComponent(host)}`, { method: 'DELETE' }));
+
+/** What an instance's card says under its name. */
+export interface InstanceAbout {
+  /** "container", "server" or "desktop". */
+  kind: string;
+  /** The system it runs on, such as "Unraid" or "Windows 11", '' when it cannot tell. */
+  system: string;
+  version: string;
+}
+
+export async function fetchAbout(base = '/api'): Promise<InstanceAbout> {
+  return json<InstanceAbout>(await fetch(`${base}/system/about`));
+}
+
 export async function fetchTasks(base = '/api'): Promise<Task[]> {
   return ((await json<OlderTask[]>(await fetch(`${base}/tasks`))) ?? []).map(parkedAsDisabled);
 }
@@ -1352,10 +1419,9 @@ export const isLocalBase = (base: string): boolean => base === '/api';
 /**
  * What GET /api/tasks/{id}/file would answer, asked with HEAD. The status is
  * kept as a number because each refusal needs its own sentence: 404 is nothing
- * on disk yet, 400 is a file this app does not serve (fetched by the JD
- * sidecar), 403 is a stored path outside its folder. `bytes` is what is on
- * disk this second, and `contentType` comes from the server's extension
- * allowlist, never from sniffing.
+ * on disk yet, 400 is a request this app does not serve, 403 is a stored path
+ * outside its folder. `bytes` is what is on disk this second, and `contentType`
+ * comes from the server's extension allowlist, never from sniffing.
  */
 export interface TaskFileHead {
   ok: boolean;
@@ -1423,6 +1489,8 @@ export async function addLinks(links: string, pkg: string, base = '/api'): Promi
 export interface AddLinksOptions {
   package?: string;
   origin?: string;
+  /** The clipboard watch sends the links by itself, so some may come back held. */
+  clipboard?: boolean;
   dir?: string;
   password?: string;
   downloadPassword?: string;
@@ -1443,6 +1511,8 @@ export interface LinkReport {
   tasks: Task[];
   listed: Task[];
   opening: string[];
+  /** Links a clipboard watch sent that wait for the owner's confirmation. */
+  held: string[];
 }
 
 /**
@@ -1460,11 +1530,11 @@ export async function addLinksWithOptions(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ links, ...opts, report: true }),
   });
-  const body = await json<Omit<LinkReport, 'opening'> & { opening?: string[] } | Task[]>(r);
+  const body = await json<Pick<LinkReport, 'tasks' | 'listed'> & Partial<LinkReport> | Task[]>(r);
   // A peer on an older build answers with the bare list, or with a report
-  // that has no pages being opened.
-  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [] };
-  return { ...body, opening: body.opening ?? [] };
+  // that has no pages being opened or no links held.
+  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [], held: [] };
+  return { ...body, opening: body.opening ?? [], held: body.held ?? [] };
 }
 
 /**
@@ -1561,15 +1631,15 @@ export interface FileConflict {
 export type ConflictAnswer = 'existing' | 'new' | 'both';
 
 export const resolveConflict = async (id: string, keep: ConflictAnswer, base = '/api') =>
-  ok(await post(`${base}/tasks/${id}/conflict`, { keep }));
+  ok(await post(`${base}/tasks/${encodeURIComponent(id)}/conflict`, { keep }));
 
 export const pause = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/pause`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/pause`, { method: 'POST' });
 export const resume = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/resume`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/resume`, { method: 'POST' });
 // remove drops a task from the list; withFiles also deletes what was downloaded.
 export const remove = (id: string, base = '/api', withFiles = false) =>
-  fetch(`${base}/tasks/${id}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
 
 // recheckTasks re-resolves collected links and refreshes their online state
 // (empty = every collected link).
@@ -1641,7 +1711,7 @@ export async function startExtraction(ids: string[], base = '/api'): Promise<Ext
 // abortExtraction stops one unpacking and removes its half-written output. It
 // throws when the job has already finished, so the button does not look dead.
 export async function abortExtraction(id: string, base = '/api'): Promise<void> {
-  const r = await post(`${base}/extract/${id}/abort`, {});
+  const r = await post(`${base}/extract/${encodeURIComponent(id)}/abort`, {});
   if (!r.ok) throw new ApiError((await r.text()).trim() || String(r.status));
 }
 
@@ -1662,6 +1732,7 @@ export const moveTasks = (ids: string[], where: 'top' | 'bottom', base = '/api')
 export interface TaskOptionsPatch {
   name?: string;
   dir?: string;
+  extractDir?: string;
   password?: string;
   /** The hoster's password; `password` is the archive password. */
   downloadPassword?: string;
@@ -1739,23 +1810,33 @@ export const stopSeeding = async (ids: string[], base = '/api') =>
 export const startSeeding = async (ids: string[], base = '/api') =>
   json<BulkResult>(await ok(await post(`${base}/tasks/seeding/start`, { ids })));
 
-/** deleteTasks removes a selection from the list; `withFiles` also erases what was downloaded. */
-export const deleteTasks = async (ids: string[], withFiles = false, base = '/api') =>
-  json<BulkResult>(await ok(await post(`${base}/tasks/delete`, { ids, files: withFiles })));
+/**
+ * What a removal deletes from disk: `archives` those that were unpacked, while
+ * what they held stays, and `files` everything that was downloaded or unpacked.
+ */
+export type Erase = 'nothing' | 'archives' | 'files';
 
-/** UnpackedWeight is how much of what unpacking wrote a removal with files erases. */
-export interface UnpackedWeight {
+const eraseFlags = (erase: Erase) => ({ archives: erase === 'archives', files: erase === 'files' });
+
+/** deleteTasks removes a selection from the list, with what `erase` says of its files. */
+export const deleteTasks = async (ids: string[], erase: Erase = 'nothing', base = '/api') =>
+  json<BulkResult>(await ok(await post(`${base}/tasks/delete`, { ids, ...eraseFlags(erase) })));
+
+/** DiskWeight is how much a removal with files erases, and how much of it is archives already unpacked. */
+export interface DiskWeight {
   files: number;
   bytes: number;
+  archives: number;
+  archiveBytes: number;
 }
 
 /**
- * unpackedWeight asks what removing a selection with its files would erase of
- * what unpacking wrote. Which of it stays is the server's rule, so the
- * confirmation counts by this answer rather than working it out again.
+ * diskWeight asks what removing a selection with its files would erase, which
+ * only the server can see: the files may have been moved or deleted by hand,
+ * and some may belong to another download as well.
  */
-export const unpackedWeight = async (ids: string[], base = '/api') =>
-  json<UnpackedWeight>(await ok(await post(`${base}/tasks/unpacked-weight`, { ids })));
+export const diskWeight = async (ids: string[], base = '/api') =>
+  json<DiskWeight>(await ok(await post(`${base}/tasks/disk-weight`, { ids })));
 
 /**
  * undoDelete puts back the rows one removal took. An expired or spent token
@@ -1775,8 +1856,8 @@ export const cleanupPreview = async (cls: CleanupClass) =>
  * preview with this digest showed. Otherwise it fails with the code
  * cleanupChanged and removes nothing.
  */
-export const runCleanup = async (cls: CleanupClass, digest: string, withFiles = false) =>
-  json<BulkResult>(await ok(await post(`/api/cleanup/${encodeURIComponent(cls)}`, { digest, files: withFiles })));
+export const runCleanup = async (cls: CleanupClass, digest: string, erase: Erase = 'nothing') =>
+  json<BulkResult>(await ok(await post(`/api/cleanup/${encodeURIComponent(cls)}`, { digest, ...eraseFlags(erase) })));
 
 /**
  * fetchSkipped lists the links that were folded into one already in the list,
@@ -1791,11 +1872,10 @@ export const clearSkipped = () => fetch('/api/collector/skipped', { method: 'DEL
 
 /**
  * uploadContainer sends a .txt/.dlc/.ccf/.rsdf/.nzb file. A link list, RSDF,
- * CCF or DLC comes back staged in `created`; one that does not open here is
- * handed to the JD backend and an .nzb to a Usenet-capable account, and their links arrive later over the
- * websocket, which the caller has to say rather than report
- * "0 links added". A failure throws the server's sentence, with a code when
- * nothing here can open the file.
+ * CCF or DLC comes back staged in `created`. An .nzb goes to a Usenet-capable
+ * account and its files arrive later over the websocket, which the caller has
+ * to say rather than report "0 links added". A file that does not open throws
+ * the server's sentence with the code containerUnreadable.
  */
 export async function uploadContainer(file: File, pkg = ''): Promise<ContainerResult> {
   const form = new FormData();
@@ -1921,7 +2001,7 @@ export async function fetchDiskSpace(): Promise<DiskReport> {
 export type HealthState = 'ok' | 'degraded' | 'failed' | 'unused' | 'unknown' | (string & {});
 
 export interface HealthSubsystem {
-  /** A stable id the UI translates: store, queue, disk, jd, ytdlp, accounts,
+  /** A stable id the UI translates: store, queue, disk, ytdlp, accounts,
    *  feeds, relay, captcha. */
   id: string;
   state: HealthState;
@@ -2318,6 +2398,11 @@ export async function removeAccountCredential(service: string, account: string):
   await ok(await post('/api/accounts', { service, account }));
 }
 
+/** forgetServerKey drops the SSH key remembered for the server of an own-server login. */
+export async function forgetServerKey(account: string): Promise<void> {
+  await ok(await post('/api/accounts/forget-key', { account }));
+}
+
 export async function setAccountLabel(service: string, account: string, label: string): Promise<void> {
   await ok(await post('/api/accounts/label', { service, account, label }));
 }
@@ -2453,16 +2538,14 @@ export async function abortActivity(kind: string): Promise<number> {
 export interface ResolverInfo {
   id: string;
   prio: number;
-  /** Set on the row of a hoster login KnightLoader signs in with itself. */
-  ownLogin?: boolean;
   /** Set on the row of one of KnightLoader's own hoster clients, which the card leaves out. */
   ownHoster?: boolean;
 }
 
 /**
- * fetchResolverPriority is the order configured services are asked in,
- * highest first, after the hand-arranged order and JD's per-host boost. With
- * `host` it narrows to the chain that host walks.
+ * fetchResolverPriority is the order configured services are asked in, highest
+ * first, after the hand-arranged order. With `host` it narrows to the chain
+ * that host walks.
  */
 export async function fetchResolverPriority(host?: string): Promise<ResolverInfo[]> {
   const q = host ? `?host=${encodeURIComponent(host)}` : '';
@@ -2486,39 +2569,9 @@ export async function saveResolverPriority(order: string[]): Promise<ResolverInf
   );
 }
 
-/** The headless JD sidecar's status (app.JDStatus). */
-export interface JDStatus {
-  configured: boolean;
-  reachable: boolean;
-  /** JDownloader's revision number, a plain integer; absent while unreachable. */
-  version?: number;
-  detail?: string;
-  /** How far the desktop build has come with its own JDownloader while it is not configured yet. */
-  setup?: 'starting' | 'failed';
-  /** How much of the Java runtime has arrived meanwhile; setupTotal is -1 while unknown. */
-  setupDone?: number;
-  setupTotal?: number;
-  /** The Java runtime the desktop build fetched for JDownloader. */
-  runtime?: { vendor: string; version: string };
-  /** A newer Java runtime the weekly question found that JDownloader does not run on yet. */
-  runtimeUpdate?: string;
-  /** Whether the automatic question found an update JDownloader has not installed yet. */
-  updateWaits?: boolean;
-}
-
-export async function fetchJDStatus(): Promise<JDStatus> {
-  return json<JDStatus>(await fetch('/api/resolvers/jd'));
-}
-
-/** Has the desktop build set up its own JDownloader again after a try that failed. */
-export async function retryJDSetup(): Promise<JDStatus> {
-  return json<JDStatus>(await fetch('/api/resolvers/jd/setup', { method: 'POST' }));
-}
-
-/** What one component's update came to; "waits" is an update JDownloader
- *  installs once none of its downloads runs, "skipped" a copy that is not
+/** What one component's update came to; "skipped" is a copy that is not
  *  KnightLoader's to update, such as one on PATH. */
-export type ComponentState = 'checking' | 'updated' | 'current' | 'waits' | 'skipped' | 'failed';
+export type ComponentState = 'checking' | 'updated' | 'current' | 'skipped' | 'failed';
 
 export interface ComponentResult {
   state: ComponentState;
@@ -2527,8 +2580,7 @@ export interface ComponentResult {
   detail?: string;
 }
 
-/** How far Update now has come, by component: "yt-dlp", "ffmpeg", "deno",
- *  "java" and "jdownloader". */
+/** How far Update now has come, by component: "yt-dlp", "ffmpeg" and "deno". */
 export interface ComponentUpdate {
   running: boolean;
   results?: Record<string, ComponentResult>;
@@ -2557,10 +2609,11 @@ export interface QBittorrentVersion {
 }
 
 /** The qBittorrent this instance runs. "fetching" counts the download in
- *  done and total, "failed" says why in detail; "starting", "running" and
- *  "stopped" are the process's own states. */
+ *  done and total, "failed" says why in detail, "torrentsOff" rests while the
+ *  torrent function is off; "starting", "running" and "stopped" are the
+ *  process's own states. */
 export interface QBittorrentStatus {
-  state: 'off' | 'fetching' | 'failed' | 'starting' | 'running' | 'stopped';
+  state: 'off' | 'torrentsOff' | 'fetching' | 'failed' | 'starting' | 'running' | 'stopped';
   /** The version running, once it answers. */
   version?: string;
   /** The version the settings hold, or the default. */
@@ -2584,8 +2637,6 @@ export interface KitComponent {
   /** The release the build carries, or the release a fork builds on. */
   version: string;
   repoUrl: string;
-  license: string;
-  licenseUrl: string;
 }
 
 /** Yggdrasil and age, each only where the build carries it. */
@@ -3335,7 +3386,7 @@ export async function exportFeeds(): Promise<FeedExport> {
 
 /** importFeeds adds the feeds of an OPML file the instance is not subscribed
  *  to yet. A file that is no OPML throws with the code opmlInvalid, one that
- *  names no feed with opmlEmpty. */
+ *  names no feed with opmlEmpty, one that names too many with opmlTooMany. */
 export async function importFeeds(opml: string): Promise<FeedImport> {
   return json<FeedImport>(await post('/api/feeds/opml', { opml }));
 }
@@ -3346,10 +3397,9 @@ export async function resolveFeed(url: string): Promise<FeedResolved> {
   return json<FeedResolved>(await post('/api/feeds/resolve', { url }));
 }
 
-// Native hoster logins are written into the headless JD sidecar's account
-// config through its Remote API, and JD's plugin does the login. One row per
-// host from a list that runs into the hundreds, so this is its own API rather
-// than part of /api/accounts.
+// Hoster logins KnightLoader's own clients sign in with. One row per host,
+// kept apart from /api/accounts because a login belongs to a hoster rather
+// than to a service.
 
 /** One host the "add a login" picker offers (hosterauth.Host). */
 export interface HosterHost {
@@ -3358,24 +3408,25 @@ export interface HosterHost {
 }
 
 /**
- * The sync status of a stored login against JD. 'queued' means JD has not
- * checked it yet and must not read as a wrong password.
+ * What the hoster made of a stored login. 'queued' means it has not answered
+ * yet and must not read as a wrong password.
  */
 export type HosterLoginStatus = 'queued' | 'active' | 'rejected' | 'off';
 
 /** One stored native hoster login and its status - hosterauth.LoginState. Never the password. */
 export interface HosterLogin {
   host: string;
+  /** The hoster's own name, the host where the server knows none. */
+  label: string;
   username: string;
   status: HosterLoginStatus;
   detail?: string;
   /** Names `detail`, so it can be translated. */
   code?: string;
-  /** The user's own switch. `status` is what JD thinks of the login; this is
-   *  whether JD was given it. */
+  /** The user's own switch. `status` is what the hoster thinks of the login. */
   enabled: boolean;
-  /** What JD says about the account, all optional because JD may say nothing,
-   *  which has to stay distinct from zero. */
+  /** What the hoster says about the account, all optional because it may say
+   *  nothing, which has to stay distinct from zero. */
   tier?: string;
   expiry?: string;
   trafficLeft?: number;
@@ -3384,9 +3435,6 @@ export interface HosterLogin {
   trafficKnown?: boolean;
   /** RFC3339, when a daily allowance comes back. */
   quotaReset?: string;
-  /** A login KnightLoader signs in with itself whose client could not use it,
-   *  so JDownloader has it and `status` is what JD thinks. */
-  handedOver?: boolean;
   /** The hoster takes the login again only with the one-time code of its
    *  second factor, which `code` says why. */
   askCode?: boolean;
@@ -3423,7 +3471,7 @@ export async function saveHosterLogin(
   return json<HosterLogin>(await post('/api/hosterauth/logins', { host, username, password, code }));
 }
 
-/** setHosterLoginEnabled takes a login out of JD's list or puts it back,
+/** setHosterLoginEnabled takes a login out of use or puts it back,
  *  keeping the sealed credential so no password has to be retyped. */
 export async function setHosterLoginEnabled(host: string, enabled: boolean): Promise<void> {
   await ok(await post('/api/hosterauth/logins/enabled', { host, enabled }));
@@ -3477,7 +3525,7 @@ export interface CaptchaBrowserPayload {
 
 /** The payload for 'unsupported'. */
 export interface CaptchaUnsupportedPayload {
-  /** JD's own challenge class name. */
+  /** The challenge's real origin. */
   vendor: string;
 }
 
@@ -3530,9 +3578,6 @@ export interface CaptchaSolverRefusal {
   taken?: boolean;
 }
 
-/** How far a skipped challenge's effect reaches (captcha.AbortScope). */
-export type CaptchaAbortScope = 'skip-once' | 'blacklist-hoster' | 'blacklist-everywhere';
-
 /** One challenge's end, as broadcast over the hub. */
 export interface CaptchaResolution {
   id: string;
@@ -3579,8 +3624,8 @@ export async function refreshCaptchas(): Promise<CaptchaChallenge[]> {
 }
 
 /**
- * answerCaptcha submits text as id's solution. stillValid comes from JD and
- * says whether the answer arrived in time; trust it over any local countdown.
+ * answerCaptcha submits text as id's solution. stillValid says whether the
+ * answer arrived in time; trust it over any local countdown.
  * test is set for a test captcha.
  */
 export async function answerCaptcha(
@@ -3605,12 +3650,9 @@ export async function createTestCaptcha(solvers: boolean, kind: TestCaptchaKind 
 export const TEST_CAPTCHA_KINDS = ['image', 'turnstile', 'hcaptcha', 'recaptcha'] as const;
 export type TestCaptchaKind = (typeof TEST_CAPTCHA_KINDS)[number];
 
-/**
- * skipCaptcha gives up on one challenge. JD keeps its own blacklist for the
- * two blacklist scopes, so nothing here has to remember it.
- */
-export async function skipCaptcha(id: string, scope: CaptchaAbortScope): Promise<void> {
-  await ok(await post(`/api/captcha/${encodeURIComponent(id)}/skip`, { scope }));
+/** skipCaptcha gives up on one challenge. */
+export async function skipCaptcha(id: string): Promise<void> {
+  await ok(await post(`/api/captcha/${encodeURIComponent(id)}/skip`, {}));
 }
 
 /**
@@ -3632,9 +3674,9 @@ export async function withdrawCaptchaUnanswerable(id: string): Promise<void> {
 
 /**
  * captchaWidgetUrl builds the widget page address. The rendering data goes in
- * the query string because the caller already holds it, which spares the
- * server a second lookup at JD. lang is the interface language, which the
- * vendor's widget then speaks too.
+ * the query string because the caller already holds it, which spares the server
+ * a second lookup. lang is the interface language, which the vendor's widget
+ * then speaks too.
  */
 export function captchaWidgetUrl(ch: CaptchaChallenge, lang: string): string {
   const p = (ch.payload ?? {}) as CaptchaWidgetPayload;
@@ -3668,11 +3710,6 @@ export function phoneOnly(ch: CaptchaChallenge): boolean {
 
 /** What guards the instance besides the sign-in, for the Security page. */
 export interface AccessState {
-  /** Whether the install has an app key, which seals its backups. */
-  appKey: boolean;
-  /** When the copies of the files from before the encryption key are deleted, while
-   *  they are still in the data folder. */
-  appKeyCopiesUntil?: string;
   /** Whether a request came through a reverse proxy lately, which is when
    *  the trusted proxies field is worth showing. */
   behindProxy: boolean;
@@ -3784,6 +3821,11 @@ export async function fetchHealth(): Promise<{ status: string; version: string; 
   return json(await fetch('/api/health'));
 }
 
+/** openStart opens a server whose data folder waits for its password or a recovery code. */
+export async function openStart(secret: string): Promise<void> {
+  await ok(await post('/api/start-secret', { for: 'key', secret }));
+}
+
 export async function fetchExtensionVersion(): Promise<{ version: string }> {
   return json(await fetch('/api/browser-extension/version'));
 }
@@ -3853,6 +3895,8 @@ export interface YtdlpManagedRecord {
 }
 
 export interface MediaToolsStatus {
+  /** The programs come from the system alone, and KnightLoader fetches none. */
+  system?: boolean;
   ytdlp: MediaTool;
   ffmpeg: MediaTool;
   ffprobe: MediaTool;
@@ -3863,6 +3907,8 @@ export interface MediaToolsStatus {
   jsRuntimes?: string;
   /** RARLAB's UnRAR, which unpacks RAR sets when it is there. */
   unrar?: MediaTool;
+  /** The browser the container image brings along, absent elsewhere. */
+  chromium?: MediaTool;
   managed?: YtdlpManagedRecord;
   /** Where a fetched copy lives. Separate from ytdlp.path, which names the
    *  fallback when the recorded copy no longer starts. */
@@ -3880,10 +3926,14 @@ export async function fetchMediaTools(): Promise<MediaToolsStatus> {
 
 /** Deletes the fetched copy and its record and answers the resulting status. */
 
-// fetchDiagnostics is called again right before a download, so the bundle
-// reflects the moment it was pulled.
+// fetchDiagnostics is what the Health page shows of this instance.
 export async function fetchDiagnostics(): Promise<Diagnostics> {
   return json<Diagnostics>(await fetch('/api/diagnostics'));
+}
+
+/** GET /api/diagnostics/bundle: the bug report as a zip, made at the moment it is asked for. */
+export async function fetchDiagnosticsBundle(): Promise<Blob> {
+  return (await ok(await fetch('/api/diagnostics/bundle'))).blob();
 }
 
 // The start report, the log, the file owners and the self-test answer the
@@ -3894,7 +3944,7 @@ export async function fetchDiagnostics(): Promise<Diagnostics> {
  * `verdict` and `code` are stable ids that the UI translates.
  */
 export interface StartupCheck {
-  /** "data" | "java" | "ytdlp" | "ffmpeg" | "ffprobe" | "deno" | "folder" | "clock",
+  /** "data" | "ytdlp" | "ffmpeg" | "ffprobe" | "deno" | "folder" | "clock",
    *  open so an unknown id still draws as a row. */
   id: string;
   /** Folder rows only: "downloads" | "work" | "category" | "extract" | "extractMove" | "watch". */
@@ -4157,7 +4207,7 @@ export type SelfTestStatus = 'pass' | 'warn' | 'fail' | 'skipped' | 'unknown';
 
 /** One check, mirroring internal/selftest.Result field for field. */
 export interface SelfTestResult {
-  /** "jd" | "ytdlp" | "folders" | "accounts" | "relay" | "clock" | "torrentPort",
+  /** "ytdlp" | "folders" | "accounts" | "relay" | "clock" | "torrentPort",
    *  or inside `rows` the folder path or account key the row describes. */
   id: string;
   status: SelfTestStatus;
@@ -4341,8 +4391,12 @@ export interface DeploymentInfo {
   canQuit: boolean;
   canRestart: boolean;
   note: string;
-  /** Flatpak installs this copy's updates, so the app never replaces itself. */
+  /** Flatpak or a package manager installs this copy's updates, so the app never replaces itself. */
   updatesFromStore?: boolean;
+  /** It is a package manager. */
+  packaged?: boolean;
+  /** The Components card offers to run the system's programs: the desktop app on Linux, outside a Flatpak. */
+  systemPrograms?: boolean;
   /** The libraries the Updates card lists beside the programs, null when the build carries none of them. */
   engines: BuiltModule[] | null;
   /** The PommelPorter version the desktop build's installer carries, absent elsewhere. */
@@ -4361,11 +4415,10 @@ export async function requestRestart(): Promise<{ status: string }> {
   return json(await fetch('/api/system/restart', { method: 'POST' }));
 }
 
-/** downloadBackup fetches a backup archive and the name the server gives it.
- *  With a password every stored password goes in, locked with it; without one
- *  they stay out. The password goes in the body, never in the address. */
-export async function downloadBackup(password: string): Promise<{ blob: Blob; name: string }> {
-  const r = await ok(await post('/api/system/backup', { password }));
+/** downloadBackup fetches a backup archive, locked with the password while
+ *  there is one, and the name the server gives it. */
+export async function downloadBackup(): Promise<{ blob: Blob; name: string }> {
+  const r = await ok(await post('/api/system/backup', {}));
   const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'knightloader-backup.zip';
   return { blob: await r.blob(), name };
 }
@@ -4409,18 +4462,6 @@ export async function fetchAutoBackups(): Promise<AutoBackupState> {
   return json<AutoBackupState>(await fetch('/api/system/backups'));
 }
 
-/** setBackupPassword sets the password the automatic backups are locked with,
- *  or removes it when it is empty. */
-export async function setBackupPassword(password: string): Promise<AutoBackupState> {
-  return json(
-    await fetch('/api/system/backup-password', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    }),
-  );
-}
-
 /** autoBackupHref is the download address of one automatic backup, used as a
  *  plain href like the manual one, so the archive never passes through a Blob. */
 export function autoBackupHref(name: string): string {
@@ -4430,7 +4471,6 @@ export function autoBackupHref(name: string): string {
 export interface RestoreResult {
   manifest: { version: string; deployment: string; createdAt: string };
   restarting: boolean;
-  status: string;
 }
 
 /** What checkRestore finds in a backup before it is restored. */
@@ -4551,6 +4591,10 @@ export async function fetchInstances(): Promise<Instance[]> {
 export const putAwayDroppedInstances = async () =>
   ok(await fetch('/api/connect/dropped-instances', { method: 'DELETE' }));
 
+/** putAwayOpenWords puts away the hint about the twelve words having been open
+ *  to anybody before the first password. */
+export const putAwayOpenWords = async () => ok(await fetch('/api/connect/open-words', { method: 'DELETE' }));
+
 /** Which relay an instance uses. 'off' suits instances that all sit on one
  *  network and find each other through local discovery. */
 export type RelayMode = 'project' | 'own' | 'off';
@@ -4640,12 +4684,18 @@ export interface ConnectInfo {
   /** This instance's own key as the others list it while it waits for
    *  approval there, '' outside a group. */
   fingerprint: string;
+  /** The id the group knows this instance by, '' outside a group. */
+  id: string;
   /** Whether this instance was paired by a relay key typed in by hand, which
    *  the update took away, and has not paired with the phrase since. */
   relayKeyDropped: boolean;
   /** The instances that were added here by their address, which the update
    *  took away, until the owner puts the note away. */
   droppedInstances: string[];
+  /** Set while anybody could read the words in force before the first
+   *  password, until the owner puts the note away: the words of the fortress
+   *  this instance joined, or of its own group. */
+  openWords?: PairingWords;
 }
 
 /** A device whose key is pinned here but nobody approved yet. */
@@ -4667,6 +4717,8 @@ export interface GroupMember {
   /** On this network, and on the same relay; a member can be both. */
   direct: boolean;
   relay: boolean;
+  /** A link punched past the relay carries its calls over Yggdrasil. */
+  linked?: boolean;
 }
 
 /** An instance of the group as it last announced itself. */
@@ -4706,6 +4758,8 @@ export interface GroupApp {
   /** What a phone said it runs on its last call; absent for one too old to
    *  say or not heard from since the server started. */
   version?: string;
+  /** The Android a phone runs on, such as "Android 16"; absent likewise. */
+  system?: string;
   /** The version a phone heard from has to update to; absent when it needs
    *  none. */
   update?: string;
@@ -4852,6 +4906,8 @@ export interface FortressMember {
   host?: string;
   /** Its pages open through the fortress. */
   open: boolean;
+  /** Its app's logo as a data URI. */
+  icon?: string;
 }
 
 /** Whether one app of the fortress may run an action at another. */
@@ -4864,13 +4920,17 @@ export interface FortressPermissionState {
 
 /** What GET /api/fortress answers. It never carries the phrase. */
 export interface FortressState {
+  /** In a fortress: one joined with its phrase, or the one the pairing's
+   *  phrase puts every paired instance in. */
   joined: boolean;
-  /** Whether the phrase can be shown and changed here. */
+  /** Stepped out of the fortress the phrase puts it in; the pairing goes on
+   *  alone until it rejoins. */
+  steppedOut: boolean;
+  /** Whether the phrase can be shown and changed here, which is the case in
+   *  a fortress joined with its own phrase. */
   phrase: boolean;
   /** The name the other members know this server by. */
   device: string;
-  /** The name device falls back to when none is set. */
-  defaultDevice: string;
   passwordSet: boolean;
   members: FortressMember[];
   /** The permissions that involve KnightLoader. */
@@ -4929,17 +4989,6 @@ export async function changeFortressPhrase(password: string): Promise<{ phrase: 
   return json(await post('/api/fortress/phrase', { password }));
 }
 
-/** setFortressDevice names this server for the other members; "" takes the one it finds. */
-export async function setFortressDevice(device: string): Promise<FortressState> {
-  return json(
-    await fetch('/api/fortress/device', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ device }),
-    }),
-  );
-}
-
 export async function setFortressPermission(p: FortressPermissionState): Promise<FortressState> {
   return json(
     await fetch('/api/fortress/permissions', {
@@ -4955,9 +5004,28 @@ export async function removeFortressMember(id: string): Promise<FortressState> {
   return json(await fetch(`/api/fortress/members/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
-/** leaveFortress takes this instance out of the fortress; its pairing ends with it. */
+/** leaveFortress takes this instance out of the fortress for good, also after
+ *  stepping out; its pairing ends with it. */
 export async function leaveFortress(): Promise<FortressState> {
   return json(await fetch('/api/fortress', { method: 'DELETE' }));
+}
+
+/** stepOutOfFortress takes this instance out of the fortress until it rejoins.
+ *  The members keep its place, and the pairing goes on. */
+export async function stepOutOfFortress(): Promise<FortressState> {
+  return json(await fetch('/api/fortress/step-out', { method: 'POST' }));
+}
+
+/** rejoinFortress brings this instance back after stepping out, without the phrase. */
+export async function rejoinFortress(): Promise<FortressState> {
+  return json(await fetch('/api/fortress/rejoin', { method: 'POST' }));
+}
+
+/** openInstanceWindow asks for the one-time address of an instance's remote
+ *  window and returns it from the root. A refusal throws an ApiError. */
+export async function openInstanceWindow(id: string): Promise<string> {
+  const r = await fetch(`/api/connect/members/${encodeURIComponent(id)}/window`, { method: 'POST' });
+  return withBase('/' + (await json<{ path: string }>(r)).path);
 }
 
 /** openFortressMember asks for a tab on a member's web interface and returns
@@ -5011,6 +5079,12 @@ export function connectWS(
   reportVisibility = false,
   onDown?: () => void,
 ): () => void {
+  // The window's way to the other instance carries no socket, so its lists
+  // poll from the start rather than knock every few seconds.
+  if (inRemoteWindow()) {
+    const down = setTimeout(() => onDown?.(), 0);
+    return () => clearTimeout(down);
+  }
   let stream: LiveStream | null = null;
   let closed = false;
   const sendVisibility = () => {
@@ -5114,6 +5188,17 @@ export interface VpnProvider {
    *  vpn-config-no-dns, vpn-login-refused, vpn-timeout, vpn-dropped, vpn-device-limit,
    *  vpn-account-expired, vpn-location-unknown or vpn-resume-failed. */
   errorCode?: string;
+  /** The WireGuard files kept for a provider that takes them, by name. The
+   *  files themselves never come back to the page. */
+  configs?: VpnConfig[];
+  /** The ID of the file the tunnel holds or starts with. */
+  configInUse?: string;
+}
+
+/** One WireGuard file a provider keeps, under the name the user gave it. */
+export interface VpnConfig {
+  id: string;
+  name: string;
 }
 
 /** Which downloads go through the VPN while a provider is in use. */
@@ -5133,13 +5218,13 @@ export interface VpnState {
 }
 
 /**
- * vpnRoute calls the instance's VPN routes, and the browser-side stand-in
- * (lib/vpnMock.ts) while the instance has none, so the page can be tried
- * before the engine ships.
+ * vpnRoute calls the instance's VPN routes, and in development the
+ * browser-side stand-in (lib/vpnMock.ts) where the instance has none. The
+ * stand-in keeps the logins it is given in the clear.
  */
 async function vpnRoute(path: string, init?: RequestInit): Promise<VpnState> {
   const r = await fetch(`/api/vpn${path}`, init);
-  if (r.status === 404 || r.status === 405) {
+  if (import.meta.env.DEV && (r.status === 404 || r.status === 405)) {
     const { mockVpn } = await import('./vpnMock');
     return mockVpn(path, init);
   }
@@ -5148,11 +5233,14 @@ async function vpnRoute(path: string, init?: RequestInit): Promise<VpnState> {
 
 export const fetchVpn = (): Promise<VpnState> => vpnRoute('');
 
+/** What a connect sends: the form's fields and, with a WireGuard file, the name it is kept under. */
+export type VpnConnectFields = Partial<Record<VpnField | 'name', string>>;
+
 /**
  * connectVpn makes `id` the provider the VPN uses, ending any other
  * connection. Empty fields keep the stored login.
  */
-export const connectVpn = (id: string, fields: Partial<Record<VpnField, string>>): Promise<VpnState> =>
+export const connectVpn = (id: string, fields: VpnConnectFields): Promise<VpnState> =>
   vpnRoute(`/${encodeURIComponent(id)}/connect`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -5165,6 +5253,33 @@ export const disconnectVpn = (): Promise<VpnState> => vpnRoute('/disconnect', { 
 /** forgetVpn deletes a provider's stored login, disconnecting it first. */
 export const forgetVpn = (id: string): Promise<VpnState> =>
   vpnRoute(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+const configPath = (id: string, config?: string) =>
+  `/${encodeURIComponent(id)}/configs${config === undefined ? '' : `/${encodeURIComponent(config)}`}`;
+
+/** addVpnConfig keeps another WireGuard file for a provider; the tunnel stays on the one in use. */
+export const addVpnConfig = (id: string, name: string, config: string): Promise<VpnState> =>
+  vpnRoute(configPath(id), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, config }),
+  });
+
+/** renameVpnConfig gives a kept file another name. */
+export const renameVpnConfig = (id: string, config: string, name: string): Promise<VpnState> =>
+  vpnRoute(configPath(id, config), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+
+/** pickVpnConfig picks the file a provider connects with, at once while it is in use. */
+export const pickVpnConfig = (id: string, config: string): Promise<VpnState> =>
+  vpnRoute(`${configPath(id, config)}/use`, { method: 'POST' });
+
+/** removeVpnConfig drops a kept file; the last one takes the provider's login with it. */
+export const removeVpnConfig = (id: string, config: string): Promise<VpnState> =>
+  vpnRoute(configPath(id, config), { method: 'DELETE' });
 
 /** setVpnRoutes says which downloads go through the VPN. */
 export const setVpnRoutes = (routes: VpnRoutes): Promise<VpnState> =>

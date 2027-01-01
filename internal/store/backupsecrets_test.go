@@ -3,16 +3,34 @@ package store
 import (
 	"bytes"
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/parleyport/kit/signin"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/dbimage"
 )
+
+// snapshotOf is a copy of s in memory, as a backup takes it.
+func snapshotOf(t *testing.T, s *Store) *dbimage.Image {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "snapshot.db")
+	if err := s.BackupTo(path); err != nil {
+		t.Fatal(err)
+	}
+	image, err := dbimage.Read(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { image.Close() })
+	return image
+}
+
+func asParked(doc string) (string, error) { return doc, nil }
 
 func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	dir := t.TempDir()
@@ -27,32 +45,36 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	if err := signInStore(t, live).Apply(context.Background(), signin.Doc{Kind: "account", ID: "owner", Data: []byte(`{"id":"owner","password":"owner-hash"}`)}); err != nil {
 		t.Fatal(err)
 	}
-	snapshot := filepath.Join(dir, "snapshot.db")
-	if err := live.BackupTo(snapshot); err != nil {
+	if err := live.SetParked(`{"feeds":"PARKED"}`); err != nil {
 		t.Fatal(err)
 	}
-	if err := OpenPasswordsIn(snapshot, key); err != nil {
+	snapshot := snapshotOf(t, live)
+	if err := OpenPasswordsIn(snapshot.DB, key); err != nil {
 		t.Fatal(err)
 	}
 
-	tasks, err := StripSecretsIn(snapshot)
+	tasks, err := StripSecretsIn(snapshot.DB, func(doc string) (string, error) {
+		return strings.ReplaceAll(doc, "PARKED", ""), nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(tasks, []string{"a"}) {
 		t.Errorf("the tasks that lost a password are %v, want [a]", tasks)
 	}
-	raw, err := os.ReadFile(snapshot)
+	raw, err := snapshot.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash"} {
+	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash", "PARKED"} {
 		if bytes.Contains(raw, []byte(secret)) {
 			t.Errorf("the snapshot still holds %q", secret)
 		}
 	}
-	stripped := openAt(t, snapshot, nil)
-	defer stripped.Close()
+	stripped, err := OpenDB(snapshot.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ok, err := stripped.SignInHasPassword(); err != nil || ok {
 		t.Errorf("the snapshot keeps the sign-in: %v, %v", ok, err)
 	}
@@ -70,8 +92,7 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 func TestARestoreKeepsTheTaskPasswordsTheInstanceHas(t *testing.T) {
 	dir := t.TempDir()
 	key := newKey(t)
-	livePath := filepath.Join(dir, "live.db")
-	live := openAt(t, livePath, key)
+	live := openAt(t, filepath.Join(dir, "live.db"), key)
 	for _, task := range []*core.Task{withPasswords("a"), withPasswords("b")} {
 		if err := live.Save(task); err != nil {
 			t.Fatal(err)
@@ -80,7 +101,7 @@ func TestARestoreKeepsTheTaskPasswordsTheInstanceHas(t *testing.T) {
 	if ids, err := live.TasksWithPasswords(); err != nil || !slices.Equal(ids, []string{"a", "b"}) {
 		t.Errorf("TasksWithPasswords = %v, %v", ids, err)
 	}
-	live.Close()
+	defer live.Close()
 
 	restored := openAt(t, filepath.Join(dir, "restored.db"), key)
 	defer restored.Close()
@@ -93,7 +114,7 @@ func TestARestoreKeepsTheTaskPasswordsTheInstanceHas(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := restored.KeepPasswordsFrom(livePath); err != nil {
+	if err := restored.KeepPasswordsFrom(live.DB()); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]*core.Task{}
@@ -121,23 +142,21 @@ func TestASnapshotWithoutSecretsKeepsTheLinksButNotTheirLogins(t *testing.T) {
 	if err := live.Save(task); err != nil {
 		t.Fatal(err)
 	}
-	snapshot := filepath.Join(dir, "snapshot.db")
-	if err := live.BackupTo(snapshot); err != nil {
+	snapshot := snapshotOf(t, live)
+	if _, err := StripSecretsIn(snapshot.DB, asParked); err != nil {
 		t.Fatal(err)
 	}
-
-	if _, err := StripSecretsIn(snapshot); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(snapshot)
+	raw, err := snapshot.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(raw, []byte("link-login-secret")) {
 		t.Error("the snapshot still holds the login of a link")
 	}
-	stripped := openAt(t, snapshot, nil)
-	defer stripped.Close()
+	stripped, err := OpenDB(snapshot.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := stripped.All()
 	if err != nil || len(got) != 1 {
 		t.Fatalf("the snapshot has %d tasks, %v", len(got), err)
@@ -148,5 +167,41 @@ func TestASnapshotWithoutSecretsKeepsTheLinksButNotTheirLogins(t *testing.T) {
 	}
 	if history, err := stripped.History(10); err != nil || len(history) != 1 || history[0].URL != want {
 		t.Errorf("the history reads %+v, %v, want one entry at %q", history, err, want)
+	}
+}
+
+func TestASnapshotWithoutSecretsStripsWhatASwitchedOffModuleParked(t *testing.T) {
+	dir := t.TempDir()
+	live := openAt(t, filepath.Join(dir, "live.db"), newKey(t))
+	defer live.Close()
+	if err := live.SetUIState(ParkedState, `{"feeds":"parked-key"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := live.Save(&core.Task{ID: "a", Error: "Get https://u:error-login@host.example/f", Status: core.StatusError, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := snapshotOf(t, live)
+	if _, err := StripSecretsIn(snapshot.DB, func(string) (string, error) { return `{"feeds":""}`, nil }); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := snapshot.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"parked-key", "error-login"} {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Errorf("the snapshot still holds %q", secret)
+		}
+	}
+
+	restored, err := OpenDB(snapshot.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restored.KeepParkedFrom(live.DB()); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := restored.UIState(ParkedState); err != nil || got != `{"feeds":"parked-key"}` {
+		t.Errorf("the restore has %q, %v parked, want what the instance had", got, err)
 	}
 }

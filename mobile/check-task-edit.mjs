@@ -54,6 +54,7 @@ const ownLogin = () => refusal.refusedCall(403, JSON.stringify({ error: 'sign in
 const api = compile(join(here, 'src', 'api', 'taskEdit.ts'), { './client': { request }, './refusal': refusal });
 
 const view = {
+  'expo-clipboard': { getStringAsync: async () => '' },
   'react-native': {
     Modal: 'Modal',
     ScrollView: 'ScrollView',
@@ -67,16 +68,16 @@ const view = {
   '../i18n/I18nContext': { useT: () => ({ t }) },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
   '../theme/layout': { useScreenTop: () => 56 },
-  '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
   '../theme/light': { selection: () => ({ fill: {}, ink: '' }) },
   '../theme/tokens': { TYPE: {} },
 };
 const edit = compile(join(here, 'src', 'components', 'TaskEdit.tsx'), {
   ...view,
-  './glim': { GlimButton: 'GlimButton', NotchCard: 'NotchCard', WellSelector: 'WellSelector' },
+  './ButtonRow': { ButtonRow: 'ButtonRow' },
+  './glim': { GlimButton: 'GlimButton', WellSelector: 'WellSelector' },
   './IconBadge': { Check: 'Check', Cross: 'Cross' },
   './InfoTip': { InfoTip: 'InfoTip' },
-  './Moving': { NoArrival: 'NoArrival' },
+  './Sheet': { Sheet: 'Sheet' },
   './Text': { Text: 'Text', TextInput: 'TextInput' },
 });
 
@@ -101,6 +102,8 @@ async function open(target, packages = ['Batch', 'Other']) {
       await w.settle();
     },
     well: () => of('WellSelector'),
+    sheet: () => of('Sheet'),
+    cancel: () => of('GlimButton', t('edit.cancel')),
     chips: () => w.shown().elements.filter((e) => e.type === edit.PickChips).map((e) => e.props.values),
     save: async () => {
       calls = [];
@@ -112,12 +115,24 @@ async function open(target, packages = ['Batch', 'Other']) {
 }
 
 {
+  const w = await open({ kind: 'link', task: task('a') });
+  expect('an untouched editor closes like any sheet', [w.sheet().held, w.cancel().ask], [false, undefined]);
+  await w.type('edit.comment', 'later');
+  expect('with something typed a tap beside it or a pull keeps it open', w.sheet().held, true);
+  expect('and Cancel asks before it throws the edits away', w.cancel().ask, t('ask.discard'));
+  await w.type('edit.comment', '');
+  expect('typed back to how it opened, it closes freely again', [w.sheet().held, w.cancel().ask], [false, undefined]);
+  await w.type('edit.password', 'secret');
+  expect('a password typed counts as an edit', w.sheet().held, true);
+}
+
+{
   calls = [];
   const w = await open({ kind: 'link', task: task('a', { dir: '/downloads', comment: 'mine', chunks: 4 }) });
   expect('the window reads the folders and the categories it offers', calls.map((c) => c.path).sort(), ['/api/categories', '/api/download-folders']);
   expect('the boxes open on what the link carries', [w.box('edit.name').value, w.box('edit.package').value, w.box('edit.folder').value, w.box('edit.comment').value, w.box('edit.chunks').value], ['a.mkv', 'Batch', '/downloads', 'mine', '4']);
   expect('the passwords open empty', [w.box('edit.password').value, w.box('edit.linkPassword').value], ['', '']);
-  expect('the link is offered the other packages and the download folders', w.chips(), [['Other'], ['/downloads', '/media/serien']]);
+  expect('the link is offered the other packages and the download folders', w.chips(), [['Other'], ['/downloads', '/media/serien'], ['/downloads', '/media/serien']]);
   expect('the category opens on none, with the categories beside it', [w.well().value, w.well().options.map((o) => o.label)], ['', [t('edit.categoryNone'), 'Serien']]);
   await w.save();
   expect('a save with nothing changed sends nothing', posts(), []);
@@ -168,6 +183,39 @@ async function open(target, packages = ['Batch', 'Other']) {
 }
 
 {
+  const w = await open({ kind: 'link', task: task('a', { extractDir: '/media/serien' }) });
+  expect('the folder for unpacked files opens on what the link carries', w.box('edit.extractFolder').value, '/media/serien');
+  await w.type('edit.extractFolder', '');
+  await w.save();
+  expect('emptied, it goes back to the settings', posts(), [
+    { path: '/api/tasks/options', body: { ids: ['a'], extractDir: '' } },
+  ]);
+}
+
+{
+  const w = await open({ kind: 'link', task: task('a') });
+  refuse = (path, body) => (path === '/tasks/options' && body.extractDir ? ownLogin() : null);
+  await w.type('edit.extractFolder', '/elsewhere');
+  await w.save();
+  refuse = () => null;
+  expect('a refused folder for unpacked files is named as the folder', w.words().includes(t('edit.folderRefused')), true);
+}
+
+{
+  const w = await open({
+    kind: 'package',
+    name: 'Batch',
+    tasks: [task('a', { extractDir: '/downloads' }), task('b')],
+  });
+  expect('links that unpack into different folders open an empty box', [w.box('edit.extractFolder').value, w.box('edit.extractFolder').placeholder], ['', t('edit.mixed')]);
+  await w.type('edit.extractFolder', '/media/serien');
+  await w.save();
+  expect('a folder typed there goes to every link', posts(), [
+    { path: '/api/tasks/options', body: { ids: ['a', 'b'], extractDir: '/media/serien' } },
+  ]);
+}
+
+{
   const w = await open({ kind: 'link', task: task('a') });
   refuse = (path) =>
     path === '/tasks/options'
@@ -177,6 +225,19 @@ async function open(target, packages = ['Batch', 'Other']) {
   await w.save();
   refuse = () => null;
   expect('a refused rename says why, with the name it met', w.words().includes(t('edit.rename.exists', { name: 'b.mkv' })), true);
+}
+
+{
+  const w = await open({ kind: 'link', task: task('a') });
+  const params = { dir: '/media/in/films', watch: '/media/in' };
+  refuse = (path) =>
+    path === '/tasks/options'
+      ? refusal.refusedCall(400, JSON.stringify({ error: 'overlap', code: 'pathProblem.watchOverlap', params }))
+      : null;
+  await w.type('edit.extractFolder', params.dir);
+  await w.save();
+  refuse = () => null;
+  expect('a folder inside a watched one is refused with both names', w.words().includes(t('edit.folderWatched', params)), true);
 }
 
 {
@@ -224,7 +285,7 @@ async function open(target, packages = ['Batch', 'Other']) {
   calls = [];
   const w = await open({ kind: 'link', task: task('a') });
   older = false;
-  expect('an instance without the lists leaves the folder box to be typed into and offers no category', [w.chips(), w.well()], [[['Other'], []], undefined]);
+  expect('an instance without the lists leaves the folder box to be typed into and offers no category', [w.chips(), w.well()], [[['Other'], [], []], undefined]);
 }
 
 expect('no options is the plain paste', JSON.parse(JSON.stringify(api.addLinksBody(['https://a', 'https://b'], api.NO_ADD_OPTIONS))), { links: 'https://a\nhttps://b' });
@@ -245,7 +306,7 @@ expect('a comment alone counts as set', api.addOptionsSet({ ...api.NO_ADD_OPTION
 const add = compile(join(here, 'src', 'screens', 'AddDownloadScreen.tsx'), {
   ...view,
   '../components/glim': { CardButton: 'CardButton', GlimButton: 'GlimButton', GlimRow: 'GlimRow', GlimToggle: 'GlimToggle', WellSelector: 'WellSelector' },
-  '../components/IconBadge': { Cross: 'Cross', Plus: 'Plus' },
+  '../components/IconBadge': { Cross: 'Cross', Paste: 'Paste', Plus: 'Plus' },
   '../components/TaskEdit': edit,
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
   '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },

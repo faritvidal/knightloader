@@ -2,8 +2,12 @@ package ytdlp
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -31,6 +35,10 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	case "title":
 		fmt.Println(`{"title":"Rick Astley - Never Gonna Give You Up (Official Video)","formats":[]}`)
+		os.Exit(0)
+	case "proxy":
+		conf, _ := io.ReadAll(os.Stdin)
+		fmt.Printf("{\"title\":%s,\"formats\":[]}\n", strings.TrimPrefix(strings.TrimSpace(string(conf)), "--proxy "))
 		os.Exit(0)
 	case "signin":
 		// Members only, unless a cookie file comes along.
@@ -144,6 +152,30 @@ func TestMain(m *testing.M) {
 		fmt.Println(`{"title":"Entry One","formats":[]}`)
 		fmt.Println(`{"title":"Entry Two","formats":[]}`)
 		os.Exit(0)
+	case "endless":
+		// Far past the cap, and an end all the same.
+		for range 256 {
+			if _, err := fmt.Print(strings.Repeat("x", 1<<20)); err != nil {
+				os.Exit(1)
+			}
+		}
+		os.Exit(0)
+	case "chatty":
+		for range 64 {
+			fmt.Fprintln(os.Stderr, strings.Repeat("x", 1<<20))
+		}
+		fmt.Fprintln(os.Stderr, "ERROR: [generic] x: Unable to download webpage")
+		os.Exit(1)
+	case "holding":
+		// A child that keeps the output open, as the packed yt-dlp has one.
+		child := exec.Command(os.Args[0])
+		child.Env = append(os.Environ(), probeHelperEnv+"=sleeping")
+		child.Stdout = os.Stdout
+		_ = child.Run()
+		os.Exit(0)
+	case "sleeping":
+		time.Sleep(time.Minute)
+		os.Exit(0)
 	case "identified":
 		fmt.Println(`{"title":"Clip","extractor_key":"Youtube","id":"dQw4w9WgXcQ","formats":[]}`)
 		os.Exit(0)
@@ -181,6 +213,29 @@ func TestMain(m *testing.M) {
 			}
 		}
 		fmt.Printf("{\"title\":%q,\"formats\":[{\"format_id\":%q,\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"height\":1080}]}\n", title, os.Args[len(os.Args)-1])
+		os.Exit(0)
+	case "unknownpage":
+		// No extractor for the site, while the file behind its player is one
+		// the generic extractor takes. A download writes the address it was
+		// given into the file.
+		address := os.Args[len(os.Args)-1]
+		if strings.HasPrefix(address, clipPage) {
+			fmt.Fprintln(os.Stderr, "ERROR: Unsupported URL: "+address)
+			os.Exit(1)
+		}
+		if !hasArg(os.Args, "--skip-download") {
+			file := filepath.Join(helperOutDir(), "clip.mp4")
+			_ = os.WriteFile(file, []byte(strings.Join(os.Args[1:], "\n")), 0o644)
+			fmt.Println("[download] Destination: " + file)
+			os.Exit(0)
+		}
+		title := "GvKN6BRSz4sLZj3w"
+		for i := 1; i+3 < len(os.Args); i++ {
+			if os.Args[i] == "--replace-in-metadata" && os.Args[i+1] == "title" {
+				title = os.Args[i+3]
+			}
+		}
+		fmt.Printf("{\"title\":%q,\"extractor_key\":\"Generic\",\"id\":\"harbour\",\"direct\":true,\"formats\":[{\"format_id\":%q,\"ext\":\"mp4\",\"protocol\":\"https\"}]}\n", title, address)
 		os.Exit(0)
 	case "browser":
 		// Echoes the arguments and the cookie file as the title, since the
@@ -483,5 +538,48 @@ func TestProbeTitleKeepsAPlainVideoTag(t *testing.T) {
 	}
 	if len(got.Formats) != 1 || got.Extractor != "HTML5MediaEmbed" {
 		t.Errorf("the probe answers %q with %+v, want the html5 embed's one format", got.Extractor, got.Formats)
+	}
+}
+
+func TestAProbeWithAnEndlessAnswerIsEnded(t *testing.T) {
+	b := fakeYtdlpBackend(t, "endless")
+	if _, err := b.ProbeTitle(t.Context(), "https://example.invalid/watch", nil); !errors.Is(err, errTooLong) {
+		t.Errorf("ProbeTitle = %v, want the answer refused", err)
+	}
+	if _, err := b.ProbePlaylist(t.Context(), "https://example.invalid/list"); !errors.Is(err, ErrPlaylistTooLarge) {
+		t.Errorf("ProbePlaylist = %v, want the listing refused", err)
+	}
+}
+
+func TestTheReasonAtTheEndOfALongComplaintIsKept(t *testing.T) {
+	b := fakeYtdlpBackend(t, "chatty")
+	out, stderr, err := b.ask(t.Context(), nil, "https://example.invalid/watch")
+	if err == nil || len(out) != 0 || len(stderr) > maxWords || !strings.Contains(errorLine(stderr), "Unable to download webpage") {
+		t.Errorf("ask kept %d bytes of the complaint, which end in %q (%v)", len(stderr), stderr[max(0, len(stderr)-80):], err)
+	}
+}
+
+func TestAProbeOutOfTimeEndsWithEverythingItStarted(t *testing.T) {
+	b := fakeYtdlpBackend(t, "holding")
+	for name, probe := range map[string]func(context.Context) error{
+		"title": func(ctx context.Context) error {
+			_, err := b.ProbeTitle(ctx, "https://example.invalid/watch", nil)
+			return err
+		},
+		"playlist": func(ctx context.Context) error {
+			_, err := b.ProbePlaylist(ctx, "https://example.invalid/list")
+			return err
+		},
+		"listing": func(ctx context.Context) error {
+			return b.List(ctx, "https://example.invalid/list", 0, func(ListingEntry) bool { return true })
+		},
+	} {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		start := time.Now()
+		err := probe(ctx)
+		cancel()
+		if took := time.Since(start); err == nil || took > 30*time.Second {
+			t.Errorf("%s: %v after %s, want it ended with its time", name, err, took)
+		}
 	}
 }

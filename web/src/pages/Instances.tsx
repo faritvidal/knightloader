@@ -10,6 +10,7 @@
 // this network carry parcels both ways.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { InstanceGroup } from '@glimstone/react/InstanceGroup';
 import {
   type ConnectInfo,
   type Instance,
@@ -24,14 +25,14 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { openExternal, webAddress } from '../lib/external';
+import { inRemoteWindow } from '../lib/basePath';
 import { IconConfirm, IconLink } from '../lib/icons';
 import { PageAction, PageActions } from '../components/PageActions';
 import { fetchFeatures, type Feature } from './settings/features';
 import { Button, Card, EmptyState, PageHeader } from '../components/ui';
 import { GroupNet, SELF_KEY, useNetHover, type NetNode, type NetParcel } from '../components/GroupNet';
 import { AppCard, AwayCard, InstanceCard } from '../components/InstanceCard';
-import { BehindList } from '../components/BehindList';
-import { RemovalWindow, type Removal } from '../components/InstanceRemoval';
+import { BehindCard } from '../components/BehindCard';
 
 /** How often the page asks who is there. The answer is this instance's own
  *  view of the group, so asking costs nothing on the network; each card reads
@@ -59,7 +60,6 @@ export function Instances({
   // Whether each instance answered its card, by the card's key, so the net can
   // dim the node of one that does not.
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
-  const [removing, setRemoving] = useState<Removal | null>(null);
   const [parcels, setParcels] = useState<NetParcel[]>([]);
   const parcelId = useRef(0);
   // The socket is opened once, and whom a handover names is looked up in the
@@ -136,7 +136,8 @@ export function Instances({
   const memberOf = (p: Instance) => group?.members.find((m) => m.id === p.relayId);
   const routeOf = (p: Instance) => {
     const member = memberOf(p);
-    return member ? (member.direct ? t('pairing.direct') : t('pairing.viaRelay')) : '';
+    if (!member) return '';
+    return member.direct ? t('pairing.direct') : member.linked ? t('pairing.viaYggdrasil') : t('pairing.viaRelay');
   };
   entryNamed.current = (peer) => {
     const instance = shown.find((p) => p.name === peer || p.relayId === peer);
@@ -228,84 +229,95 @@ export function Instances({
             />
           </Card>
         )}
-        {/* One card width and one card height wherever the grid stands, here
-            and on the Instances settings tab, whatever a card holds. A narrow
-            window shows fewer cards. */}
-        <div data-new="card-size" className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-5">
-          {/* Open on this instance stays here on the local download list. */}
-          <InstanceCard
-            entry={SELF_KEY}
-            hot={net.hot === SELF_KEY}
-            hue={selfHue}
-            name={ownName || t('instances.thisInstance')}
-            deployment={ownKind}
-            base="/api"
-            // Without a configured name the title already says "this instance".
-            isSelf={ownName !== ''}
-            local
-            onOpen={() => navigate('/downloads')}
-          />
-          {shown.map((p, i) => {
-            // Open goes where the member said its interface is, and without
-            // that shows its downloads here.
-            const address = webAddress(p.address ?? '');
-            const entry = entryOf(p);
-            const name = p.displayName ?? p.name;
-            return (
-              <InstanceCard
-                key={p.name}
-                entry={entry}
-                hot={net.hot === entry}
-                hue={selfHue + 1 + i}
-                name={name}
-                deployment={p.deployment}
-                route={routeOf(p)}
-                base={`/api/instances/${encodeURIComponent(p.name)}`}
-                onOpen={
-                  address ? () => openExternal(address) : () => navigate(`/downloads?instance=${encodeURIComponent(p.name)}`)
-                }
-                onReach={(online) => onReach(entry, online)}
-                onRemove={() => setRemoving({ kind: 'member', id: p.name, name })}
+        <div data-new="card-size">
+          <InstanceGroup title={t('instances.title')} hueIndex={selfHue}>
+            {/* Open on this instance stays here on the local download list. */}
+            <InstanceCard
+              entry={SELF_KEY}
+              hot={net.hot === SELF_KEY}
+              hue={selfHue}
+              name={ownName || t('instances.thisInstance')}
+              deployment={ownKind}
+              base="/api"
+              // Without a configured name the title already says "this instance".
+              isSelf={ownName !== ''}
+              local
+              onOpen={() => navigate('/downloads')}
+            />
+            {shown.map((p, i) => {
+              // Open shows a member that answers in a window here. One that does
+              // not opens where it said its interface is, and without that its
+              // downloads here.
+              const address = webAddress(p.address ?? '');
+              const entry = entryOf(p);
+              const name = p.displayName ?? p.name;
+              return (
+                <InstanceCard
+                  key={p.name}
+                  entry={entry}
+                  hot={net.hot === entry}
+                  hue={selfHue + 1 + i}
+                  name={name}
+                  deployment={p.deployment}
+                  route={routeOf(p)}
+                  base={`/api/instances/${encodeURIComponent(p.name)}`}
+                  // A window never opens inside another, nor does it reach the
+                  // downloads of a third instance.
+                  remote={p.relayId && !inRemoteWindow() ? p.relayId : undefined}
+                  onOpen={
+                    address
+                      ? () => openExternal(address)
+                      : inRemoteWindow()
+                        ? undefined
+                        : () => navigate(`/downloads?instance=${encodeURIComponent(p.name)}`)
+                  }
+                  onReach={(online) => onReach(entry, online)}
+                  removal={{ kind: 'member', id: p.name, name }}
+                  onRemoved={load}
+                />
+              );
+            })}
+            {away.map((m, i) => (
+              <AwayCard
+                key={m.id}
+                entry={`member:${m.id}`}
+                hot={net.hot === `member:${m.id}`}
+                hue={selfHue + 1 + shown.length + i}
+                name={m.name || m.id}
+                deployment={m.deployment}
+                lastSeen={m.lastSeen}
+                removal={{ kind: 'member', id: m.id, name: m.name || m.id }}
+                onRemoved={load}
               />
-            );
-          })}
-          {away.map((m, i) => (
-            <AwayCard
-              key={m.id}
-              entry={`member:${m.id}`}
-              hot={net.hot === `member:${m.id}`}
-              hue={selfHue + 1 + shown.length + i}
-              name={m.name || m.id}
-              deployment={m.deployment}
-              lastSeen={m.lastSeen}
-              onRemove={() => setRemoving({ kind: 'member', id: m.id, name: m.name || m.id })}
-            />
-          ))}
-          {apps.map((a, i) => (
-            <AppCard
-              key={a.id}
-              entry={`app:${a.id}`}
-              hot={net.hot === `app:${a.id}`}
-              hue={selfHue + 1 + shown.length + away.length + i}
-              name={a.name || a.id}
-              deployment={a.deployment}
-              connected={a.connected}
-              approved={a.approved}
-              lastSeen={a.lastSeen}
-              onRemove={() => setRemoving({ kind: 'app', id: a.id, name: a.name || a.id })}
-            />
-          ))}
+            ))}
+            {apps.map((a, i) => (
+              <AppCard
+                key={a.id}
+                entry={`app:${a.id}`}
+                hot={net.hot === `app:${a.id}`}
+                hue={selfHue + 1 + shown.length + away.length + i}
+                name={a.name || a.id}
+                deployment={a.deployment}
+                connected={a.connected}
+                approved={a.approved}
+                lastSeen={a.lastSeen}
+                system={a.system}
+                version={a.version}
+                removal={{ kind: 'app', id: a.id, name: a.name || a.id }}
+                onRemoved={load}
+              />
+            ))}
+          </InstanceGroup>
         </div>
-        {(group?.behind ?? []).length > 0 && (
-          <Card hue={selfHue + 1 + shown.length + away.length + apps.length}>
-            <BehindList devices={group?.behind ?? []} onRemove={setRemoving} />
-          </Card>
-        )}
+        <BehindCard
+          devices={group?.behind ?? []}
+          hue={selfHue + 1 + shown.length + away.length + apps.length}
+          onRemoved={load}
+        />
       </div>
       <PageActions>
         <PageAction primary icon={<IconLink />} label={t('pairing.title')} onClick={() => navigate('/settings/pairing')} />
       </PageActions>
-      {removing && <RemovalWindow removal={removing} onClose={() => setRemoving(null)} onRemoved={load} />}
 
     </div>
   );
