@@ -25,6 +25,7 @@ import (
 
 	"github.com/nwaples/rardecode/v2"
 
+	"github.com/junkerderprovinz/knightloader/internal/diskspace"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
 	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 	"github.com/junkerderprovinz/knightloader/internal/webmark"
@@ -230,6 +231,14 @@ func unrarContext() context.Context {
 	return context.Background()
 }
 
+// fullBelow is the free space under which a failed write is put down to a full
+// disk. Other downloads can free or take a little between the write and the
+// question.
+const fullBelow = 64 << 20
+
+// freeSpace is a variable so tests can simulate a full disk.
+var freeSpace = diskspace.Free
+
 // unrarWatchEvery is how often the bytes UnRAR has written are counted for
 // the job's progress.
 const unrarWatchEvery = 500 * time.Millisecond
@@ -277,7 +286,15 @@ func extractRarWith(bin, path string, dest target, password string) (*Result, er
 		// A warning is a file UnRAR could not set a time or attribute on,
 		// which leaves every byte where it belongs.
 		if exit.ExitCode() != unrarWarning {
-			return nil, unrarError(exit.ExitCode(), stderr.String(), path)
+			err := unrarError(exit.ExitCode(), stderr.String(), path)
+			// UnRAR names the file it could not write and not why, so the
+			// volume is asked while the stage still holds what filled it.
+			if exit.ExitCode() == unrarWrite && !errors.Is(err, syscall.ENOSPC) {
+				if free, ok := freeSpace(stage); ok && free < fullBelow {
+					err = fmt.Errorf("%w: %w", err, syscall.ENOSPC)
+				}
+			}
+			return nil, err
 		}
 	}
 	res := &Result{Dir: dest.dir}

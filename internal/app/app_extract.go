@@ -113,6 +113,9 @@ type unpackState struct {
 	jobs  map[string]*extractJob
 	order []string
 	busy  bool
+	// fullAt is the room each task's archive had when its unpacking last failed
+	// on a full disk (retryFullUnpacks).
+	fullAt map[string]uint64
 	// steps are the job states not yet on the event bus, oldest first, and
 	// stepMu is held by whoever publishes them, so they arrive in order.
 	steps  []ExtractJob
@@ -445,7 +448,7 @@ func (a *App) disposable(paths []string) []string {
 // use. Caller holds a.mu.
 func (a *App) unpackLocked() *unpackState {
 	if a.unpack == nil {
-		a.unpack = &unpackState{jobs: map[string]*extractJob{}}
+		a.unpack = &unpackState{jobs: map[string]*extractJob{}, fullAt: map[string]uint64{}}
 	}
 	return a.unpack
 }
@@ -785,6 +788,13 @@ func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []st
 	if failed != nil {
 		j.Error = failed.Error()
 		j.ErrorCode, j.ErrorParams = unpackCode(failed)
+	}
+	delete(a.unpackLocked().fullAt, j.TaskID)
+	if j.Status == ExtractFailed && j.ErrorCode == core.CodeDiskFull {
+		// Read now that the half-written output is gone again.
+		if free, ok := freeSpace(cmp.Or(opts.Dest, filepath.Dir(j.path))); ok {
+			a.unpackLocked().fullAt[j.TaskID] = free
+		}
 	}
 	snap := j.ExtractJob
 
