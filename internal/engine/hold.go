@@ -168,5 +168,8 @@ func (e *Engine) Release(taskID string, moved func(string) string, resume bool) 
 		e.resumeMend(taskID)
 		return
 	}
+	if e.startOver(taskID) {
+		return
+	}
 	_ = e.d.Continue(&download.TaskFilter{IDs: []string{gid}})
 }
