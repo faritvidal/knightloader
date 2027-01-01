@@ -5,6 +5,7 @@ package app
 // come from a fake volume so the result does not depend on the machine.
 
 import (
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -352,5 +353,24 @@ func TestAFullWorkingFolderHoldsDownloadsAndStopsThem(t *testing.T) {
 	defer a.mu.Unlock()
 	if a.active["first"] {
 		t.Error("the running download goes on filling the working folder")
+	}
+}
+
+// A running download's file has its full size from the start but takes room
+// only as bytes arrive, so what it still has to fetch is not free for others.
+func TestARunningDownloadKeepsTheRoomItStillNeeds(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows takes the room of a file when its size is set")
+	}
+	installVolume(t, 30*gib, true)
+	a, _ := diskApp(t, func(s *settings.Settings) { s.DiskReserve = gib })
+	queueSized(a, "a1", 20*gib)
+	if running, _ := dispatchNow(a); !running["a1"] {
+		t.Fatal("a 20 GiB download did not start against 30 GiB free")
+	}
+	queueSized(a, "a2", 20*gib)
+	running, waiting := dispatchNow(a)
+	if running["a2"] || waiting["a2"] != core.WaitingDisk {
+		t.Errorf("a2 runs %v and waits with %q, want it held for disk space", running["a2"], waiting["a2"])
 	}
 }

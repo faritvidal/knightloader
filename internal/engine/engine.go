@@ -934,6 +934,9 @@ func (e *Engine) Resume(taskID string) {
 		e.resumeTorrent(run)
 		return
 	}
+	if e.startOver(taskID) {
+		return
+	}
 	e.filterOp(taskID, e.d.Continue)
 }
 
@@ -1052,6 +1055,9 @@ func (e *Engine) reconnect(taskID string, between func(gid string) error) bool {
 		return false
 	}
 	ok := between == nil || between(gid) == nil
+	if e.startOver(taskID) {
+		return ok
+	}
 	e.mu.Lock()
 	r.resumed = true
 	e.mu.Unlock()

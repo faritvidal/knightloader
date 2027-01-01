@@ -123,6 +123,27 @@ func TestUnrarFailuresReadLikeTheBuiltInReaders(t *testing.T) {
 	}
 }
 
+// UnRAR 7 says "Write error in the file" on a full disk and no more, so the
+// free space tells a full disk from another write failure.
+func TestAWriteErrorWithoutRoomIsAFullDisk(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for UnRAR is a shell script")
+	}
+	bin := filepath.Join(t.TempDir(), "unrar")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'Write error in the file movie.bin' >&2\nexit 5\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prev := freeSpace
+	t.Cleanup(func() { freeSpace = prev })
+	for free, full := range map[uint64]bool{0: true, 10 << 30: false} {
+		freeSpace = func(string) (uint64, bool) { return free, true }
+		_, err := extractRarWith(bin, "set.rar", target{dir: t.TempDir()}, "")
+		if err == nil || errors.Is(err, syscall.ENOSPC) != full {
+			t.Errorf("with %d bytes free: %v, want a full disk %v", free, err, full)
+		}
+	}
+}
+
 // An UnRAR that cannot be started leaves the set to rardecode.
 func TestARarSetUnpacksWhenUnrarDoesNotStart(t *testing.T) {
 	withUnrar(t, filepath.Join(t.TempDir(), "no-such-unrar"))
